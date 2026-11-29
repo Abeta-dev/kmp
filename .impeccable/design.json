@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T17:10:00Z",
+  "title": "Design System: Abeta KMP Kit",
+  "extensions": {
+    "colorMeta": {
+      "signal-emerald": {
+        "role": "primary",
+        "displayName": "Signal Emerald",
+        "canonical": "#047857",
+        "tonalRamp": ["#022c22", "#0b2822", "#064e3b", "#065f46", "#047857", "#34d399", "#6ee7b7", "#ecfdf5"]
+      },
+      "signal-emerald-dark": {
+        "role": "primary",
+        "displayName": "Signal Emerald (Dark)",
+        "canonical": "#34d399",
+        "tonalRamp": ["#022c22", "#0b2822", "#065f46", "#047857", "#34d399", "#6ee7b7", "#d1fae5", "#ecfdf5"]
+      },
+      "protocol-indigo": {
+        "role": "secondary",
+        "displayName": "Protocol Indigo",
+        "canonical": "#4338ca",
+        "tonalRamp": ["#1e1b4b", "#1e2246", "#3730a3", "#4338ca", "#4f46e5", "#a5b4fc", "#c7d2fe", "#eef2ff"]
+      },
+      "nudge-amber": {
+        "role": "tertiary",
+        "displayName": "Nudge Amber",
+        "canonical": "#92400e",
+        "tonalRamp": ["#2c1d07", "#451a03", "#78350f", "#92400e", "#b45309", "#fbbf24", "#fde68a", "#fffbeb"]
+      },
+      "canvas-slate": {
+        "role": "neutral",
+        "displayName": "Canvas Slate",
+        "canonical": "#f8fafc",
+        "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#526072", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc", "#ffffff"]
+      },
+      "canvas-midnight": {
+        "role": "neutral",
+        "displayName": "Midnight Canvas",
+        "canonical": "#080c14",
+        "tonalRamp": ["#020617", "#050810", "#080c14", "#0f1624", "#151e30", "#1e293b", "#334155", "#94a3b8", "#cbd5e1", "#f1f5f9"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero h1 headline only; solid color emphasis." },
+      "headline": { "displayName": "Headline", "purpose": "Direct section h2 headers without kickers or eyebrows." },
+      "subhead": { "displayName": "Subhead", "purpose": "Spotlight titles and tabular protocol counts." },
+      "title": { "displayName": "Title", "purpose": "Card headings, showcase verticals, and module identifiers." },
+      "body": { "displayName": "Body", "purpose": "Hero lead copy and section descriptions." },
+      "body-sm": { "displayName": "Body Small", "purpose": "Card descriptions, controls, navigation links, and code blocks." },
+      "label": { "displayName": "Mono Label", "purpose": "Version pills, layer badges, coordinates, and code headers (12px floor)." }
+    },
+    "shadows": [
+      { "name": "shadow-sm", "value": "0 1px 2px rgba(15, 23, 42, 0.06)", "purpose": "Neutral resting grounding for cards, chips, and buttons." },
+      { "name": "shadow-md", "value": "0 12px 28px -12px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.06)", "purpose": "Elevated install panel, hero workbench, and hovered card lift." },
+      { "name": "shadow-lg", "value": "0 24px 50px -20px rgba(15, 23, 42, 0.22)", "purpose": "Desktop showcase stage, Abeta Pay spotlight, and lightbox dialog." }
+    ],
+    "motion": [
+      { "name": "ease-tactile", "value": "0.16s cubic-bezier(0.2, 0.8, 0.2, 1)", "purpose": "Crisp hover lift, border accent, and color transitions on buttons and cards." },
+      { "name": "kmp-fast", "value": "150ms", "purpose": "KMP DefaultMotionTokens.fastMs for micro-interactions." },
+      { "name": "kmp-normal", "value": "250ms", "purpose": "KMP DefaultMotionTokens.normalMs for standard transitions." },
+      { "name": "kmp-slow", "value": "400ms", "purpose": "KMP DefaultMotionTokens.slowMs for emphasis entrances." }
+    ],
+    "breakpoints": [
+      { "name": "compact-mobile", "value": "480px" },
+      { "name": "mobile", "value": "760px" },
+      { "name": "tablet", "value": "980px" },
+      { "name": "container-max", "value": "1180px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid WCAG AA live-signal CTA used for Live Storybook and main adoption entry points.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Launch Live Storybook <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.75rem 1.125rem; border-radius: 10px; border: 1px solid transparent; background: #047857; color: #ffffff; font-size: 0.875rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); transition: transform 0.16s ease, background-color 0.16s ease; } .ds-btn-primary:hover { background: #065f46; transform: translateY(-1px); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral elevated button with 1px strong slate hairline border for secondary links and documentation.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Quick Install</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.75rem 1.125rem; border-radius: 10px; background: var(--bg-elevated, #ffffff); color: var(--text, #0f172a); border: 1px solid var(--border-strong, rgba(15, 23, 42, 0.18)); font-size: 0.875rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease; } .ds-btn-secondary:hover { background: var(--bg-subtle, #f1f5f9); transform: translateY(-1px); } .ds-btn-secondary:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; }"
+    },
+    {
+      "name": "Indigo Action Button",
+      "kind": "button",
+      "refersTo": "button-indigo",
+      "description": "Solid WCAG AA architectural accent button for Layout Studio, CodeGraph, and full reference links.",
+      "html": "<button class=\"ds-btn-indigo\" type=\"button\">Deploy Layout Studio</button>",
+      "css": ".ds-btn-indigo { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.75rem 1.125rem; border-radius: 10px; border: 1px solid transparent; background: #4338ca; color: #ffffff; font-size: 0.875rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); transition: transform 0.16s ease, background-color 0.16s ease; } .ds-btn-indigo:hover { background: #3730a3; transform: translateY(-1px); } .ds-btn-indigo:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; }"
+    },
+    {
+      "name": "Registry Pill Chip",
+      "kind": "chip",
+      "refersTo": "badge-emerald",
+      "description": "Interactive coordinate pill displaying zero-auth repository identifiers with emerald hover focus.",
+      "html": "<a class=\"ds-repo-chip\" href=\"#install\"><span class=\"ds-badge-emerald\">v0.8.0</span><code>io.github.abeta-dev:bom</code></a>",
+      "css": ".ds-repo-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 36px; padding: 0.375rem 0.75rem; border-radius: 999px; background: var(--bg-elevated, #ffffff); border: 1px solid var(--border, rgba(15, 23, 42, 0.10)); color: var(--text-secondary, #475569); font-size: 0.875rem; text-decoration: none; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); transition: border-color 0.16s ease, transform 0.16s ease, color 0.16s ease; } .ds-repo-chip code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 700; color: var(--text, #0f172a); } .ds-badge-emerald { padding: 0.25rem 0.625rem; border-radius: 999px; background: #ecfdf5; color: #047857; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 700; } .ds-repo-chip:hover { border-color: #047857; color: var(--text, #0f172a); transform: translateY(-1px); } .ds-repo-chip:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Install Tab Bar",
+      "kind": "nav",
+      "refersTo": "panel-elevated",
+      "description": "WAI-ARIA APG tablist switching between Maven Central, SwiftPM, Go BFF, and Docker GHCR install commands.",
+      "html": "<div class=\"ds-tab-bar\" role=\"tablist\"><button class=\"ds-tab-btn\" role=\"tab\" aria-selected=\"true\" tabindex=\"0\" type=\"button\">Android / KMP</button><button class=\"ds-tab-btn\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" type=\"button\">SwiftPM</button><button class=\"ds-tab-btn\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" type=\"button\">Go SDK</button></div>",
+      "css": ".ds-tab-bar { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 10px; background: var(--bg-subtle, #f1f5f9); border: 1px solid var(--border, rgba(15, 23, 42, 0.10)); } .ds-tab-btn { border: 0; background: transparent; color: var(--text-secondary, #475569); font-size: 0.875rem; font-weight: 600; min-height: 40px; padding: 0.5rem 0.75rem; border-radius: 10px; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; } .ds-tab-btn:hover { color: var(--text, #0f172a); } .ds-tab-btn[aria-selected=\"true\"] { background: var(--bg-elevated, #ffffff); color: var(--text, #0f172a); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); } .ds-tab-btn:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; }"
+    },
+    {
+      "name": "API Module Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Single-level card linking to Dokka v2 module docs with layer-coded WCAG AA badges.",
+      "html": "<a class=\"ds-api-card\" href=\"#api-docs\"><div class=\"ds-api-top\"><span class=\"ds-api-name\">:sdui-layout</span><span class=\"ds-api-layer\">Layer 3</span></div><p>Adaptive 23-snippet renderer, SSE delta streaming, and version-gated ETag cache.</p><span class=\"ds-api-link\">Open Dokka API</span></a>",
+      "css": ".ds-api-card { display: flex; flex-direction: column; gap: 0.5rem; max-width: 340px; padding: 1.25rem; border-radius: 16px; background: var(--bg-elevated, #ffffff); border: 1px solid var(--border, rgba(15, 23, 42, 0.10)); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); text-decoration: none; transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; } .ds-api-card:hover { transform: translateY(-2px); border-color: #047857; box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.14); } .ds-api-card:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; } .ds-api-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; } .ds-api-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; font-weight: 700; color: var(--text, #0f172a); } .ds-api-layer { padding: 0.25rem 0.625rem; border-radius: 999px; background: #ecfdf5; color: #047857; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 700; } .ds-api-card p { margin: 0; font-size: 0.875rem; color: var(--text-secondary, #475569); line-height: 1.55; } .ds-api-link { font-size: 0.875rem; font-weight: 600; color: #047857; }"
+    },
+    {
+      "name": "Copyable Code Stage",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "High-contrast dark inkwell code panel with monospace filename header and honest clipboard feedback.",
+      "html": "<div class=\"ds-code-wrap\"><div class=\"ds-code-header\"><span>build.gradle.kts</span><button class=\"ds-copy-btn\" type=\"button\">Copy</button></div><pre class=\"ds-pre\"><code>implementation(platform(\"io.github.abeta-dev:bom:0.8.0\"))\nimplementation(\"io.github.abeta-dev:sdui-layout\")</code></pre></div>",
+      "css": ".ds-code-wrap { background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px; overflow: hidden; } .ds-code-header { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; border-bottom: 1px solid rgba(148, 163, 184, 0.16); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; color: #cbd5e1; } .ds-copy-btn { border: 1px solid rgba(148, 163, 184, 0.30); background: rgba(255, 255, 255, 0.08); color: #f1f5f9; font-size: 0.75rem; font-weight: 600; min-height: 36px; padding: 0.25rem 0.75rem; border-radius: 10px; cursor: pointer; } .ds-copy-btn:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 2px; } .ds-pre { margin: 0; padding: 1rem; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem; line-height: 1.55; color: #e2e8f0; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Protocol Workbench",
+    "overview": "Abeta KMP Kit is designed like a precision engineering workbench where live multiplatform software is inspected, tested, and adopted with zero friction. Cool slate canvases hold dense technical information without fatigue, while WCAG AA calibrated emerald, indigo, and amber accents spotlight interactive entry points, wire contracts, and real Compose Multiplatform captures across both light (#f8fafc over #ffffff) and dark (#080c14 over #0f1624) themes.",
+    "keyCharacteristics": [
+      "Single-level tactile surfaces anchored by 1px translucent slate borders and neutral elevation shadows (zero nested cards or colored glow halos).",
+      "Solid WCAG AA dual-accent hierarchy pairing Signal Emerald (#047857 light / #34d399 dark) with Protocol Indigo (#4338ca light / #a5b4fc dark).",
+      "Monospace contract voice strictly for code, version tags, module coordinates, and tabular data—never decorative kickers above headings.",
+      "Full light/dark polarity parity grounded in WCAG AA contrast discipline, themed browser surfaces, and reduced-motion safety.",
+      "Real interactive artifacts (WasmJS Storybook, all 8 real Compose Multiplatform captures including Abeta Pay, and 12 architecture API cards) placed front and center."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Discipline Rule",
+        "body": "Signal Emerald and Protocol Indigo carry interactive and semantic weight via solid WCAG AA fills; neutral slate owns at least 85% of every viewport so live actions and code signals register immediately.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dual-Polarity Parity Rule",
+        "body": "Every semantic surface, border, and text role must resolve cleanly across both light (#f8fafc) and dark (#080c14) themes with WCAG AA contrast (>= 4.5:1 normal text, >= 3:1 large text and UI controls).",
+        "section": "colors"
+      },
+      {
+        "name": "The Contract Monospace Rule",
+        "body": "Every technical identifier—version tags, Gradle/Maven coordinates, module names, snippet types, and JSON keys—is rendered in monospace so engineers can scan architecture at a glance. Never place kickers or eyebrows above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline-First Lift Rule",
+        "body": "Every elevated surface carries a 1px translucent border (--border / --border-strong) and neutral slate/obsidian shadow so geometry stays razor-sharp in dark mode without colored glow halos.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve 1px slate borders (--border / --border-strong) and neutral shadows on all cards and elevated panels so dark mode surfaces never melt into #080c14.",
+      "Do keep all font sizes on the 7-step ramp (0.75rem, 0.875rem, 1rem, 1.125rem, 1.5rem, 2rem, 3.25rem) and all border radii on the 5-step scale (4px, 10px, 16px, 22px, 999px).",
+      "Do verify WCAG AA text contrast (>= 4.5:1 body, >= 3:1 large/UI) in both light and dark modes before shipping any token.",
+      "Do honor prefers-reduced-motion: reduce (and ReducedMotionTokens in KMP) while preserving visible state feedback and focus indicators.",
+      "Do ground showcase captures strictly in real Compose Multiplatform screenshots, live Storybook builds, and verified release artifacts."
+    ],
+    "donts": [
+      "Don't place kickers or eyebrow labels above headings, use gradient text, or apply chromatic box-shadow glows.",
+      "Don't nest bordered cards inside other bordered panels or rely on Unicode arrows/emojis instead of consistent inline SVGs.",
+      "Don't invent placeholder testimonials, fake customer logo strips, hand-coded phone mocks, or fabricated benchmarks.",
+      "Don't omit keyboard focus outlines (:focus-visible) or leave empty img src attributes in initial HTML."
+    ]
+  }
+}

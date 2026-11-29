@@ -99,7 +99,7 @@ jobs:
           rm -rf site
           mkdir -p site/assets/screenshots site/storybook site/api
 
-          cp docs/site/index.html site/index.html
+          cp -R docs/site/. site/
           touch site/.nojekyll
           cp llms.txt llms-full.txt site/
           cp docs/assets/screenshots/*.png site/assets/screenshots/

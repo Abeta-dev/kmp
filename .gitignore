@@ -31,3 +31,16 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+
+# Impeccable local state & snapshots (commit PRODUCT.md, DESIGN.md, .impeccable/config.json, .impeccable/design.json, .impeccable/design-full.md)
+.impeccable/config.local.json
+.impeccable/critique/*.md
+!.impeccable/critique/ignore.md
+.impeccable/audit/
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
