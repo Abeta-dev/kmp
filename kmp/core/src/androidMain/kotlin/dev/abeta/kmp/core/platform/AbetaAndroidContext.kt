@@ -1,5 +1,6 @@
 package dev.abeta.kmp.core.platform
 
+import android.app.Application
 import android.content.Context
 import java.util.concurrent.atomic.AtomicReference
 
@@ -14,9 +15,18 @@ import java.util.concurrent.atomic.AtomicReference
 object AbetaAndroidContext {
     private val contextRef = AtomicReference<Context?>(null)
 
-    /** Stores [context]'s application context safely for subsequent KMP platform lookups. */
+    /**
+     * Stores [context]'s application context safely for subsequent KMP platform lookups.
+     *
+     * @throws IllegalArgumentException if [context] is neither an [Application] nor attached to one.
+     */
     fun initialize(context: Context) {
-        val appContext = runCatching { context.applicationContext }.getOrNull() ?: context
+        val appContext =
+            runCatching { context.applicationContext }.getOrNull()
+                ?: (context as? Application)
+        requireNotNull(appContext) {
+            "AbetaAndroidContext.initialize requires an attached Context or Application instance."
+        }
         contextRef.set(appContext)
     }
 

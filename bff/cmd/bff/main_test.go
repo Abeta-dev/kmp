@@ -63,6 +63,9 @@ func TestLoadConfigAndBuildServer(t *testing.T) {
 	if srv.Addr != ":9091" || srv.Handler == nil || srv.Protocols == nil || srv.TLSConfig == nil || srv.TLSConfig.MinVersion != tls.VersionTLS12 {
 		t.Fatalf("unexpected http.Server: %+v", srv)
 	}
+	if srv.MaxHeaderBytes != 64<<10 {
+		t.Fatalf("expected MaxHeaderBytes=%d, got %d", 64<<10, srv.MaxHeaderBytes)
+	}
 	if !srv.Protocols.HTTP1() || !srv.Protocols.HTTP2() || !srv.Protocols.UnencryptedHTTP2() {
 		t.Fatalf("expected HTTP/1.1, HTTP/2, and h2c enabled, got %s", srv.Protocols.String())
 	}

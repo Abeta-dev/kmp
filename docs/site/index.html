@@ -26,6 +26,15 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
+  <svg class="svg-sprite" hidden aria-hidden="true">
+    <defs>
+      <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="icon-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+      <symbol id="icon-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    </defs>
+  </svg>
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <div class="sr-only" aria-live="polite" id="liveStatus"></div>
 
@@ -34,7 +43,7 @@
       <a class="brand" href="#main-content" aria-label="Abeta KMP Kit Home">
         <span class="brand-mark" aria-hidden="true">A</span>
         <span>Abeta KMP Kit</span>
-        <span class="version-pill">v0.8.0</span>
+        <span class="version-pill">v0.9.0</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
@@ -47,7 +56,7 @@
       <div class="nav-actions">
         <a class="btn btn-primary btn-sm nav-cta" href="./storybook/">
           <span>Storybook</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
         </a>
         <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
           <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
@@ -55,7 +64,7 @@
         </button>
         <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileNav">
           <svg class="icon-menu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-          <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          <svg class="icon icon-close" width="18" height="18" aria-hidden="true"><use href="#icon-close"></use></svg>
         </button>
       </div>
     </div>
@@ -88,12 +97,12 @@
             <div class="hero-cta-group">
               <a class="btn btn-primary" href="./storybook/?story=super-app-demos&amp;app=fresh-home">
                 <span>Launch Live 7-App Storybook</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </a>
               <a class="btn btn-secondary" href="#install">Quick Install</a>
               <a class="btn btn-secondary" href="https://github.com/Abeta-dev/kmp" target="_blank" rel="noopener noreferrer">
                 <span>GitHub</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-external-link"></use></svg>
               </a>
             </div>
 
@@ -176,13 +185,13 @@
             <div class="tab-panel" id="panel-kmp" role="tabpanel" aria-labelledby="tab-kmp">
               <div class="tab-meta">
                 <span>Gradle BOM &amp; native Android <code>.aar</code> / KMP artifacts via <strong>Maven Central</strong></span>
-                <span class="badge badge-emerald">io.github.abeta-dev:bom:0.8.0</span>
+                <span class="badge badge-emerald">io.github.abeta-dev:bom:0.9.0</span>
               </div>
               <div class="code-wrap">
                 <div class="code-header">
                   <span>build.gradle.kts (commonMain)</span>
                   <button class="copy-btn" type="button" data-copy-target="code-kmp">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-copy"></use></svg>
                     <span class="copy-label">Copy</span>
                   </button>
                 </div>
@@ -192,7 +201,7 @@
 }
 
 dependencies {
-    implementation(platform("io.github.abeta-dev:bom:0.8.0"))
+    implementation(platform("io.github.abeta-dev:bom:0.9.0"))
     implementation("io.github.abeta-dev:sdui-layout")
     implementation("io.github.abeta-dev:database")        // Optional Room 3
     implementation("io.github.abeta-dev:watch-companion") // Optional watch
@@ -206,18 +215,18 @@ dependencies {
             <div class="tab-panel" id="panel-swift" role="tabpanel" aria-labelledby="tab-swift" hidden>
               <div class="tab-meta">
                 <span>4 SwiftPM products (Release XCFrameworks + SwiftUI wrappers) via <strong>Xcode</strong></span>
-                <span class="badge badge-indigo">Abeta-dev/kmp-spm &middot; 0.8.0</span>
+                <span class="badge badge-indigo">Abeta-dev/kmp-spm &middot; 0.9.0</span>
               </div>
               <div class="code-wrap">
                 <div class="code-header">
                   <span>Package.swift</span>
                   <button class="copy-btn" type="button" data-copy-target="code-swift">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-copy"></use></svg>
                     <span class="copy-label">Copy</span>
                   </button>
                 </div>
                 <pre id="code-swift"><code>dependencies: [
-    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.8.0"),
+    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.9.0"),
 ]</code></pre>
               </div>
               <p class="code-note">
@@ -228,17 +237,17 @@ dependencies {
             <div class="tab-panel" id="panel-go" role="tabpanel" aria-labelledby="tab-go" hidden>
               <div class="tab-meta">
                 <span>8 exportable <code>v1</code> Go wire, cache &amp; server packages via <strong>proxy.golang.org</strong></span>
-                <span class="badge badge-emerald">bff@v0.9.0</span>
+                <span class="badge badge-emerald">bff@v0.10.0</span>
               </div>
               <div class="code-wrap">
                 <div class="code-header">
                   <span>Terminal</span>
                   <button class="copy-btn" type="button" data-copy-target="code-go">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-copy"></use></svg>
                     <span class="copy-label">Copy</span>
                   </button>
                 </div>
-                <pre id="code-go"><code>go get github.com/abeta-dev/kmp/bff@v0.9.0</code></pre>
+                <pre id="code-go"><code>go get github.com/abeta-dev/kmp/bff@v0.10.0</code></pre>
               </div>
               <p class="code-note">
                 Exported <code>pkg/sdui/*</code> packages: <code>actions</code>, <code>analytics</code>, <code>atoms</code>, <code>cache</code>, <code>molecules</code>, <code>server</code>, <code>snippets</code>, and <code>theming</code>—1:1 golden-tested across 11 fixtures, 29 wire atoms, 23 snippets (36 molds), 18 actions, and 6 SSE delta ops.
@@ -254,7 +263,7 @@ dependencies {
                 <div class="code-header">
                   <span>Terminal (Docker)</span>
                   <button class="copy-btn" type="button" data-copy-target="code-docker">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-copy"></use></svg>
                     <span class="copy-label">Copy</span>
                   </button>
                 </div>
@@ -281,7 +290,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
               <p>Interactive visual SDUI composition engine and schema workbench aligned with Wire Protocol <code>v1</code>.</p>
               <a class="btn btn-indigo" href="https://render.com/deploy?repo=https://github.com/Abeta-dev/layout-engine" target="_blank" rel="noopener noreferrer">
                 <span>Deploy Layout Studio on Render</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </a>
             </div>
 
@@ -293,7 +302,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
               <p>Multi-tenant Go 1.26.0 SDUI backend serving all 7 Super-App Showcase verticals, OpenAPI 3.1, and Scalar docs.</p>
               <a class="btn btn-primary" href="https://render.com/deploy?repo=https://github.com/Abeta-dev/sdui-bff" target="_blank" rel="noopener noreferrer">
                 <span>Deploy 7-App BFF on Render</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </a>
             </div>
           </div>
@@ -313,7 +322,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
           </div>
           <a class="btn btn-primary btn-sm" href="./storybook/?story=super-app-demos&amp;app=fresh-home">
             <span>Launch Live 7-App Showcase</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
           </a>
         </div>
 
@@ -327,14 +336,17 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
               <span class="badge badge-emerald">EMERALD &middot; AdaptivePageSpec</span>
               <a class="btn btn-primary btn-sm" href="./storybook/?story=super-app-demos&amp;app=fresh-home">
                 <span>Try Live</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </a>
             </div>
           </div>
-          <button type="button" class="zoom-trigger desktop-feature-media" data-zoom-src="./assets/screenshots/vertical-fresh-desktop.png" data-zoom-title="Abeta Fresh — Desktop 1280×860 Super-App Launcher &amp; Adaptive Grid" aria-label="Inspect full-size screenshot: Abeta Fresh Desktop">
-            <img src="./assets/screenshots/vertical-fresh-desktop.png" width="2560" height="1720" decoding="async" alt="Abeta Fresh desktop 1280x860 Super-App Launcher and adaptive responsive product grid rendered in Compose Multiplatform">
+          <button type="button" class="zoom-trigger desktop-feature-media" data-zoom-src="./assets/screenshots/vertical-fresh-desktop.png" data-zoom-width="2560" data-zoom-height="1720" data-zoom-title="Abeta Fresh — Desktop 1280×860 Super-App Launcher &amp; Adaptive Grid" aria-label="Inspect full-size screenshot: Abeta Fresh Desktop">
+            <picture>
+              <source type="image/webp" srcset="./assets/screenshots/vertical-fresh-desktop-768.webp 768w, ./assets/screenshots/vertical-fresh-desktop-1280.webp 1280w" sizes="(max-width: 1212px) calc(100vw - 4rem), 1148px">
+              <img src="./assets/screenshots/vertical-fresh-desktop.png" width="2560" height="1720" loading="lazy" decoding="async" fetchpriority="low" alt="Abeta Fresh desktop 1280x860 Super-App Launcher and adaptive responsive product grid rendered in Compose Multiplatform">
+            </picture>
             <span class="zoom-badge" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+              <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg>
               <span>Inspect full-size</span>
             </span>
           </button>
@@ -343,89 +355,110 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
         <!-- 6 Phone Verticals (Balanced 3x2 Grid) -->
         <div class="verticals-grid">
           <article class="vertical-card">
-            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-fresh-phone.png" data-zoom-title="Abeta Fresh — 8-Min Quick-Commerce Grocery (412×915)" aria-label="Inspect full-size screenshot: Abeta Fresh mobile screen">
-              <img src="./assets/screenshots/vertical-fresh-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Fresh quick-commerce grocery mobile screen rendered by Compose Multiplatform">
-              <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Zoom</span></span>
+            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-fresh-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Fresh — 8-Min Quick-Commerce Grocery (412×915)" aria-label="Inspect full-size screenshot: Abeta Fresh mobile screen">
+              <picture>
+                <source type="image/webp" srcset="./assets/screenshots/vertical-fresh-phone-448.webp 448w" sizes="224px">
+                <img src="./assets/screenshots/vertical-fresh-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Fresh quick-commerce grocery mobile screen rendered by Compose Multiplatform">
+              </picture>
+              <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Zoom</span></span>
             </button>
             <div class="vertical-body">
               <div class="vertical-head"><h3>Abeta Fresh</h3><span class="badge badge-emerald">EMERALD</span></div>
               <div class="vertical-subtitle">8-Min Quick-Commerce Grocery &middot; <code>fresh-home</code></div>
               <p class="vertical-desc">Combines <code>search_bar</code>, live <code>marquee_strip</code>, urgency <code>nudge_bar</code> + <code>CountdownAtom</code>, molded <code>composed_block</code> loyalty card, responsive <code>product_card</code> grid, and <code>FloatingCartDockHost</code> threshold nudges.</p>
-              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=fresh-home"><span>Play Abeta Fresh Live</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=fresh-home"><span>Play Abeta Fresh Live</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
             </div>
           </article>
 
           <article class="vertical-card">
-            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-bites-phone.png" data-zoom-title="Abeta Bites — Restaurant &amp; Food Delivery (412×915)" aria-label="Inspect full-size screenshot: Abeta Bites mobile screen">
-              <img src="./assets/screenshots/vertical-bites-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Bites food delivery mobile screen rendered by Compose Multiplatform">
-              <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Zoom</span></span>
+            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-bites-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Bites — Restaurant &amp; Food Delivery (412×915)" aria-label="Inspect full-size screenshot: Abeta Bites mobile screen">
+              <picture>
+                <source type="image/webp" srcset="./assets/screenshots/vertical-bites-phone-448.webp 448w" sizes="224px">
+                <img src="./assets/screenshots/vertical-bites-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Bites food delivery mobile screen rendered by Compose Multiplatform">
+              </picture>
+              <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Zoom</span></span>
             </button>
             <div class="vertical-body">
               <div class="vertical-head"><h3>Abeta Bites</h3><span class="badge badge-amber">AMBER</span></div>
               <div class="vertical-subtitle">Restaurant &amp; Food Delivery &middot; <code>bites-home</code></div>
               <p class="vertical-desc">Drives cuisine <code>chip_group</code> filters, promotional <code>carousel</code> banners, restaurant menu <code>product_card</code> grids, and an animated 4-stage <code>order_tracker</code> with live ETA countdown.</p>
-              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=bites-home"><span>Play Abeta Bites Live</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=bites-home"><span>Play Abeta Bites Live</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
             </div>
           </article>
 
           <article class="vertical-card">
-            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-pulse-phone.png" data-zoom-title="Abeta Pulse — Live Events, Concerts &amp; Cinema (412×915)" aria-label="Inspect full-size screenshot: Abeta Pulse mobile screen">
-              <img src="./assets/screenshots/vertical-pulse-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Pulse live events and cinema mobile screen rendered by Compose Multiplatform">
-              <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Zoom</span></span>
+            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-pulse-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Pulse — Live Events, Concerts &amp; Cinema (412×915)" aria-label="Inspect full-size screenshot: Abeta Pulse mobile screen">
+              <picture>
+                <source type="image/webp" srcset="./assets/screenshots/vertical-pulse-phone-448.webp 448w" sizes="224px">
+                <img src="./assets/screenshots/vertical-pulse-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Pulse live events and cinema mobile screen rendered by Compose Multiplatform">
+              </picture>
+              <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Zoom</span></span>
             </button>
             <div class="vertical-body">
               <div class="vertical-head"><h3>Abeta Pulse</h3><span class="badge badge-indigo">INDIGO</span></div>
               <div class="vertical-subtitle">Live Events, Concerts &amp; Cinema &middot; <code>pulse-home</code></div>
               <p class="vertical-desc">Showcases event discovery via <code>search_bar</code>, category <code>chip_group</code>, rich editorial <code>card_v1</code> feeds, and seat/tier booking with <code>celebration</code> feedback.</p>
-              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=pulse-home"><span>Play Abeta Pulse Live</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=pulse-home"><span>Play Abeta Pulse Live</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
             </div>
           </article>
 
           <article class="vertical-card">
-            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-mart-phone.png" data-zoom-title="Abeta Mart — Multi-Category Retail Marketplace (412×915)" aria-label="Inspect full-size screenshot: Abeta Mart mobile screen">
-              <img src="./assets/screenshots/vertical-mart-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Mart multi-category retail marketplace mobile screen rendered by Compose Multiplatform">
-              <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Zoom</span></span>
+            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-mart-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Mart — Multi-Category Retail Marketplace (412×915)" aria-label="Inspect full-size screenshot: Abeta Mart mobile screen">
+              <picture>
+                <source type="image/webp" srcset="./assets/screenshots/vertical-mart-phone-448.webp 448w" sizes="224px">
+                <img src="./assets/screenshots/vertical-mart-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Mart multi-category retail marketplace mobile screen rendered by Compose Multiplatform">
+              </picture>
+              <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Zoom</span></span>
             </button>
             <div class="vertical-body">
               <div class="vertical-head"><h3>Abeta Mart</h3><span class="badge badge-amber">AMBER</span></div>
               <div class="vertical-subtitle">Retail Marketplace &middot; <code>mart-home</code></div>
               <p class="vertical-desc">Pairs department chips, lightning-deal <code>carousel</code> rails, multi-column <code>product_card</code> listings, <code>accordion</code> specs &amp; reviews, and native OS <code>share</code> actions.</p>
-              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=mart-home"><span>Play Abeta Mart Live</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=mart-home"><span>Play Abeta Mart Live</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
             </div>
           </article>
 
           <article class="vertical-card">
-            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-spark-phone.png" data-zoom-title="Abeta Spark — Swipe-Based Profile Discovery (412×915)" aria-label="Inspect full-size screenshot: Abeta Spark mobile screen">
-              <img src="./assets/screenshots/vertical-spark-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Spark swipe-based profile discovery mobile screen rendered by Compose Multiplatform">
-              <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Zoom</span></span>
+            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-spark-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Spark — Swipe-Based Profile Discovery (412×915)" aria-label="Inspect full-size screenshot: Abeta Spark mobile screen">
+              <picture>
+                <source type="image/webp" srcset="./assets/screenshots/vertical-spark-phone-448.webp 448w" sizes="224px">
+                <img src="./assets/screenshots/vertical-spark-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Spark swipe-based profile discovery mobile screen rendered by Compose Multiplatform">
+              </picture>
+              <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Zoom</span></span>
             </button>
             <div class="vertical-body">
               <div class="vertical-head"><h3>Abeta Spark</h3><span class="badge badge-indigo">INDIGO</span></div>
               <div class="vertical-subtitle">Swipe Profile Discovery &middot; <code>spark-deck</code></div>
               <p class="vertical-desc">Features interest <code>chip_group</code> filtering, stacked gesture <code>swipe_deck</code> cards (<code>on_like</code> / <code>on_nope</code> / <code>on_super_like</code>), mutual match celebrations, and inbox flows.</p>
-              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=spark-deck"><span>Play Abeta Spark Live</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=spark-deck"><span>Play Abeta Spark Live</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
             </div>
           </article>
 
           <article class="vertical-card">
-            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-trade-phone.png" data-zoom-title="Abeta Trade — B2B Wholesale &amp; Direct RFQ (412×915)" aria-label="Inspect full-size screenshot: Abeta Trade mobile screen">
-              <img src="./assets/screenshots/vertical-trade-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Trade B2B wholesale and RFQ mobile screen rendered by Compose Multiplatform">
-              <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Zoom</span></span>
+            <button type="button" class="zoom-trigger phone-frame" data-zoom-src="./assets/screenshots/vertical-trade-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Trade — B2B Wholesale &amp; Direct RFQ (412×915)" aria-label="Inspect full-size screenshot: Abeta Trade mobile screen">
+              <picture>
+                <source type="image/webp" srcset="./assets/screenshots/vertical-trade-phone-448.webp 448w" sizes="224px">
+                <img src="./assets/screenshots/vertical-trade-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Trade B2B wholesale and RFQ mobile screen rendered by Compose Multiplatform">
+              </picture>
+              <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Zoom</span></span>
             </button>
             <div class="vertical-body">
               <div class="vertical-head"><h3>Abeta Trade</h3><span class="badge badge-emerald">EMERALD</span></div>
               <div class="vertical-subtitle">B2B Wholesale &amp; Direct RFQ &middot; <code>trade-home</code></div>
               <p class="vertical-desc">Combines supplier search, verification <code>chip_group</code>, MOQ <code>metric_card</code> KPIs, verified directory listings, and declarative validated <code>form_v1</code> RFQ workflows.</p>
-              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=trade-home"><span>Play Abeta Trade Live</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="card-action-link" href="./storybook/?story=super-app-demos&amp;app=trade-home"><span>Play Abeta Trade Live</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
             </div>
           </article>
         </div>
 
         <!-- 7th Vertical: Abeta Pay Full-Width Featured Spotlight (Real PNG Capture) -->
         <article class="pay-spotlight">
-          <button type="button" class="zoom-trigger phone-frame spotlight-media" data-zoom-src="./assets/screenshots/vertical-pay-phone.png" data-zoom-title="Abeta Pay — Fintech, Instant P2P Wallet &amp; Smart Cards (412×915)" aria-label="Inspect full-size screenshot: Abeta Pay mobile screen">
-            <img src="./assets/screenshots/vertical-pay-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Pay fintech wallet, virtual metal card, cashback countdown, and instant P2P transfer screen rendered by Compose Multiplatform">
-            <span class="zoom-badge" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>Inspect full-size</span></span>
+          <button type="button" class="zoom-trigger phone-frame spotlight-media" data-zoom-src="./assets/screenshots/vertical-pay-phone.png" data-zoom-width="824" data-zoom-height="1830" data-zoom-title="Abeta Pay — Fintech, Instant P2P Wallet &amp; Smart Cards (412×915)" aria-label="Inspect full-size screenshot: Abeta Pay mobile screen">
+            <picture>
+              <source type="image/webp" srcset="./assets/screenshots/vertical-pay-phone-448.webp 448w" sizes="224px">
+              <img src="./assets/screenshots/vertical-pay-phone.png" width="824" height="1830" loading="lazy" decoding="async" alt="Abeta Pay fintech wallet, virtual metal card, cashback countdown, and instant P2P transfer screen rendered by Compose Multiplatform">
+            </picture>
+            <span class="zoom-badge" aria-hidden="true"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-zoom"></use></svg><span>Inspect full-size</span></span>
           </button>
 
           <div class="spotlight-body">
@@ -446,7 +479,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
             <div class="spotlight-actions">
               <a class="btn btn-indigo" href="./storybook/?story=super-app-demos&amp;app=pay-home">
                 <span>Play Abeta Pay Live</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
               </a>
               <a class="btn btn-secondary" href="./storybook/?story=e2e-journeys">Explore E2E Journeys</a>
             </div>
@@ -477,73 +510,73 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
           <a class="api-card" href="./api/core/">
             <div class="api-card-top"><span class="api-card-name">:core</span><span class="badge badge-slate">Layer 0</span></div>
             <p>Primitives (<code>AppResult</code>, <code>AppError</code>) plus native Android (<code>AbetaAndroidContext</code>), Apple/macOS AppKit, JVM, &amp; WasmJS ports (Keychain/AndroidKeyStore, Biometrics, FilePicker, 16 kHz PCM AudioCapture, Geolocation, DesktopSystem).</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/state/">
             <div class="api-card-top"><span class="api-card-name">:state</span><span class="badge badge-slate">Layer 0</span></div>
             <p>Thread-safe reactive <code>SessionStore</code>, AndroidX <code>DataStoreKeyValueStore</code>, zero-KSP disk &amp; Android <code>SharedPreferences</code> KV stores, schema-versioned <code>PreferenceStore</code>, <code>FeatureFlagProvider</code>, and <code>OfflineMutationQueue</code>.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/analytics/">
             <div class="api-card-top"><span class="api-card-name">:analytics</span><span class="badge badge-slate">Layer 0</span></div>
             <p>Vendor-agnostic <code>AnalyticsTracker</code> pipeline with <code>Composite</code>, <code>Logger</code>, <code>Sanitizing</code> (PII redaction), <code>Deduplicating</code>, <code>Enriching</code>, and persistent <code>BufferedAnalyticsTracker</code>.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/database/">
             <div class="api-card-top"><span class="api-card-name">:database</span><span class="badge badge-slate">Layer 0</span></div>
             <p>Room 3 (<code>3.0.3</code>, schema v2 w/ <code>MIGRATION_1_2</code>) KMP SQLite persistence (<code>cached_screens</code>, <code>offline_mutations</code>, <code>key_value_records</code>), opt-in <code>DatabaseKeyValueStore</code> adapter, and native Android, Bundled, &amp; WasmJS OPFS drivers.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/design-tokens/">
             <div class="api-card-top"><span class="api-card-name">:design-tokens</span><span class="badge badge-indigo">Layer 1</span></div>
             <p>Semantic color palettes, 17 typography roles, spacing, motion, WCAG AA contrast utilities, 3 theme presets, and <code>ResponsiveTokens</code> breakpoints.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/sdui-contracts/">
             <div class="api-card-top"><span class="api-card-name">:sdui-contracts</span><span class="badge badge-indigo">Layer 1</span></div>
             <p>Pure <code>@Serializable</code> v1 wire DTOs: 29 Wire Atoms (incl. <code>MediaPagerAtom</code>, <code>CountdownAtom</code>, &amp; 12 extended atoms), 23 <code>SnippetTypes</code> (incl. <code>composed_block</code> w/ 36 node kinds, <code>custom_slot</code>, <code>graph_canvas</code>), 6 SSE delta ops, and 7 motion loops.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/ui-atoms/">
             <div class="api-card-top"><span class="api-card-name">:ui-atoms</span><span class="badge badge-indigo">Layer 1</span></div>
             <p>31 stateless Compose Multiplatform atoms (incl. <code>UiMediaPager</code>, ISO/IEC 18004 <code>UiQrCode</code>, <code>UiRadioGroup</code>, <code>UiSelect</code>, <code>UiOtpInput</code>, <code>UiChip</code>, <code>UiRating</code>, <code>UiPrice</code>, <code>UiStepper</code>, <code>UiCountdown</code>), 7 motion loops, and <code>UiCelebrationOverlay</code>.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/action-engine/">
             <div class="api-card-top"><span class="api-card-name">:action-engine</span><span class="badge badge-amber">Layer 2</span></div>
             <p>Open/Closed action pipeline: 18 built-in <code>ActionTypes</code>, <code>ActionDecoderRegistry</code>, <code>ActionRegistry</code>, <code>ActionValidator</code>, and budget-guarded <code>DefaultActionDispatcher</code>.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/network/">
             <div class="api-card-top"><span class="api-card-name">:network</span><span class="badge badge-amber">Layer 2</span></div>
             <p>DIP-compliant Ktor 3.6.1 HTTP/2 ALPN + Brotli client, conditional <code>304</code>, SSE <code>KtorSseTransport</code>, CSRF <code>403</code> retry, bearer refresh, and validated Android/JVM OkHttp &amp; Apple SPKI <code>CertificatePinMatcher</code>.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/sdui-layout/">
             <div class="api-card-top"><span class="api-card-name">:sdui-layout</span><span class="badge badge-emerald">Layer 3</span></div>
             <p><code>LayoutController</code> + SSE delta patching, 23 built-in snippet renderers (incl. <code>ComposedBlock</code>, <code>CustomSlot</code> &amp; <code>GraphCanvas</code>), <code>FloatingCartDockHost</code>, <code>CachedScreenRepository</code>, Room-free defaults, Koin DI, iOS &amp; macOS hosts.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/watch-companion/">
             <div class="api-card-top"><span class="api-card-name">:watch-companion</span><span class="badge badge-emerald">Layer 3</span></div>
             <p>Headless wearable SDUI orchestrator powering watchOS (<code>AbetaWatchKit</code> &amp; <code>AbetaWatchSwiftUI</code>) and native Android/Wear OS <code>.aar</code> hosts with ETag/304 caching and zero Compose UI dependencies.</p>
-            <span class="card-action-link"><span>Open Dokka HTML</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+            <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="https://pkg.go.dev/github.com/abeta-dev/kmp/bff" target="_blank" rel="noopener noreferrer">
-            <div class="api-card-top"><span class="api-card-name">bff@v0.9.0</span><span class="badge badge-indigo">Go 1.26</span></div>
+            <div class="api-card-top"><span class="api-card-name">bff@v0.10.0</span><span class="badge badge-indigo">Go 1.26</span></div>
             <p>Clean Architecture Go BFF exporting 8 <code>pkg/sdui/*</code> packages (<code>actions</code>, <code>analytics</code>, <code>atoms</code>, <code>cache</code>, <code>molecules</code>, <code>server</code>, <code>snippets</code>, <code>theming</code>) with 12 built-in screens, SSE delta streaming, and 11 golden JSON parity tests.</p>
-            <span class="card-action-link"><span>Open pkg.go.dev</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span>
+            <span class="card-action-link"><span>Open pkg.go.dev</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-external-link"></use></svg></span>
           </a>
         </div>
       </div>
@@ -568,7 +601,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
               <p>Concise <code>llmstxt.org</code> index paired with 4 runtime Flow docs, 4 engineering Pattern recipes, and our CI-verified deterministic CodeGraph symbol index (<code>./scripts/generate_codegraph.py --query &lt;symbol&gt;</code>) covering Kotlin, Go, and Swift.</p>
             </div>
             <div class="llm-actions">
-              <a class="btn btn-primary btn-sm" href="./llms.txt"><span>Open ./llms.txt</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="btn btn-primary btn-sm" href="./llms.txt"><span>Open ./llms.txt</span><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
               <a class="btn btn-secondary btn-sm" href="https://github.com/Abeta-dev/kmp/blob/main/docs/codegraph/INDEX.md" target="_blank" rel="noopener noreferrer">CodeGraph INDEX</a>
               <a class="btn btn-secondary btn-sm" href="https://github.com/Abeta-dev/kmp/blob/main/docs/flows/README.md" target="_blank" rel="noopener noreferrer">Flows</a>
               <a class="btn btn-secondary btn-sm" href="https://github.com/Abeta-dev/kmp/blob/main/docs/patterns/README.md" target="_blank" rel="noopener noreferrer">Patterns</a>
@@ -581,7 +614,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
               <p>Self-contained single-file technical reference covering the 6-step Mandatory Grounding order, 4-repo Abeta SDUI ecosystem, 4-layer module matrix (incl. native Android <code>.aar</code> targets), Room 3 schema &amp; <code>DatabaseKeyValueStore</code>, full Wire Protocol <code>v1</code> payloads, and verification commands.</p>
             </div>
             <div class="llm-actions">
-              <a class="btn btn-indigo btn-sm" href="./llms-full.txt"><span>Open ./llms-full.txt</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="btn btn-indigo btn-sm" href="./llms-full.txt"><span>Open ./llms-full.txt</span><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
               <a class="btn btn-secondary btn-sm" href="https://github.com/Abeta-dev/kmp/blob/main/AGENTS.md" target="_blank" rel="noopener noreferrer">AGENTS.md</a>
               <a class="btn btn-secondary btn-sm" href="https://raw.githubusercontent.com/Abeta-dev/layout-engine/main/llms.txt" target="_blank" rel="noopener noreferrer">layout-engine</a>
               <a class="btn btn-secondary btn-sm" href="https://raw.githubusercontent.com/Abeta-dev/sdui-bff/main/llms.txt" target="_blank" rel="noopener noreferrer">sdui-bff</a>
@@ -596,7 +629,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.4.0</code></pre>
     <div class="lightbox-head">
       <span id="lightboxTitle">Screenshot preview</span>
       <button class="copy-btn" type="button" id="lightboxClose">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-close"></use></svg>
         <span>Close (Esc)</span>
       </button>
     </div>

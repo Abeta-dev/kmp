@@ -15,6 +15,12 @@ plugins {
 version = internal.versions.sduiLayout.get()
 extra["org.jetbrains.compose.experimental.macos.enabled"] = "true"
 
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("compose-stability.conf"),
+    )
+}
+
 kotlin {
     applyDefaultHierarchyTemplate()
     jvmToolchain(21)

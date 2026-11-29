@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -209,7 +210,10 @@ private fun RenderCardNode(
             horizontalAlignment = resolveComposedHorizontalAlignment(node.horizontalAlignment, node.alignment),
         ) {
             node.children.forEachIndexed { idx, child ->
-                RenderComposedNode(child, depth + 1, "$nodePath/$idx", context)
+                val childPath = "$nodePath/$idx"
+                key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                    RenderComposedNode(child, depth + 1, childPath, context)
+                }
             }
         }
     }
@@ -272,9 +276,12 @@ private fun RenderColumnNode(
         horizontalAlignment = resolveComposedHorizontalAlignment(node.horizontalAlignment, node.alignment),
     ) {
         node.children.forEachIndexed { idx, child ->
+            val childPath = "$nodePath/$idx"
             val resolvedWeight = (child.weight ?: child.spacer?.weight)?.takeIf { it.isFinite() && it > 0f }
             val childMod = resolvedWeight?.let { Modifier.weight(it) } ?: Modifier
-            RenderComposedNode(child, depth + 1, "$nodePath/$idx", context, childMod)
+            key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                RenderComposedNode(child, depth + 1, childPath, context, childMod)
+            }
         }
     }
 }
@@ -295,9 +302,12 @@ private fun RenderRowNode(
         verticalAlignment = resolveComposedVerticalAlignment(node.verticalAlignment),
     ) {
         node.children.forEachIndexed { idx, child ->
+            val childPath = "$nodePath/$idx"
             val resolvedWeight = (child.weight ?: child.spacer?.weight)?.takeIf { it.isFinite() && it > 0f }
             val childMod = resolvedWeight?.let { Modifier.weight(it) } ?: Modifier
-            RenderComposedNode(child, depth + 1, "$nodePath/$idx", context, childMod)
+            key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                RenderComposedNode(child, depth + 1, childPath, context, childMod)
+            }
         }
     }
 }
@@ -318,7 +328,10 @@ private fun RenderScrollRowNode(
         verticalAlignment = resolveComposedVerticalAlignment(node.verticalAlignment),
     ) {
         node.children.forEachIndexed { idx, child ->
-            RenderComposedNode(child, depth + 1, "$nodePath/$idx", context)
+            val childPath = "$nodePath/$idx"
+            key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                RenderComposedNode(child, depth + 1, childPath, context)
+            }
         }
     }
 }
@@ -351,8 +364,11 @@ private fun RenderGridNode(
             ) {
                 rowChildren.forEachIndexed { colIdx, child ->
                     val childIdx = rowIdx * cols + colIdx
-                    Box(modifier = Modifier.weight(1f)) {
-                        RenderComposedNode(child, depth + 1, "$nodePath/$childIdx", context)
+                    val childPath = "$nodePath/$childIdx"
+                    key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            RenderComposedNode(child, depth + 1, childPath, context)
+                        }
                     }
                 }
                 repeat(cols - rowChildren.size) {
@@ -380,12 +396,15 @@ private fun RenderBoxNode(
         )
     Box(modifier = modifier, contentAlignment = parentAlignment) {
         node.children.forEachIndexed { idx, child ->
+            val childPath = "$nodePath/$idx"
             val childMod =
                 child.boxAlignment
                     ?.takeIf { it.isNotBlank() }
                     ?.let { Modifier.align(resolveChildBoxAlignment(it, fallback = parentAlignment)) }
                     ?: Modifier
-            RenderComposedNode(child, depth + 1, "$nodePath/$idx", context, childMod)
+            key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                RenderComposedNode(child, depth + 1, childPath, context, childMod)
+            }
         }
     }
 }
@@ -407,7 +426,10 @@ private fun RenderFlowRowNode(
         verticalArrangement = Arrangement.spacedBy(spacingDp),
     ) {
         node.children.forEachIndexed { idx, child ->
-            RenderComposedNode(child, depth + 1, "$nodePath/$idx", context)
+            val childPath = "$nodePath/$idx"
+            key(child.nodeId?.takeIf { it.isNotBlank() } ?: childPath) {
+                RenderComposedNode(child, depth + 1, childPath, context)
+            }
         }
     }
 }

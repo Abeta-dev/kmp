@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -136,6 +138,8 @@ private fun UiOtpBasicField(
         mutableStateOf(if (currentValue.length == digitCount) currentValue else null)
     }
 
+    val otpDescription = buildOtpDescription(atom = atom, enteredCount = currentValue.length, digitCount = digitCount)
+
     BasicTextField(
         value = TextFieldValue(text = currentValue, selection = TextRange(currentValue.length)),
         onValueChange = { fieldValue ->
@@ -162,6 +166,7 @@ private fun UiOtpBasicField(
             ),
         modifier =
             Modifier
+                .semantics(mergeDescendants = true) { contentDescription = otpDescription }
                 .testTag("otp_${atom.fieldId}")
                 .onFocusChanged { focusState -> isFocused = focusState.isFocused },
         decorationBox = { innerTextField ->
@@ -186,6 +191,17 @@ private fun UiOtpBasicField(
         },
     )
 }
+
+private fun buildOtpDescription(
+    atom: OtpInputAtom,
+    enteredCount: Int,
+    digitCount: Int,
+): String =
+    buildString {
+        append(atom.label?.takeIf { it.isNotBlank() } ?: "Verification code")
+        append(", $enteredCount of $digitCount digits entered")
+        atom.errorText?.takeIf { it.isNotBlank() }?.let { append(", $it") }
+    }
 
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")

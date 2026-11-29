@@ -19,19 +19,25 @@ import dev.abeta.kmp.state.preferences.observeBoolean
 import dev.abeta.kmp.state.preferences.putBoolean
 import dev.abeta.kmp.state.preferences.putInt
 import dev.abeta.kmp.state.storage.DataStoreKeyValueStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DataStoreKeyValueStoreTest {
@@ -220,6 +226,43 @@ class DataStoreKeyValueStoreTest {
             store.awaitSync()
             assertEquals("saved", store.getString("recovered_key"))
             assertEquals("saved", dataStore.data.first()[stringPreferencesKey("recovered_key")])
+        }
+
+    @Test
+    fun `awaitSync returns immediately when external scope cancels without close`() =
+        runTest {
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            val storage = InMemoryPreferencesStorage()
+            val dataStore =
+                PreferenceDataStoreFactory.create(
+                    storage = storage,
+                    scope = backgroundScope,
+                )
+
+            val closeableScope = CoroutineScope(SupervisorJob() + dispatcher)
+            val closeableStore = DataStoreKeyValueStore(dataStore = dataStore, scope = closeableScope)
+            closeableStore.putString("before_close", "ok")
+            closeableStore.awaitSync()
+            closeableStore.close()
+            assertTrue(closeableScope.isActive)
+            closeableStore.putString("after_close", "ignored")
+            withTimeout(5.seconds) {
+                closeableStore.awaitSync()
+            }
+            closeableScope.cancel()
+
+            val cancellableScope = CoroutineScope(SupervisorJob() + dispatcher)
+            val store = DataStoreKeyValueStore(dataStore = dataStore, scope = cancellableScope)
+            store.putString("pending_key", "pending_value")
+            cancellableScope.cancel()
+
+            withTimeout(5.seconds) {
+                store.awaitSync()
+            }
+            store.putString("after_cancel", "ignored")
+            withTimeout(5.seconds) {
+                store.awaitSync()
+            }
         }
 }
 

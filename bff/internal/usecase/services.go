@@ -72,9 +72,23 @@ func (s *ScreenService) GetScreen(ctx context.Context, screenID string) (snippet
 	if s.repo == nil {
 		return snippets.PageResponse{}, apperror.Internal("screen repository is not configured")
 	}
-	page, err := s.repo.GetScreen(ctx, id)
+	var (
+		page snippets.PageResponse
+		err  error
+	)
+	if np, ok := s.repo.(domain.NormalizedScreenProvider); ok {
+		page, err = np.GetNormalizedScreen(ctx, id)
+	} else {
+		page, err = s.repo.GetScreen(ctx, id)
+	}
 	if err != nil {
 		return snippets.PageResponse{}, err
+	}
+	if page.ETag != "" && page.PageVersion != "" {
+		if page.AppVersion == "" {
+			page.AppVersion = s.AppVersion()
+		}
+		return page, nil
 	}
 	snippets.EnsureComponentIDs(&page)
 	if err := stampPageVersionMeta(&page, s.AppVersion()); err != nil {

@@ -3,6 +3,7 @@ package dev.abeta.kmp.layout.repository
 import dev.abeta.kmp.contracts.PageResponse
 import dev.abeta.kmp.contracts.ScreenManifestResponse
 import dev.abeta.kmp.contracts.SduiJson
+import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
 import dev.abeta.kmp.core.error.OfflineError
 import dev.abeta.kmp.core.error.SerializationError
 import dev.abeta.kmp.core.error.ValidationError
@@ -12,10 +13,12 @@ import dev.abeta.kmp.core.storage.KeyValueStore
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -53,14 +56,19 @@ class CachedScreenRepository(
     private val appVersion: String? = null,
     private val manifestRepository: ScreenManifestRepository? = null,
     private val manifestTtlMillis: Long = DEFAULT_MANIFEST_TTL_MILLIS,
+    private val ioDispatcher: CoroutineDispatcher = DefaultDispatcherProvider().io,
+    private val maxCachedScreens: Int = DEFAULT_MAX_CACHED_SCREENS,
 ) : ScreenRepository {
     init {
         require(ttlMillis >= 0L) { "ttlMillis must be >= 0." }
         require(manifestTtlMillis >= 0L) { "manifestTtlMillis must be >= 0." }
+        require(maxCachedScreens >= 1) { "maxCachedScreens must be >= 1." }
     }
 
     private val storeMutex = Mutex()
     private val manifestMutex = Mutex()
+    private val lruAccessOrder = LinkedHashMap<String, Long>()
+    private var accessSequence: Long = 0L
     private val inFlight = SingleFlight<String, AppResult<PageResponse>>()
     private val manifestInFlight = SingleFlight<String, AppResult<ScreenManifestResponse>>()
     private var cachedManifest: CachedManifest? = null
@@ -129,17 +137,21 @@ class CachedScreenRepository(
      * when [screenId] is `null`.
      */
     suspend fun clearCache(screenId: String? = null) {
-        storeMutex.withLock {
-            if (screenId != null) {
-                val cleanId = normalizeScreenId(screenId)
-                if (cleanId.isNotEmpty()) {
-                    store.remove(cacheKey(cleanId))
+        withContext(ioDispatcher) {
+            storeMutex.withLock {
+                if (screenId != null) {
+                    val cleanId = normalizeScreenId(screenId)
+                    if (cleanId.isNotEmpty()) {
+                        store.remove(cacheKey(cleanId))
+                        lruAccessOrder.remove(cleanId)
+                    }
+                } else {
+                    store
+                        .keys()
+                        .filter { it.startsWith(KEY_PREFIX) }
+                        .forEach(store::remove)
+                    lruAccessOrder.clear()
                 }
-            } else {
-                store
-                    .keys()
-                    .filter { it.startsWith(KEY_PREFIX) }
-                    .forEach(store::remove)
             }
         }
         if (screenId == null) {
@@ -458,14 +470,23 @@ class CachedScreenRepository(
     }
 
     private suspend fun readEntry(cleanId: String): CachedScreenEntry? =
-        storeMutex.withLock {
-            val raw = store.getString(cacheKey(cleanId)) ?: return@withLock null
-            runCatching { json.decodeFromString(CachedScreenEntry.serializer(), raw) }.getOrNull()
+        withContext(ioDispatcher) {
+            storeMutex.withLock {
+                val raw = store.getString(cacheKey(cleanId)) ?: return@withLock null
+                val parsed = runCatching { json.decodeFromString(CachedScreenEntry.serializer(), raw) }.getOrNull()
+                if (parsed != null) {
+                    recordAccessLocked(cleanId)
+                }
+                parsed
+            }
         }
 
     private suspend fun removeEntry(cleanId: String) {
-        storeMutex.withLock {
-            store.remove(cacheKey(cleanId))
+        withContext(ioDispatcher) {
+            storeMutex.withLock {
+                store.remove(cacheKey(cleanId))
+                lruAccessOrder.remove(cleanId)
+            }
         }
     }
 
@@ -496,14 +517,54 @@ class CachedScreenRepository(
                 clientAppVersion = normalizedClientVersion,
                 sduiSchemaVersion = sduiSchemaVersion?.takeIf { it.isNotBlank() },
             )
-        runCatching {
-            val encoded = json.encodeToString(CachedScreenEntry.serializer(), entry)
-            storeMutex.withLock {
-                store.putString(cacheKey(cleanId), encoded)
+        withContext(ioDispatcher) {
+            runCatching {
+                val encoded = json.encodeToString(CachedScreenEntry.serializer(), entry)
+                storeMutex.withLock {
+                    store.putString(cacheKey(cleanId), encoded)
+                    recordAccessLocked(cleanId)
+                    evictOverflowEntriesLocked(protectedId = cleanId)
+                }
+            }.onFailure { throwable ->
+                if (throwable is CancellationException) throw throwable
             }
-        }.onFailure { throwable ->
-            if (throwable is CancellationException) throw throwable
         }
+    }
+
+    private fun recordAccessLocked(cleanId: String) {
+        accessSequence += 1L
+        lruAccessOrder.remove(cleanId)
+        lruAccessOrder[cleanId] = accessSequence
+    }
+
+    private fun evictOverflowEntriesLocked(protectedId: String) {
+        val cachedIds =
+            store
+                .keys()
+                .asSequence()
+                .filter { it.startsWith(KEY_PREFIX) }
+                .map { it.removePrefix(KEY_PREFIX) }
+                .toList()
+        val overflow = cachedIds.size - maxCachedScreens
+        if (overflow <= 0) return
+        val candidates =
+            cachedIds
+                .filter { it != protectedId }
+                .sortedBy { id ->
+                    lruAccessOrder[id]
+                        ?: ((readCachedAtMillisLocked(id)?.coerceIn(0L, Long.MAX_VALUE - 1L) ?: 0L) - Long.MAX_VALUE)
+                }
+        candidates.take(overflow).forEach { evictId ->
+            store.remove(cacheKey(evictId))
+            lruAccessOrder.remove(evictId)
+        }
+    }
+
+    private fun readCachedAtMillisLocked(cleanId: String): Long? {
+        val raw = store.getString(cacheKey(cleanId)) ?: return null
+        return runCatching {
+            json.decodeFromString(CachedScreenEntry.serializer(), raw).cachedAtEpochMillis
+        }.getOrNull()
     }
 
     private fun cacheKey(cleanId: String): String = "$KEY_PREFIX$cleanId"
@@ -535,6 +596,9 @@ class CachedScreenRepository(
 
         /** Default manifest cache time-to-live: 1 minute. */
         const val DEFAULT_MANIFEST_TTL_MILLIS: Long = 60_000L
+
+        /** Default maximum number of screens retained in [KeyValueStore]. */
+        const val DEFAULT_MAX_CACHED_SCREENS: Int = 64
 
         private const val KEY_PREFIX: String = "abeta_screen_cache:"
         private const val MANIFEST_FLIGHT_KEY: String = "__manifest__"

@@ -1,5 +1,7 @@
 package dev.abeta.kmp.layout.platform
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import dev.abeta.kmp.atoms.modifiers.UiHapticKind
 import dev.abeta.kmp.contracts.FeedbackEffect
 import dev.abeta.kmp.contracts.OsPermissionKind
@@ -170,3 +172,10 @@ fun HapticEngine.asUiHapticCallback(): (UiHapticKind) -> Unit =
             }
         perform(style)
     }
+
+/**
+ * Remembers the adapted [UiHapticKind] callback keyed by this [HapticEngine] instance so
+ * [dev.abeta.kmp.atoms.modifiers.LocalUiHapticFeedback] never changes identity across recompositions.
+ */
+@Composable
+fun HapticEngine.rememberUiHapticCallback(): (UiHapticKind) -> Unit = remember(this) { asUiHapticCallback() }

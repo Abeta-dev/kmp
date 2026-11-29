@@ -10,6 +10,7 @@ import dev.abeta.kmp.core.result.AppResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -31,7 +33,13 @@ private const val PCM_CHUNK_BYTES = 1024
 
 internal class JvmAudioCapturePort(
     private val captureScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
-) : AudioCapturePort {
+    private val maxCaptureBytes: Int = DEFAULT_MAX_CAPTURE_BYTES,
+) : AudioCapturePort,
+    AutoCloseable {
+    init {
+        require(maxCaptureBytes > 0) { "maxCaptureBytes must be positive." }
+    }
+
     private val lock = Any()
     private val _state = MutableStateFlow(AudioCaptureState.IDLE)
     override val state: StateFlow<AudioCaptureState> = _state.asStateFlow()
@@ -46,36 +54,43 @@ internal class JvmAudioCapturePort(
     private var activeLine: TargetDataLine? = null
     private var readerJob: Job? = null
     private var capturedBytes: ByteArrayOutputStream? = null
+    private var closed: Boolean = false
 
     override suspend fun startCapture(config: AudioCaptureConfig): AppResult<Unit> {
         val validationError = validateConfig(config)
         return if (validationError != null) {
             AppResult.Failure(validationError)
         } else {
-            synchronized(lock) {
-                startCaptureLocked(config)
+            withContext(ioDispatcher) {
+                synchronized(lock) {
+                    startCaptureLocked(config)
+                }
             }
         }
     }
 
     override suspend fun stopCapture(): AppResult<ByteArray> {
-        val jobToJoin: Job?
-        val output: ByteArrayOutputStream?
-        synchronized(lock) {
-            if (_state.value != AudioCaptureState.RECORDING) {
-                return AppResult.Failure(
+        val stopped =
+            withContext(ioDispatcher) {
+                synchronized(lock) {
+                    if (_state.value != AudioCaptureState.RECORDING) {
+                        null
+                    } else {
+                        closeLineLocked()
+                        val job = readerJob
+                        readerJob = null
+                        val output = capturedBytes
+                        capturedBytes = null
+                        _state.value = AudioCaptureState.IDLE
+                        job to output
+                    }
+                }
+            }
+                ?: return AppResult.Failure(
                     ForbiddenError(resource = "audio_capture", message = "No active audio capture session to stop."),
                 )
-            }
-            closeLineLocked()
-            jobToJoin = readerJob
-            readerJob = null
-            output = capturedBytes
-            capturedBytes = null
-            _state.value = AudioCaptureState.IDLE
-        }
-        jobToJoin?.join()
-        return AppResult.Success(output?.toByteArray() ?: ByteArray(0))
+        stopped.first?.join()
+        return AppResult.Success(stopped.second?.toByteArray() ?: ByteArray(0))
     }
 
     override fun cancelCapture() {
@@ -86,6 +101,18 @@ internal class JvmAudioCapturePort(
             capturedBytes = null
             _state.value = AudioCaptureState.IDLE
         }
+    }
+
+    override fun close() {
+        synchronized(lock) {
+            closed = true
+            closeLineLocked()
+            readerJob?.cancel()
+            readerJob = null
+            capturedBytes = null
+            _state.value = AudioCaptureState.IDLE
+        }
+        captureScope.cancel()
     }
 
     private fun startCaptureLocked(config: AudioCaptureConfig): AppResult<Unit> {
@@ -99,6 +126,12 @@ internal class JvmAudioCapturePort(
             )
         val info = DataLine.Info(TargetDataLine::class.java, format)
         return when {
+            closed -> {
+                AppResult.Failure(
+                    ForbiddenError(resource = "audio_capture", message = "Audio capture port has been closed."),
+                )
+            }
+
             _state.value == AudioCaptureState.RECORDING -> {
                 AppResult.Failure(
                     ForbiddenError(resource = "audio_capture", message = "Audio capture is already active."),
@@ -155,7 +188,7 @@ internal class JvmAudioCapturePort(
             _state.value = AudioCaptureState.RECORDING
             readerJob =
                 captureScope.launch {
-                    readAudioLoop(line = line, output = output, bitDepth = bitDepth)
+                    readAudioLoop(line = line, output = output, bitDepth = bitDepth, isLoopActive = { isActive })
                 }
             AppResult.Success(Unit)
         } catch (err: LineUnavailableException) {
@@ -184,24 +217,39 @@ internal class JvmAudioCapturePort(
         }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun CoroutineScope.readAudioLoop(
+    internal fun readAudioLoop(
         line: TargetDataLine,
         output: ByteArrayOutputStream,
         bitDepth: Int,
+        isLoopActive: () -> Boolean,
     ) {
         val chunk = ByteArray(PCM_CHUNK_BYTES)
+        var totalWritten = 0
         try {
-            while (isActive && line.isOpen) {
+            while (isLoopActive() && line.isOpen && totalWritten < maxCaptureBytes) {
                 val read = line.read(chunk, 0, chunk.size)
-                if (read > 0) {
-                    output.write(chunk, 0, read)
-                    _levels.tryEmit(computePcmAudioLevel(buffer = chunk, length = read, bitDepth = bitDepth))
-                } else {
-                    break
+                if (read <= 0) break
+                val allowed = minOf(read, maxCaptureBytes - totalWritten)
+                if (allowed > 0) {
+                    output.write(chunk, 0, allowed)
+                    totalWritten += allowed
+                    _levels.tryEmit(computePcmAudioLevel(buffer = chunk, length = allowed, bitDepth = bitDepth))
                 }
             }
         } catch (_: Throwable) {
             // Line closed by stopCapture/cancelCapture or disconnected mid-stream.
+        } finally {
+            synchronized(lock) {
+                if (activeLine === line) {
+                    closeLineLocked()
+                    readerJob = null
+                    capturedBytes = null
+                    _state.value = AudioCaptureState.IDLE
+                } else {
+                    runCatching { line.stop() }
+                    runCatching { line.close() }
+                }
+            }
         }
     }
 
@@ -210,6 +258,11 @@ internal class JvmAudioCapturePort(
         activeLine = null
         runCatching { line?.stop() }
         runCatching { line?.close() }
+    }
+
+    companion object {
+        /** Default maximum buffered PCM payload size (16 MiB) per capture session. */
+        internal const val DEFAULT_MAX_CAPTURE_BYTES: Int = 16_777_216
     }
 }
 

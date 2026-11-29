@@ -52,6 +52,12 @@ type ManifestProvider interface {
 	BuildManifest(ctx context.Context, appVersion string) (snippets.ScreenManifestResponse, error)
 }
 
+// NormalizedScreenProvider supplies pre-normalized SDUI screens that already carry
+// deterministic component IDs, quoted SHA-256 ETags, and derived page versions.
+type NormalizedScreenProvider interface {
+	GetNormalizedScreen(ctx context.Context, screenID string) (snippets.PageResponse, error)
+}
+
 // ActionExecutor executes an ActionExecutionInput and returns a structured result.
 type ActionExecutor interface {
 	Execute(ctx context.Context, input ActionExecutionInput) (ActionExecutionResult, error)

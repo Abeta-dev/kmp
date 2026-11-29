@@ -25,8 +25,10 @@ import kotlin.coroutines.resume
 private class IosExternalLauncherPort : ExternalLauncherPort {
     override fun canOpenUrl(url: String): Boolean {
         val validated = (validateExternalUrl(url) as? AppResult.Success)?.value
-        val nsUrl = validated?.let { NSURL.URLWithString(it) }
-        return nsUrl != null && UIApplication.sharedApplication.canOpenURL(nsUrl)
+        val nsUrl = validated?.let { NSURL.URLWithString(it) } ?: return false
+        return runOnAppleMainThreadSync {
+            UIApplication.sharedApplication.canOpenURL(nsUrl)
+        }
     }
 
     override suspend fun openUrl(url: String): AppResult<Unit> {
@@ -54,6 +56,7 @@ private class IosExternalLauncherPort : ExternalLauncherPort {
     ): AppResult<Unit> =
         suspendCancellableCoroutine { continuation ->
             dispatch_async(dispatch_get_main_queue()) {
+                if (!continuation.isActive) return@dispatch_async
                 UIApplication.sharedApplication.openURL(
                     nsUrl,
                     options = emptyMap<Any?, Any?>(),
@@ -84,6 +87,7 @@ private class IosSharePort : SharePort {
         }
         return suspendCancellableCoroutine { continuation ->
             dispatch_async(dispatch_get_main_queue()) {
+                if (!continuation.isActive) return@dispatch_async
                 val rootController = findTopViewController()
                 if (rootController == null) {
                     if (continuation.isActive) {

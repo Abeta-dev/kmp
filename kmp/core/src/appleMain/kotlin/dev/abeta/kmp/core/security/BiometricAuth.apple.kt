@@ -49,7 +49,9 @@ private class AppleBiometricAuthenticator : BiometricAuthenticator {
         }
 
         return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { context.invalidate() }
             dispatch_async(dispatch_get_main_queue()) {
+                if (!continuation.isActive) return@dispatch_async
                 evaluateAppleBiometricPolicy(
                     context = context,
                     allowDeviceCredential = request.allowDeviceCredential,
@@ -80,7 +82,6 @@ private class AppleBiometricAuthenticator : BiometricAuthenticator {
                     continuation.resume(result)
                 }
             }
-            continuation.invokeOnCancellation { context.invalidate() }
         }
     }
 }

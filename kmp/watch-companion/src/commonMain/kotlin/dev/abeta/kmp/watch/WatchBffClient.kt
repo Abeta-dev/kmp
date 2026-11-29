@@ -21,6 +21,7 @@ import dev.abeta.kmp.contracts.SnippetEnvelope
 import dev.abeta.kmp.contracts.SnippetTypes
 import dev.abeta.kmp.contracts.TagAtom
 import dev.abeta.kmp.contracts.TextAtom
+import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
 import dev.abeta.kmp.core.error.AppError
 import dev.abeta.kmp.core.error.ConflictError
 import dev.abeta.kmp.core.error.ForbiddenError
@@ -38,8 +39,14 @@ import dev.abeta.kmp.network.client.ConditionalHttpResult
 import dev.abeta.kmp.network.client.HttpMethodType
 import dev.abeta.kmp.network.client.HttpRequestBody
 import dev.abeta.kmp.network.client.HttpTransport
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -47,6 +54,8 @@ import kotlinx.serialization.json.put
 
 private const val DEFAULT_SCREENS_PATH = "/api/v1/screens"
 private const val WATCH_CACHE_KEY_PREFIX = "watch_screen_cache:"
+private const val WATCH_CACHE_INDEX_KEY = "watch_screen_cache_index"
+private const val DEFAULT_MAX_CACHED_SCREENS = 32
 private const val HTTP_OK = 200
 private const val HTTP_SERVER_ERROR_MIN = 500
 private const val STARTER_MAX_WIDTH_DP = 280
@@ -86,15 +95,21 @@ internal data class CachedWatchScreenRecord(
     val etag: String? = null,
 )
 
+private val stringListSerializer = ListSerializer(String.serializer())
+
 /**
  * Remote [WatchPageSource] fetching Go BFF screens over [HttpTransport] (HTTP/2 + Brotli + Darwin TLS pinning)
- * with conditional `If-None-Match` / `304 Not Modified` ETag validation and optional offline caching.
+ * with conditional `If-None-Match` / `304 Not Modified` ETag validation and bounded LRU offline caching.
  */
 class RemoteWatchPageSource(
     private val httpTransport: HttpTransport,
     private val basePath: String = DEFAULT_SCREENS_PATH,
     private val cacheStore: KeyValueStore? = null,
+    private val ioDispatcher: CoroutineDispatcher = DefaultDispatcherProvider().io,
+    private val maxCachedScreens: Int = DEFAULT_MAX_CACHED_SCREENS,
 ) : WatchPageSource {
+    private val cacheMutex = Mutex()
+
     override suspend fun fetchPage(screenId: String): AppResult<PageResponse> {
         val cleanId = screenId.trim().removePrefix("/")
         if (cleanId.isEmpty()) {
@@ -113,6 +128,7 @@ class RemoteWatchPageSource(
         return when (response) {
             is AppResult.Failure -> {
                 if (cached != null && isOfflineFallbackError(response.error)) {
+                    touchCachedRecord(cleanId)
                     AppResult.Success(cached.page)
                 } else {
                     response
@@ -125,7 +141,7 @@ class RemoteWatchPageSource(
         }
     }
 
-    private fun handleConditionalResponse(
+    private suspend fun handleConditionalResponse(
         cleanId: String,
         result: ConditionalHttpResult<WatchBffEnvelope<PageResponse>>,
         cached: CachedWatchScreenRecord?,
@@ -136,6 +152,8 @@ class RemoteWatchPageSource(
                     val refreshedEtag = result.etag?.takeIf { it.isNotBlank() } ?: cached.etag
                     if (refreshedEtag != cached.etag) {
                         writeCachedRecord(cleanId, cached.copy(etag = refreshedEtag))
+                    } else {
+                        touchCachedRecord(cleanId)
                     }
                     AppResult.Success(cached.page)
                 } else {
@@ -188,24 +206,86 @@ class RemoteWatchPageSource(
             }
         }
 
-    private fun readCachedRecord(screenId: String): CachedWatchScreenRecord? {
-        val raw = cacheStore?.getString(cacheKey(screenId)) ?: return null
-        return runCatching {
-            SduiJson.decodeFromString(CachedWatchScreenRecord.serializer(), raw)
-        }.getOrNull()
+    private suspend fun readCachedRecord(screenId: String): CachedWatchScreenRecord? {
+        val store = cacheStore
+        if (store == null || maxCachedScreens <= 0) return null
+        return withContext(ioDispatcher) {
+            cacheMutex.withLock {
+                val raw = store.getString(cacheKey(screenId)) ?: return@withLock null
+                runCatching {
+                    SduiJson.decodeFromString(CachedWatchScreenRecord.serializer(), raw)
+                }.getOrNull()
+            }
+        }
     }
 
-    private fun writeCachedRecord(
+    private suspend fun writeCachedRecord(
         screenId: String,
         record: CachedWatchScreenRecord,
     ) {
         val store = cacheStore ?: return
-        runCatching {
-            store.putString(
-                cacheKey(screenId),
-                SduiJson.encodeToString(CachedWatchScreenRecord.serializer(), record),
-            )
+        if (maxCachedScreens <= 0) return
+        withContext(ioDispatcher) {
+            cacheMutex.withLock {
+                runCatching {
+                    val encoded = SduiJson.encodeToString(CachedWatchScreenRecord.serializer(), record)
+                    store.putString(cacheKey(screenId), encoded)
+                    val order = loadLruOrder(store)
+                    order.remove(screenId)
+                    order.add(screenId)
+                    while (order.size > maxCachedScreens) {
+                        val evicted = order.removeAt(0)
+                        store.remove(cacheKey(evicted))
+                    }
+                    store.putString(WATCH_CACHE_INDEX_KEY, SduiJson.encodeToString(stringListSerializer, order))
+                }
+            }
         }
+    }
+
+    private suspend fun touchCachedRecord(screenId: String) {
+        val store = cacheStore ?: return
+        if (maxCachedScreens <= 0) return
+        withContext(ioDispatcher) {
+            cacheMutex.withLock {
+                runCatching {
+                    val order = loadLruOrder(store)
+                    if (order.lastOrNull() != screenId) {
+                        order.remove(screenId)
+                        order.add(screenId)
+                        store.putString(WATCH_CACHE_INDEX_KEY, SduiJson.encodeToString(stringListSerializer, order))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadLruOrder(store: KeyValueStore): MutableList<String> {
+        val persisted =
+            store
+                .getString(WATCH_CACHE_INDEX_KEY)
+                ?.let { raw -> runCatching { SduiJson.decodeFromString(stringListSerializer, raw) }.getOrNull() }
+                .orEmpty()
+        val existingIds =
+            store
+                .keys()
+                .asSequence()
+                .filter { it.startsWith(WATCH_CACHE_KEY_PREFIX) }
+                .map { it.removePrefix(WATCH_CACHE_KEY_PREFIX) }
+                .toSet()
+        val order = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        persisted.forEach { id ->
+            if (id in existingIds && seen.add(id)) {
+                order.add(id)
+            }
+        }
+        existingIds.forEach { id ->
+            if (seen.add(id)) {
+                order.add(id)
+            }
+        }
+        return order
     }
 
     private fun cacheKey(screenId: String): String = "$WATCH_CACHE_KEY_PREFIX$screenId"

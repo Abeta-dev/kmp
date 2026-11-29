@@ -8,11 +8,16 @@ private class IosClipboardPort : ClipboardPort {
         text: String,
         label: String?,
     ): AppResult<Unit> {
-        UIPasteboard.generalPasteboard.string = text
+        postOnAppleMainThread {
+            UIPasteboard.generalPasteboard.string = text
+        }
         return AppResult.Success(Unit)
     }
 
-    override fun readText(): AppResult<String?> = AppResult.Success(UIPasteboard.generalPasteboard.string)
+    override fun readText(): AppResult<String?> {
+        val clipboardText = runOnAppleMainThreadSync { UIPasteboard.generalPasteboard.string }
+        return AppResult.Success(clipboardText)
+    }
 }
 
 /** Creates an iOS/iPadOS [ClipboardPort] backed by [UIPasteboard.generalPasteboard]. */

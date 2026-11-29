@@ -1,12 +1,12 @@
 package dev.abeta.kmp.atoms.atoms
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,8 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +70,7 @@ fun UiQrCode(
     val typography = ThemeTokens.typography
     val haptic = LocalUiHapticFeedback.current
 
-    val matrix = remember(atom.payload) { generateQrMatrix(atom.payload) }
+    val matrix = remember(atom.payload) { QrCodeEncoder.encodeCompact(atom.payload) }
     val resolvedSize = atom.sizeDp.coerceIn(MIN_QR_SIZE_DP, MAX_QR_SIZE_DP)
     val clickAction = atom.onClick
     val containerModifier =
@@ -121,7 +122,7 @@ fun UiQrCode(
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 private fun UiQrMatrixFrame(
-    matrix: List<List<Boolean>>,
+    matrix: CompactQrMatrix,
     sizeDp: Int,
     description: String,
 ) {
@@ -140,35 +141,50 @@ private fun UiQrMatrixFrame(
                 .padding(spacing.space12),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(
+        Spacer(
             modifier =
                 Modifier
                     .size(sizeDp.dp)
-                    .semantics { contentDescription = description },
-        ) {
-            val moduleCount = matrix.size
-            if (moduleCount <= 0) return@Canvas
-            val totalModules = moduleCount + QR_QUIET_ZONE_MODULES * 2
-            val cellSize = size.minDimension / totalModules
-            val quietOffset = QR_QUIET_ZONE_MODULES * cellSize
-            val moduleDrawSize = ceil(cellSize + MODULE_SEAM_OVERLAP_PX)
-            drawRect(color = DesignPalette.White, size = size)
-            for (row in 0 until moduleCount) {
-                val rowCells = matrix[row]
-                for (col in 0 until rowCells.size) {
-                    if (rowCells[col]) {
-                        drawRect(
-                            color = DesignPalette.Slate950,
-                            topLeft =
-                                Offset(
-                                    x = quietOffset + col * cellSize,
-                                    y = quietOffset + row * cellSize,
-                                ),
-                            size = Size(width = moduleDrawSize, height = moduleDrawSize),
-                        )
-                    }
-                }
+                    .semantics { contentDescription = description }
+                    .drawWithCache {
+                        val qrPath = buildQrDarkModulesPath(matrix = matrix, minDimension = size.minDimension)
+                        onDrawBehind {
+                            drawRect(color = DesignPalette.White, size = size)
+                            if (matrix.size > 0) {
+                                drawPath(path = qrPath, color = DesignPalette.Slate950)
+                            }
+                        }
+                    },
+        )
+    }
+}
+
+private fun buildQrDarkModulesPath(
+    matrix: CompactQrMatrix,
+    minDimension: Float,
+): Path {
+    val moduleCount = matrix.size
+    val qrPath = Path()
+    if (moduleCount <= 0 || minDimension <= 0f) return qrPath
+    val totalModules = moduleCount + QR_QUIET_ZONE_MODULES * 2
+    val cellSize = minDimension / totalModules
+    val quietOffset = QR_QUIET_ZONE_MODULES * cellSize
+    val moduleDrawSize = ceil(cellSize + MODULE_SEAM_OVERLAP_PX)
+    for (row in 0 until moduleCount) {
+        val top = quietOffset + row * cellSize
+        for (col in 0 until moduleCount) {
+            if (matrix.isDark(row, col)) {
+                val left = quietOffset + col * cellSize
+                qrPath.addRect(
+                    Rect(
+                        left = left,
+                        top = top,
+                        right = left + moduleDrawSize,
+                        bottom = top + moduleDrawSize,
+                    ),
+                )
             }
         }
     }
+    return qrPath
 }

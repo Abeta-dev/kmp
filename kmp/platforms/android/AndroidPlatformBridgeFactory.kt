@@ -49,6 +49,9 @@ import dev.abeta.kmp.core.platform.UnavailableLocationPort
 import dev.abeta.kmp.core.platform.UnavailableSpeechToTextPort
 import dev.abeta.kmp.core.platform.validateExternalUrl
 import dev.abeta.kmp.core.result.AppResult
+import dev.abeta.kmp.core.result.fold
+import dev.abeta.kmp.core.result.getOrNull
+import dev.abeta.kmp.core.result.runCatchingResult
 import dev.abeta.kmp.core.security.BiometricAuthenticator
 import dev.abeta.kmp.core.security.BiometricAvailability
 import dev.abeta.kmp.core.security.BiometricPromptRequest
@@ -63,6 +66,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 import java.security.KeyStore
 import java.util.Locale
 import java.util.TimeZone
@@ -106,10 +110,19 @@ object AndroidPlatformBridgeFactory {
             pushNotificationPort =
                 object : PushNotificationPort {
                     override suspend fun currentToken(): AppResult<String?> =
-                        AppResult.Success(runCatching { pushTokenProvider() }.getOrNull())
+                        AppResult.Success(runCatchingResult { pushTokenProvider() }.getOrNull())
 
                     override suspend fun registerForPush(): AppResult<String> =
-                        runCatching { pushTokenProvider() }.fold(
+                        runCatchingResult(
+                            mapError = { throwable ->
+                                UnexpectedError(
+                                    message = throwable.message ?: "Push failed",
+                                    cause = throwable,
+                                )
+                            },
+                        ) {
+                            pushTokenProvider()
+                        }.fold(
                             onSuccess = { token ->
                                 if (!token.isNullOrBlank()) {
                                     AppResult.Success(token)
@@ -117,14 +130,7 @@ object AndroidPlatformBridgeFactory {
                                     AppResult.Failure(ForbiddenError("push", "Push token unavailable."))
                                 }
                             },
-                            onFailure = {
-                                AppResult.Failure(
-                                    UnexpectedError(
-                                        message = it.message ?: "Push failed",
-                                        cause = it,
-                                    ),
-                                )
-                            },
+                            onFailure = { AppResult.Failure(it) },
                         )
                 },
             audioCapturePort = audioCapturePort,
@@ -278,12 +284,24 @@ class AndroidExternalLauncher(
 
 /**
  * Android [SharePort] presenting the system share chooser for Phone, Tablet, and Wear OS hosts.
+ * Holds only a [WeakReference] to an [Activity] (plus `applicationContext` fallback) to avoid
+ * leaking activities across configuration changes.
  */
 class AndroidSharePort(
-    private val context: Context,
+    context: Context,
 ) : SharePort {
+    private val appContext = context.applicationContext
+    private val activityRef: WeakReference<Activity>? = (context as? Activity)?.let(::WeakReference)
+
     override suspend fun share(request: ShareRequest): AppResult<Unit> =
-        runCatching {
+        runCatchingResult(
+            mapError = { UnexpectedError(message = "Unable to present share sheet", cause = it) },
+        ) {
+            val host =
+                activityRef
+                    ?.get()
+                    ?.takeUnless { it.isFinishing || it.isDestroyed }
+                    ?: appContext
             val sendIntent =
                 Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -292,17 +310,12 @@ class AndroidSharePort(
                 }
             val chooser =
                 Intent.createChooser(sendIntent, request.chooserTitle ?: request.title).apply {
-                    if (context !is Activity) {
+                    if (host !is Activity) {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                 }
-            context.startActivity(chooser)
-        }.fold(
-            onSuccess = { AppResult.Success(Unit) },
-            onFailure = {
-                AppResult.Failure(UnexpectedError(message = "Unable to present share sheet", cause = it))
-            },
-        )
+            host.startActivity(chooser)
+        }
 }
 
 private class AndroidFilePickerPort(
@@ -359,7 +372,10 @@ private class AndroidFilePickerPort(
 class AndroidConnectivityMonitor(
     context: Context,
 ) : ConnectivityMonitor {
-    private val manager = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val lock = Any()
+    private var isStarted = false
+    private val manager =
+        context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val _status = MutableStateFlow(readCurrentStatus())
     override val status: StateFlow<ConnectivityStatus> = _status.asStateFlow()
 
@@ -382,12 +398,25 @@ class AndroidConnectivityMonitor(
         }
 
     override fun start() {
-        runCatching { manager?.registerDefaultNetworkCallback(callback) }
+        synchronized(lock) {
+            if (isStarted) return
+            val registered =
+                runCatching {
+                    val connectivityManager = manager ?: return@runCatching false
+                    connectivityManager.registerDefaultNetworkCallback(callback)
+                    true
+                }.getOrDefault(false)
+            isStarted = registered
+        }
         _status.value = readCurrentStatus()
     }
 
     override fun stop() {
-        runCatching { manager?.unregisterNetworkCallback(callback) }
+        synchronized(lock) {
+            if (!isStarted) return
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+            isStarted = false
+        }
     }
 
     override fun refresh() {
@@ -410,16 +439,19 @@ class AndroidConnectivityMonitor(
 }
 
 private class AndroidPermissionPort(
-    private val context: Context,
+    activity: FragmentActivity,
     private val requester: suspend (String, String?) -> Boolean,
 ) : PermissionPort {
+    private val appContext = activity.applicationContext
+    private val activityRef = WeakReference(activity)
+
     override suspend fun checkStatus(permission: OsPermission): PermissionStatus {
         if (permission == OsPermission.NOTIFICATIONS && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return PermissionStatus.GRANTED
         }
         val manifestPerm = toAndroidManifestPermission(permission) ?: return PermissionStatus.UNSUPPORTED
         val granted =
-            ContextCompat.checkSelfPermission(context, manifestPerm) ==
+            ContextCompat.checkSelfPermission(appContext, manifestPerm) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         return if (granted) PermissionStatus.GRANTED else PermissionStatus.DENIED
     }
@@ -433,6 +465,8 @@ private class AndroidPermissionPort(
         }
         val manifestPerm = toAndroidManifestPermission(permission) ?: return PermissionStatus.UNSUPPORTED
         if (checkStatus(permission) == PermissionStatus.GRANTED) return PermissionStatus.GRANTED
+        val host = activityRef.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+        if (host == null) return PermissionStatus.DENIED
         return if (requester(manifestPerm, rationale)) PermissionStatus.GRANTED else PermissionStatus.DENIED
     }
 
@@ -456,12 +490,15 @@ private class AndroidPermissionPort(
 }
 
 private class AndroidBiometricAuthenticator(
-    private val activity: FragmentActivity,
+    activity: FragmentActivity,
 ) : BiometricAuthenticator {
+    private val appContext = activity.applicationContext
+    private val activityRef = WeakReference(activity)
+
     override fun availability(): BiometricAvailability {
         val status =
             runCatching {
-                BiometricManager.from(activity).canAuthenticate(
+                BiometricManager.from(appContext).canAuthenticate(
                     BiometricManager.Authenticators.BIOMETRIC_STRONG or
                         BiometricManager.Authenticators.DEVICE_CREDENTIAL,
                 )
@@ -475,11 +512,14 @@ private class AndroidBiometricAuthenticator(
 
     override suspend fun authenticate(request: BiometricPromptRequest): BiometricResult =
         withContext(Dispatchers.Main.immediate) {
+            val hostActivity =
+                activityRef.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+                    ?: return@withContext BiometricResult.Unavailable("Host activity is no longer available.")
             suspendCancellableCoroutine { continuation ->
-                val executor = ContextCompat.getMainExecutor(activity)
+                val executor = ContextCompat.getMainExecutor(hostActivity)
                 val prompt =
                     BiometricPrompt(
-                        activity,
+                        hostActivity,
                         executor,
                         object : BiometricPrompt.AuthenticationCallback() {
                             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -541,40 +581,48 @@ class AndroidKeyStoreSecureStore(
     prefsName: String = "dev.abeta.kmp.secure_vault",
     private val alias: String = "abeta_kmp_aes_gcm_master",
 ) : SecureKeyValueStore {
+    private val keyLock = Any()
     private val prefs = context.applicationContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     override val storageBackend: String = "AndroidKeyStoreAesGcm"
     override val isHardwareOrOsEncrypted: Boolean = true
 
-    override fun getString(key: String): String? {
-        val blob = prefs.getString(key, null) ?: return null
-        return decrypt(blob)
-    }
+    override fun getString(key: String): String? =
+        synchronized(keyLock) {
+            val blob = prefs.getString(key, null) ?: return@synchronized null
+            decrypt(blob)
+        }
 
     override fun putString(
         key: String,
         value: String,
     ) {
-        val sealed =
-            runCatching { encrypt(value) }
-                .recoverCatching {
-                    resetInvalidatedKey()
-                    encrypt(value)
-                }.getOrNull() ?: return
-        prefs.edit().putString(key, sealed).apply()
+        synchronized(keyLock) {
+            val sealed =
+                runCatching { encrypt(value) }
+                    .recoverCatching {
+                        resetInvalidatedKey()
+                        encrypt(value)
+                    }.getOrNull() ?: return
+            prefs.edit().putString(key, sealed).apply()
+        }
     }
 
     override fun remove(key: String) {
-        prefs.edit().remove(key).apply()
+        synchronized(keyLock) {
+            prefs.edit().remove(key).apply()
+        }
     }
 
     override fun clear() {
-        prefs.edit().clear().apply()
+        synchronized(keyLock) {
+            prefs.edit().clear().apply()
+        }
     }
 
-    override fun contains(key: String): Boolean = prefs.contains(key)
+    override fun contains(key: String): Boolean = synchronized(keyLock) { prefs.contains(key) }
 
-    override fun keys(): Set<String> = prefs.all.keys.toSet()
+    override fun keys(): Set<String> = synchronized(keyLock) { prefs.all.keys.toSet() }
 
     private fun resetInvalidatedKey() {
         runCatching {

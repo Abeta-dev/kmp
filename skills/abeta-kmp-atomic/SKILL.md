@@ -24,7 +24,7 @@ Follow these rules whenever creating or editing design tokens, wire DTOs, or sta
    - Annotate DTOs with `@Serializable` and `snake_case` `@SerialName` (`TabItemSpec.title` is `String` matching Go BFF `TabItemSpec.Title`).
    - Use `AdaptiveContracts.kt` (`ResponsiveColumnsSpec`, `ResponsiveIntSpec`, `AdaptivePageSpec`), `ScreenLayoutMode`, `OsPermissionKind`, `ColorTokenRef`, `TypographyTokenRef`, and `MotionSpec`.
    - Emit actions solely via `ActionRef` (`id`, `type`, `payload`, `validations`, `secondary_actions`) on fields like `on_click`, `on_change`, `on_value_change`, `on_submit`, `on_increment`, `on_decrement`, `on_complete`, `on_remove`, `on_rate`, `on_action`, `on_dismiss`, and `on_expire`.
-   - Update `bff/pkg/sdui/*` (`bff@v0.9.0`) and verify `GoldenFixturesParityTest` + all **11 golden fixtures** (`bff/testdata/golden/{home_screen,form_screen,action_batch,containers_screen,store_home,interactive_screen,nudges_and_composed_screen,extended_atoms_screen,express_molecules_and_analytics_screen,streaming_and_versioned_screen,spatial_custom_and_graph_screen}.json`).
+   - Update `bff/pkg/sdui/*` (`bff@v0.10.0`) and verify `GoldenFixturesParityTest` + all **11 golden fixtures** (`bff/testdata/golden/{home_screen,form_screen,action_batch,containers_screen,store_home,interactive_screen,nudges_and_composed_screen,extended_atoms_screen,express_molecules_and_analytics_screen,streaming_and_versioned_screen,spatial_custom_and_graph_screen}.json`).
 3. **Stateless Compose Atoms (`kmp/ui-atoms`)**:
    - Accept immutable wire contracts + `onAction: (ActionRef) -> Unit` + `modifier: Modifier = Modifier`.
    - Trigger tactile feedback purely through `LocalUiHapticFeedback` (`UiHapticKind`) without importing `core.platform.HapticEngine`.

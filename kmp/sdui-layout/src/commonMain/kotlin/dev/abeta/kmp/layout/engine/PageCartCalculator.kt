@@ -44,6 +44,18 @@ internal fun collectAllEnvelopes(
     return collected
 }
 
+internal object PrecomputedEmptyProductCatalog : AbstractList<ProductCardSnippetData>() {
+    override val size: Int = 0
+
+    override fun get(index: Int): ProductCardSnippetData =
+        throw IndexOutOfBoundsException("Empty product catalog has no element at index $index.")
+}
+
+internal fun extractPrecomputedProductCatalog(
+    page: PageResponse,
+    json: Json = SduiJson,
+): List<ProductCardSnippetData> = extractProductCards(page, json).ifEmpty { PrecomputedEmptyProductCatalog }
+
 internal fun extractProductCards(
     page: PageResponse,
     json: Json = SduiJson,

@@ -28,6 +28,7 @@ import (
 const (
 	minJWTSecretLength       = 32
 	defaultReadHeaderTimeout = 5 * time.Second
+	defaultMaxHeaderBytes    = 64 << 10
 )
 
 type appConfig struct {
@@ -178,6 +179,7 @@ func buildServerWithContext(shutdownCtx context.Context, cfg appConfig, log *slo
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
+		MaxHeaderBytes:    defaultMaxHeaderBytes,
 		BaseContext: func(_ net.Listener) context.Context {
 			return shutdownCtx
 		},

@@ -106,9 +106,13 @@ fun ButtonStory(onAction: (ActionRef) -> Unit) {
             onFullWidthChange = { fullWidth = it },
         )
         ButtonVariantMatrixCard(size = size, onAction = onAction)
+        val buttonJson =
+            remember(activeAtom) {
+                SduiJson.encodeToString(ButtonAtom.serializer(), activeAtom)
+            }
         JsonContractPreviewCard(
             title = "ButtonAtom Wire JSON",
-            jsonText = SduiJson.encodeToString(ButtonAtom.serializer(), activeAtom),
+            jsonText = buttonJson,
         )
     }
 }

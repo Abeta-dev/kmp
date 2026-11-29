@@ -5,15 +5,23 @@ package dev.abeta.kmp.database
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
+
+internal data class PendingDatabaseWrite(
+    val id: Long,
+    val op: DatabaseWriteOp,
+)
 
 internal data class DatabaseStoreSnapshot(
     val entries: Map<String, String> = emptyMap(),
     val lastPersistedEntries: Map<String, String> = emptyMap(),
-    val pendingWrites: Int = 0,
+    val pendingOps: List<PendingDatabaseWrite> = emptyList(),
+    val nextOpId: Long = 1L,
     val hydrated: Boolean = false,
     val closed: Boolean = false,
-)
+) {
+    val pendingWrites: Int
+        get() = pendingOps.size
+}
 
 internal sealed interface DatabaseWriteOp {
     data class Put(
@@ -28,29 +36,81 @@ internal sealed interface DatabaseWriteOp {
     data object Clear : DatabaseWriteOp
 }
 
+internal fun markDatabaseStoreClosed(
+    stateLock: DatabaseLock,
+    snapshot: MutableStateFlow<DatabaseStoreSnapshot>,
+    writeSignal: Channel<Unit>,
+) {
+    stateLock.withLock {
+        val current = snapshot.value
+        if (!current.closed || current.pendingOps.isNotEmpty()) {
+            snapshot.value = current.copy(closed = true, pendingOps = emptyList())
+        }
+    }
+    writeSignal.close()
+}
+
+internal fun applyPendingDatabaseOps(
+    base: Map<String, String>,
+    ops: List<PendingDatabaseWrite>,
+): Map<String, String> {
+    if (ops.isEmpty()) return base
+    val merged = base.toMutableMap()
+    for (pending in ops) {
+        when (val op = pending.op) {
+            is DatabaseWriteOp.Put -> merged[op.key] = op.value
+            is DatabaseWriteOp.Remove -> merged.remove(op.key)
+            DatabaseWriteOp.Clear -> merged.clear()
+        }
+    }
+    return merged.toMap()
+}
+
 internal suspend fun runDatabaseSyncLoop(
     database: AbetaLocalDatabase,
     namespace: String,
+    stateLock: DatabaseLock,
     snapshot: MutableStateFlow<DatabaseStoreSnapshot>,
-    writeQueue: Channel<DatabaseWriteOp>,
+    writeSignal: Channel<Unit>,
 ) {
     val persisted = readNamespaceEntries(database, namespace).toMutableMap()
-    snapshot.update { current ->
-        if (current.pendingWrites == 0) {
-            current.copy(
-                entries = persisted.toMap(),
-                lastPersistedEntries = persisted.toMap(),
-                hydrated = true,
-            )
-        } else {
-            current.copy(
-                lastPersistedEntries = persisted.toMap(),
-                hydrated = true,
-            )
+    stateLock.withLock {
+        val current = snapshot.value
+        if (!current.closed) {
+            val persistedCopy = persisted.toMap()
+            snapshot.value =
+                current.copy(
+                    entries = applyPendingDatabaseOps(persistedCopy, current.pendingOps),
+                    lastPersistedEntries = persistedCopy,
+                    hydrated = true,
+                )
         }
     }
-    for (operation in writeQueue) {
-        val committed = applyDatabaseWrite(database, namespace, operation, persisted)
+    for (unused in writeSignal) {
+        drainPendingDatabaseWrites(
+            database = database,
+            namespace = namespace,
+            stateLock = stateLock,
+            snapshot = snapshot,
+            persisted = persisted,
+        )
+    }
+}
+
+private suspend fun drainPendingDatabaseWrites(
+    database: AbetaLocalDatabase,
+    namespace: String,
+    stateLock: DatabaseLock,
+    snapshot: MutableStateFlow<DatabaseStoreSnapshot>,
+    persisted: MutableMap<String, String>,
+) {
+    while (true) {
+        val next =
+            stateLock.withLock {
+                val current = snapshot.value
+                if (current.closed) null else current.pendingOps.firstOrNull()
+            } ?: break
+        val committed = applyDatabaseWrite(database, namespace, next.op, persisted)
         val authoritative =
             if (committed) {
                 persisted.toMap()
@@ -60,20 +120,17 @@ internal suspend fun runDatabaseSyncLoop(
                 persisted.putAll(refreshed)
                 refreshed
             }
-        snapshot.update { current ->
-            val remaining = (current.pendingWrites - 1).coerceAtLeast(0)
-            if (remaining == 0) {
-                current.copy(
-                    entries = authoritative,
-                    lastPersistedEntries = authoritative,
-                    pendingWrites = 0,
-                    hydrated = true,
-                )
-            } else {
-                current.copy(
-                    lastPersistedEntries = authoritative,
-                    pendingWrites = remaining,
-                )
+        stateLock.withLock {
+            val current = snapshot.value
+            if (!current.closed) {
+                val remainingOps = current.pendingOps.filterNot { it.id == next.id }
+                snapshot.value =
+                    current.copy(
+                        entries = applyPendingDatabaseOps(authoritative, remainingOps),
+                        lastPersistedEntries = authoritative,
+                        pendingOps = remainingOps,
+                        hydrated = true,
+                    )
             }
         }
     }

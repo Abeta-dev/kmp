@@ -89,7 +89,7 @@ internal fun MediaPagerSpecimenSection(onAction: (ActionRef) -> Unit) {
     }
     JsonContractPreviewCard(
         title = "MediaPagerAtom Wire JSON",
-        jsonText = SduiJson.encodeToString(MediaPagerAtom.serializer(), pagerAtom),
+        jsonText = remember(pagerAtom) { SduiJson.encodeToString(MediaPagerAtom.serializer(), pagerAtom) },
     )
 }
 

@@ -146,7 +146,9 @@ private fun Module.registerPlatformBridgeBindings(platformBridges: PlatformBridg
     single<ClipboardPort> { get<PlatformBridgeBundle>().clipboardPort }
     single<ExternalLauncherPort> { get<PlatformBridgeBundle>().externalLauncher }
     single<SharePort> { get<PlatformBridgeBundle>().sharePort }
-    single<ConnectivityMonitor> { get<PlatformBridgeBundle>().connectivityMonitor }
+    single<ConnectivityMonitor> { get<PlatformBridgeBundle>().connectivityMonitor } onClose {
+        it?.stop()
+    }
     single<SecureKeyValueStore> { get<PlatformBridgeBundle>().secureStore }
     single<BiometricAuthenticator> { get<PlatformBridgeBundle>().biometricAuthenticator }
     single<PermissionPort> { get<PlatformBridgeBundle>().permissionPort }
@@ -208,6 +210,8 @@ private fun Module.registerFoundationBindings(
             scope = get(),
             logger = get(),
         )
+    } onClose {
+        it?.stopPeriodicFlush()
     }
     single<AnalyticsTracker> {
         if (enableRemoteAnalytics) {
@@ -277,7 +281,9 @@ private fun Module.registerNetworkAndRepositoryBindings(
     single<ScreenRepository> { get<CachedScreenRepository>() }
     single<ApiCallExecutor> { apiCallExecutor ?: RemoteApiCallExecutor(httpClient = get()) }
     single<ImageBytesFetcher> { KtorImageBytesFetcher(httpClient = get()) }
-    single<UiImageRenderer> { KtorImageRenderer(fetcher = get()) }
+    single<UiImageRenderer> { KtorImageRenderer(fetcher = get()) } onClose {
+        (it as? KtorImageRenderer)?.clearCacheSync()
+    }
 }
 
 private fun Module.registerManifestBinding(

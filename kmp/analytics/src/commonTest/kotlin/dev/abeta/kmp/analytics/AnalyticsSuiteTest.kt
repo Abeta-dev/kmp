@@ -11,6 +11,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -200,6 +201,7 @@ class AnalyticsSuiteTest {
                     scope = backgroundScope,
                     batchSize = 10,
                     flushIntervalMillis = 50L,
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 )
             resilientTracker.track(AnalyticsEvent(name = "periodic_ev"))
             resilientTracker.startPeriodicFlush()
@@ -246,4 +248,25 @@ class AnalyticsSuiteTest {
         assertEquals(1, buffered.queuedEvents.value.count { it.name == "user_identify" })
         assertEquals(1, logger.entries.count { it.message.contains("event=user_identify") })
     }
+
+    @Test
+    fun `buffered tracker avoids synchronous disk writes inside track and persists on flush`() =
+        runTest {
+            val kv = InMemoryKeyValueStore()
+            val tracker =
+                BufferedAnalyticsTracker(
+                    sink = AnalyticsBatchSink { AppResult.Failure(NetworkError(message = "offline")) },
+                    backingStore = kv,
+                    clock = MutableClock(1_000L),
+                    batchSize = 10,
+                )
+
+            tracker.track(AnalyticsEvent(name = "ui_tap"))
+            assertEquals(1, tracker.queuedEvents.value.size)
+            // track() must never synchronously invoke backingStore.putString() on the caller thread.
+            assertTrue(kv.keys().isEmpty())
+
+            assertTrue(tracker.flush() is AppResult.Failure)
+            assertTrue(kv.contains(BufferedAnalyticsTracker.DEFAULT_STORAGE_KEY))
+        }
 }

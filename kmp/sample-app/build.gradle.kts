@@ -9,6 +9,12 @@ kotlin {
     jvmToolchain(21)
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("compose-stability.conf"),
+    )
+}
+
 application {
     mainClass.set("dev.abeta.kmp.sample.MainKt")
 }

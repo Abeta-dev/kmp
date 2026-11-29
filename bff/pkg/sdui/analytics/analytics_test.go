@@ -2,7 +2,9 @@ package analytics_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/analytics"
@@ -144,5 +146,40 @@ func TestValidateBatch(t *testing.T) {
 		Events: []analytics.Event{{EventName: analytics.EventInteractionClick, TimestampEpochMs: -1}},
 	}); err == nil {
 		t.Fatal("expected error for negative timestamp_epoch_ms")
+	}
+
+	// Memory amplification caps: dimension lengths <= 128, properties <= 32, key/val <= 256.
+	longDim := strings.Repeat("d", analytics.MaxDimensionKeyBytes+1)
+	for name, ev := range map[string]analytics.Event{
+		"event_name":   {EventName: longDim},
+		"page_id":      {EventName: "ok", PageID: longDim},
+		"component_id": {EventName: "ok", ComponentID: longDim},
+		"category":     {EventName: "ok", Category: longDim},
+	} {
+		if err := analytics.ValidateBatch(analytics.BatchRequest{Events: []analytics.Event{ev}}); err == nil {
+			t.Errorf("expected error for oversized %s", name)
+		}
+	}
+
+	tooManyProps := make(map[string]string, analytics.MaxEventProperties+1)
+	for i := range analytics.MaxEventProperties + 1 {
+		tooManyProps[fmt.Sprintf("k%d", i)] = "v"
+	}
+	if err := analytics.ValidateBatch(analytics.BatchRequest{
+		Events: []analytics.Event{{EventName: "ok", Properties: tooManyProps}},
+	}); err == nil {
+		t.Fatal("expected error for >32 properties")
+	}
+
+	longProp := strings.Repeat("p", analytics.MaxPropertyBytes+1)
+	if err := analytics.ValidateBatch(analytics.BatchRequest{
+		Events: []analytics.Event{{EventName: "ok", Properties: map[string]string{longProp: "v"}}},
+	}); err == nil {
+		t.Fatal("expected error for >256 byte property key")
+	}
+	if err := analytics.ValidateBatch(analytics.BatchRequest{
+		Events: []analytics.Event{{EventName: "ok", Properties: map[string]string{"k": longProp}}},
+	}); err == nil {
+		t.Fatal("expected error for >256 byte property value")
 	}
 }

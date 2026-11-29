@@ -20,11 +20,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.abeta.kmp.atoms.modifiers.LocalUiHapticFeedback
 import dev.abeta.kmp.atoms.modifiers.UiHapticKind
 import dev.abeta.kmp.atoms.modifiers.applyLayoutConfig
@@ -375,6 +375,7 @@ private fun UiIconGraphic(
                 .firstOrNull()
                 ?.uppercaseChar()
                 ?.toString() ?: "?"
+        val glyphFontSize = with(LocalDensity.current) { (resolvedSize * FALLBACK_GLYPH_SCALE).toSp() }
         Box(
             modifier = modifier.border(strokeWidth, resolvedTint, CircleShape),
             contentAlignment = Alignment.Center,
@@ -382,7 +383,7 @@ private fun UiIconGraphic(
             Text(
                 text = glyph,
                 color = resolvedTint,
-                fontSize = (resolvedSize.value * FALLBACK_GLYPH_SCALE).sp,
+                fontSize = glyphFontSize,
                 fontWeight = FontWeight.SemiBold,
             )
         }

@@ -45,6 +45,8 @@ import dev.abeta.kmp.contracts.SduiJson
 import dev.abeta.kmp.contracts.SnippetTypes
 import dev.abeta.kmp.contracts.TagAtom
 import dev.abeta.kmp.contracts.TagVariant
+import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
+import dev.abeta.kmp.core.coroutines.DispatcherProvider
 import dev.abeta.kmp.core.logging.AppLogger
 import dev.abeta.kmp.core.logging.KermitAppLogger
 import dev.abeta.kmp.core.logging.LogLevel
@@ -56,7 +58,7 @@ import dev.abeta.kmp.layout.engine.OfflineActionCoordinator
 import dev.abeta.kmp.layout.media.KtorImageBytesFetcher
 import dev.abeta.kmp.layout.media.KtorImageRenderer
 import dev.abeta.kmp.layout.platform.PlatformBridgeBundle
-import dev.abeta.kmp.layout.platform.asUiHapticCallback
+import dev.abeta.kmp.layout.platform.rememberUiHapticCallback
 import dev.abeta.kmp.layout.repository.CachedScreenRepository
 import dev.abeta.kmp.layout.repository.RemoteApiCallExecutor
 import dev.abeta.kmp.layout.repository.RemoteScreenRepository
@@ -300,6 +302,7 @@ object SampleFactory {
      * Builds a [SampleContainer]. When [bffBaseUrl] or [httpEngine] is non-null, remote
      * Ktor/BFF repositories are used; otherwise offline sample screens are served via [CachedScreenRepository].
      */
+    @Suppress("LongParameterList")
     fun create(
         scope: CoroutineScope,
         bffBaseUrl: String? = null,
@@ -307,6 +310,7 @@ object SampleFactory {
         logger: AppLogger = KermitAppLogger(minLevel = LogLevel.INFO),
         keyValueStore: KeyValueStore = InMemoryKeyValueStore(),
         platformBridges: PlatformBridgeBundle = PlatformBridgeBundle.createTestDefault(),
+        dispatcherProvider: DispatcherProvider = DefaultDispatcherProvider(),
     ): SampleContainer {
         val sessionStore = InMemorySessionStore()
         val recordingTracker = RecordingAnalyticsTracker()
@@ -327,10 +331,15 @@ object SampleFactory {
                 store = keyValueStore,
                 policy = ScreenCachePolicy.STALE_WHILE_REVALIDATE,
                 backgroundScope = scope,
+                ioDispatcher = dispatcherProvider.io,
             )
         val offlineCoordinator =
             OfflineActionCoordinator(
-                mutationQueue = OfflineMutationQueue(backingStore = keyValueStore),
+                mutationQueue =
+                    OfflineMutationQueue(
+                        backingStore = keyValueStore,
+                        ioDispatcher = dispatcherProvider.io,
+                    ),
                 apiCallExecutor = apiExecutor,
                 logger = logger,
                 contextProvider = { ActionContext(sessionState = sessionStore.state.value) },
@@ -347,6 +356,7 @@ object SampleFactory {
             sseTransport = sseTransport,
             logger = logger,
             platformBridges = platformBridges,
+            dispatcherProvider = dispatcherProvider,
         )
     }
 
@@ -363,6 +373,7 @@ object SampleFactory {
         sseTransport: SseTransport?,
         logger: AppLogger,
         platformBridges: PlatformBridgeBundle,
+        dispatcherProvider: DispatcherProvider,
     ): SampleContainer {
         val dispatcher =
             DefaultActionDispatcher(
@@ -388,6 +399,7 @@ object SampleFactory {
                 offlineCoordinator = offlineCoordinator,
                 platformBridges = platformBridges,
                 sseTransport = sseTransport,
+                defaultDispatcher = dispatcherProvider.default,
             )
         val container =
             SampleContainer(
@@ -478,7 +490,7 @@ fun SampleRoot(
                     onNodeImpression = container.controller::onNodeImpression,
                     onLoadMore = { container.controller.loadMore() },
                     isWatch = SampleShowcaseApps.normalizeBaseScreenId(activeScreen) == "watch-status",
-                    onHaptic = container.platformBridges.hapticEngine.asUiHapticCallback(),
+                    onHaptic = container.platformBridges.hapticEngine.rememberUiHapticCallback(),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }

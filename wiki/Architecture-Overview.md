@@ -22,13 +22,13 @@ flowchart TB
 
 > Note: `sdui-layout` stays Room-free by default (opt-in Room 3 via `DatabaseKeyValueStore` in `io.github.abeta-dev:database`), and `watch-companion` is a headless Layer 3 module depending only on `core`, `state`, `analytics`, `sdui-contracts`, `action-engine`, and `network` (zero Compose UI or `ui-atoms`/`sdui-layout` dependencies).
 
-### Supported Multiplatform Targets & Reference Host Glue (`v0.8.0`)
+### Supported Multiplatform Targets & Reference Host Glue (`v0.9.0`)
 
 - **Headless / Contract Publishable Modules** (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`): native **`android` `.aar`** (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, and `wasmJs`.
 - **Compose UI Publishable Modules** (`design-tokens`, `ui-atoms`, `sdui-layout`): native **`android` `.aar`** (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, and `wasmJs`.
 - **`storybook`**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, and `wasmJs`; **`sample-app`**: `jvm` Desktop & `--headless` CLI.
 - **Apple XCFrameworks**: `AbetaSduiKit.xcframework` (`sdui-layout`), `AbetaWatchKit.xcframework` (`watch-companion`), and `AbetaStorybookKit.xcframework` (`storybook`).
-- **Native Android Actuals & Drop-in Host Glue (`kmp/platforms/`)**: Published Maven Central artifacts (`0.8.0`) include native `*-android` `.aar` binaries across all 11 libraries; Android & Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup. Optional host glue lives under `android/`, `wearos/`, `apple/` (4-product SwiftPM `Abeta-dev/kmp-spm` `0.8.0`), and `web/README.md`.
+- **Native Android Actuals & Drop-in Host Glue (`kmp/platforms/`)**: Published Maven Central artifacts (`0.9.0`) include native `*-android` `.aar` binaries across all 11 libraries; Android & Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup. Optional host glue lives under `android/`, `wearos/`, `apple/` (4-product SwiftPM `Abeta-dev/kmp-spm` `0.9.0`), and `web/README.md`.
 
 ### Layer Responsibilities
 

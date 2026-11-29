@@ -1,31 +1,25 @@
 package dev.abeta.kmp.analytics
 
-import dev.abeta.kmp.core.error.AppError
-import dev.abeta.kmp.core.error.NetworkError
-import dev.abeta.kmp.core.error.ValidationError
+import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
 import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.core.storage.KeyValueStore
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-
-private const val HTTP_CLIENT_ERROR_START = 400
-private const val HTTP_CLIENT_ERROR_END = 499
-private const val HTTP_REQUEST_TIMEOUT = 408
-private const val HTTP_TOO_MANY_REQUESTS = 429
 
 /**
  * Async sink receiving batched [AnalyticsEvent] payloads for network or file delivery.
@@ -38,8 +32,8 @@ fun interface AnalyticsBatchSink {
 /**
  * Offline-buffered, batch-dispatching [AnalyticsTracker] backed by [KeyValueStore] durability.
  *
- * Events and impressions enqueue synchronously without blocking callers and flush either when
- * [batchSize] is reached, on a periodic background ticker, or via explicit [flush] invocations.
+ * Events and impressions enqueue synchronously without blocking callers on disk I/O; persistence
+ * is coalesced onto [ioDispatcher] when [scope] is active and synchronized during [flush].
  */
 class BufferedAnalyticsTracker(
     private val sink: AnalyticsBatchSink,
@@ -51,6 +45,7 @@ class BufferedAnalyticsTracker(
     private val maxQueueSize: Int = DEFAULT_MAX_QUEUE_SIZE,
     private val storageKey: String = DEFAULT_STORAGE_KEY,
     private val json: Json = DefaultAnalyticsJson,
+    private val ioDispatcher: CoroutineDispatcher = DefaultDispatcherProvider().io,
 ) : AnalyticsTracker {
     private data class QueuedEntry(
         val sequenceId: Long,
@@ -62,14 +57,19 @@ class BufferedAnalyticsTracker(
         val entries: List<QueuedEntry>,
     )
 
+    private val stateLock = createAnalyticsLock()
     private val flushMutex = Mutex()
+    private val persistMutex = Mutex()
     private val queueState: MutableStateFlow<QueueState>
     private val _queuedEvents: MutableStateFlow<List<AnalyticsEvent>>
     private val autoFlushScheduled = MutableStateFlow(false)
+    private var stateVersion: Long = 0L
+    private var persistedVersion: Long = 0L
     private var periodicJob: Job? = null
+    private var persistJob: Job? = null
 
     init {
-        val loaded = loadPersisted()
+        val loaded = loadPersistedAnalytics(backingStore, storageKey, json)
         val initialEntries =
             loaded.mapIndexed { index, event ->
                 QueuedEntry(sequenceId = index.toLong() + 1L, event = event)
@@ -91,26 +91,43 @@ class BufferedAnalyticsTracker(
     @Suppress("TooGenericExceptionCaught")
     fun startPeriodicFlush() {
         val activeScope = scope ?: return
-        if (periodicJob?.isActive == true || flushIntervalMillis <= 0L) return
-        periodicJob =
-            activeScope.launch {
-                while (isActive) {
-                    delay(flushIntervalMillis)
-                    try {
-                        flush()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Throwable) {
-                        // Keep periodic flushing alive across unexpected sink exceptions.
+        if (flushIntervalMillis <= 0L) return
+        stateLock.withLock {
+            if (periodicJob?.isActive != true) {
+                val launched =
+                    activeScope.launch {
+                        while (isActive) {
+                            delay(flushIntervalMillis)
+                            try {
+                                flush()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Throwable) {
+                                // Keep periodic flushing alive across unexpected sink exceptions.
+                            }
+                        }
+                    }
+                periodicJob = launched
+                launched.invokeOnCompletion {
+                    stateLock.withLock {
+                        if (periodicJob === launched) {
+                            periodicJob = null
+                        }
                     }
                 }
             }
+        }
     }
 
     /** Cancels periodic background flushing without discarding queued events. */
     fun stopPeriodicFlush() {
-        periodicJob?.cancel()
-        periodicJob = null
+        val jobToCancel =
+            stateLock.withLock {
+                val existing = periodicJob
+                periodicJob = null
+                existing
+            }
+        jobToCancel?.cancel()
     }
 
     override fun track(event: AnalyticsEvent) {
@@ -136,54 +153,69 @@ class BufferedAnalyticsTracker(
 
     /**
      * Flushes buffered events in chunks up to [batchSize], preserving any events enqueued while a
-     * batch is in flight, dropping non-retryable 4xx / [ValidationError] batches to prevent
+     * batch is in flight, dropping non-retryable 4xx / validation batches to prevent
      * head-of-line blocking, and halting on retryable failures. Returns the count of delivered events.
      */
     suspend fun flush(): AppResult<Int> =
         flushMutex.withLock {
-            var delivered = 0
-            val chunkSize = batchSize.coerceAtLeast(1)
-            while (true) {
-                val batchEntries = queueState.value.entries.take(chunkSize)
-                if (batchEntries.isEmpty()) {
-                    return@withLock AppResult.Success(delivered)
-                }
-                val batchEvents = batchEntries.map { it.event }
-                when (val outcome = sink.sendBatch(batchEvents)) {
-                    is AppResult.Success -> {
-                        delivered += batchEntries.size
-                        removeEntries(batchEntries)
+            try {
+                var delivered = 0
+                val chunkSize = batchSize.coerceAtLeast(1)
+                while (true) {
+                    val batchEntries = stateLock.withLock { queueState.value.entries.take(chunkSize) }
+                    if (batchEntries.isEmpty()) {
+                        return@withLock AppResult.Success(delivered)
                     }
+                    val outcome = sink.sendBatch(batchEntries.map { it.event })
+                    when {
+                        outcome is AppResult.Success -> {
+                            delivered += batchEntries.size
+                            dropProcessedEntries(batchEntries)
+                        }
 
-                    is AppResult.Failure -> {
-                        if (isNonRetryableBatchError(outcome.error)) {
-                            removeEntries(batchEntries)
-                        } else {
+                        outcome is AppResult.Failure && isNonRetryableBatchError(outcome.error) -> {
+                            dropProcessedEntries(batchEntries)
+                        }
+
+                        outcome is AppResult.Failure -> {
                             return@withLock AppResult.Failure(outcome.error)
                         }
                     }
                 }
+                @Suppress("UNREACHABLE_CODE")
+                AppResult.Success(delivered)
+            } finally {
+                withContext(NonCancellable) {
+                    val targetVersion = stateLock.withLock { stateVersion }
+                    persistPendingSnapshots(targetVersion = targetVersion)
+                }
             }
-            @Suppress("UNREACHABLE_CODE")
-            AppResult.Success(delivered)
         }
 
-    /** Discards all queued events from memory and persistent storage. */
+    /** Discards all queued events from memory and schedules persistent storage cleanup. */
     fun clearQueue() {
-        queueState.update { current -> current.copy(entries = emptyList()) }
-        syncSnapshotAndStorage()
+        stateLock.withLock {
+            queueState.value = queueState.value.copy(entries = emptyList())
+            _queuedEvents.value = emptyList()
+            stateVersion += 1L
+            scheduleCoalescedPersistenceLocked()
+        }
     }
 
     private fun enqueueInternal(event: AnalyticsEvent) {
         val capacity = maxQueueSize.coerceAtLeast(1)
-        val updated =
-            queueState.updateAndGet { current ->
+        val updatedSize =
+            stateLock.withLock {
+                val current = queueState.value
                 val nextId = current.nextSequenceId + 1L
                 val bounded = (current.entries + QueuedEntry(nextId, event)).takeLast(capacity)
-                QueueState(nextSequenceId = nextId, entries = bounded)
+                queueState.value = QueueState(nextSequenceId = nextId, entries = bounded)
+                _queuedEvents.value = bounded.map { it.event }
+                stateVersion += 1L
+                scheduleCoalescedPersistenceLocked()
+                bounded.size
             }
-        syncSnapshotAndStorage()
-        if (updated.entries.size >= batchSize) {
+        if (updatedSize >= batchSize) {
             scheduleCoalescedAutoFlush()
         }
     }
@@ -191,43 +223,89 @@ class BufferedAnalyticsTracker(
     @Suppress("TooGenericExceptionCaught")
     private fun scheduleCoalescedAutoFlush() {
         val activeScope = scope ?: return
-        if (!autoFlushScheduled.compareAndSet(expect = false, update = true)) {
+        if (!activeScope.isActive || !autoFlushScheduled.compareAndSet(expect = false, update = true)) {
             return
         }
-        activeScope.launch {
-            try {
-                flush()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                // Retryable events remain persisted for future flush attempts.
-            } finally {
-                autoFlushScheduled.value = false
+        val job =
+            activeScope.launch {
+                try {
+                    flush()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    // Retryable events remain persisted for future flush attempts.
+                }
+            }
+        job.invokeOnCompletion {
+            autoFlushScheduled.value = false
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun scheduleCoalescedPersistenceLocked() {
+        val activeScope = scope ?: return
+        if (!activeScope.isActive || persistJob?.isActive == true) return
+        var failed = false
+        val launched =
+            activeScope.launch {
+                try {
+                    persistPendingSnapshots()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    failed = true
+                }
+            }
+        persistJob = launched
+        launched.invokeOnCompletion { cause ->
+            stateLock.withLock {
+                if (persistJob === launched) {
+                    persistJob = null
+                }
+                val succeeded = cause == null && !failed
+                val hasPending = persistedVersion < stateVersion && activeScope.isActive
+                if (succeeded && hasPending) {
+                    scheduleCoalescedPersistenceLocked()
+                }
             }
         }
     }
 
-    private fun removeEntries(processed: List<QueuedEntry>) {
+    private fun dropProcessedEntries(processed: List<QueuedEntry>) {
         val processedIds = processed.map { it.sequenceId }.toHashSet()
-        queueState.update { current ->
-            current.copy(entries = current.entries.filterNot { it.sequenceId in processedIds })
-        }
-        syncSnapshotAndStorage()
-    }
-
-    private fun syncSnapshotAndStorage() {
-        val events = queueState.value.entries.map { it.event }
-        _queuedEvents.value = events
-        if (events.isEmpty()) {
-            backingStore.remove(storageKey)
-        } else {
-            backingStore.putString(storageKey, json.encodeToString(events))
+        stateLock.withLock {
+            val current = queueState.value
+            val remaining = current.entries.filterNot { it.sequenceId in processedIds }
+            queueState.value = current.copy(entries = remaining)
+            _queuedEvents.value = remaining.map { it.event }
+            stateVersion += 1L
+            scheduleCoalescedPersistenceLocked()
         }
     }
 
-    private fun loadPersisted(): List<AnalyticsEvent> {
-        val raw = backingStore.getString(storageKey) ?: return emptyList()
-        return runCatching { json.decodeFromString<List<AnalyticsEvent>>(raw) }.getOrElse { emptyList() }
+    private suspend fun persistPendingSnapshots(targetVersion: Long? = null) {
+        persistMutex.withLock {
+            while (true) {
+                val pending =
+                    stateLock.withLock {
+                        val limit = targetVersion ?: stateVersion
+                        if (persistedVersion >= limit || persistedVersion >= stateVersion) {
+                            null
+                        } else {
+                            stateVersion to _queuedEvents.value
+                        }
+                    } ?: return@withLock
+                val (versionToPersist, events) = pending
+                withContext(ioDispatcher) {
+                    writePersistedAnalytics(backingStore, storageKey, json, events)
+                }
+                stateLock.withLock {
+                    if (versionToPersist > persistedVersion) {
+                        persistedVersion = versionToPersist
+                    }
+                }
+            }
+        }
     }
 
     companion object {
@@ -237,28 +315,3 @@ class BufferedAnalyticsTracker(
         const val DEFAULT_STORAGE_KEY: String = "abeta_analytics_offline_queue"
     }
 }
-
-private fun isNonRetryableBatchError(error: AppError): Boolean =
-    when (error) {
-        is ValidationError -> {
-            true
-        }
-
-        is NetworkError -> {
-            val status = error.statusCode
-            status != null &&
-                status in HTTP_CLIENT_ERROR_START..HTTP_CLIENT_ERROR_END &&
-                status != HTTP_REQUEST_TIMEOUT &&
-                status != HTTP_TOO_MANY_REQUESTS
-        }
-
-        else -> {
-            false
-        }
-    }
-
-private val DefaultAnalyticsJson: Json =
-    Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }

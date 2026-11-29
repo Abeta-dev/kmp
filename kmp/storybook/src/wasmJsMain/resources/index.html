@@ -1,21 +1,334 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Abeta KMP Storybook</title>
-    <style>
-        html, body, #storybookRoot {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Abeta KMP Storybook</title>
+  <meta name="description" content="Interactive Compose Multiplatform WasmJS Storybook for Abeta KMP Kit: 20 live stories, 31 stateless atoms, 23 SDUI snippets, and 7-in-1 Super-App Demos.">
+  <meta name="theme-color" id="themeColorMeta" content="#f8fafc">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("abeta-portal-theme");
+        var dark = saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+        var meta = document.getElementById("themeColorMeta");
+        if (meta) meta.setAttribute("content", dark ? "#080c14" : "#f8fafc");
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --sb-bg: #f8fafc;
+      --sb-surface: #ffffff;
+      --sb-text: #0f172a;
+      --sb-muted: #475569;
+      --sb-border: rgba(15, 23, 42, 0.12);
+      --sb-brand: #047857;
+      --sb-brand-fg: #ffffff;
+      --sb-brand-soft: #ecfdf5;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --sb-bg: #080c14;
+        --sb-surface: #0f1624;
+        --sb-text: #f1f5f9;
+        --sb-muted: #cbd5e1;
+        --sb-border: rgba(148, 163, 184, 0.18);
+        --sb-brand: #34d399;
+        --sb-brand-fg: #022c22;
+        --sb-brand-soft: #0b2822;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --sb-bg: #080c14;
+      --sb-surface: #0f1624;
+      --sb-text: #f1f5f9;
+      --sb-muted: #cbd5e1;
+      --sb-border: rgba(148, 163, 184, 0.18);
+      --sb-brand: #34d399;
+      --sb-brand-fg: #022c22;
+      --sb-brand-soft: #0b2822;
+    }
+
+    :root[data-theme="light"] { color-scheme: light; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body, #storybookRoot {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--sb-bg);
+      color: var(--sb-text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .loader-shell {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      background-color: var(--sb-bg);
+      transition: opacity 0.2s ease;
+    }
+
+    .loader-shell.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .noscript-shell {
+      z-index: 20;
+    }
+
+    .loader-card {
+      width: min(440px, 100%);
+      padding: 1.75rem;
+      border-radius: 16px;
+      background: var(--sb-surface);
+      border: 1px solid var(--sb-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+    }
+
+    .loader-head {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .loader-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--sb-brand);
+      color: var(--sb-brand-fg);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.875rem;
+      flex-shrink: 0;
+    }
+
+    .loader-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .loader-copy {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--sb-muted);
+    }
+
+    .loader-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .loader-panel[hidden] {
+      display: none;
+    }
+
+    .loader-progress {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--sb-brand);
+    }
+
+    .loader-spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 2.5px solid var(--sb-brand-soft);
+      border-top-color: var(--sb-brand);
+      animation: sb-spin 0.85s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .fallback-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.625rem;
+      margin-top: 0.25rem;
+    }
+
+    .fallback-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0.5rem 0.875rem;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+      background: var(--sb-brand);
+      color: var(--sb-brand-fg);
+    }
+
+    .fallback-link-secondary {
+      background: transparent;
+      color: var(--sb-text);
+      border: 1px solid var(--sb-border);
+    }
+
+    .fallback-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 10px;
+      background: var(--sb-bg);
+      border: 1px solid var(--sb-border);
+      overflow-x: auto;
+      margin: 0;
+    }
+
+    @keyframes sb-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .loader-shell { transition: none; }
+      .loader-spinner { animation: none; }
+    }
+  </style>
+  <script src="storybook.js" defer></script>
 </head>
 <body>
-    <div id="storybookRoot"></div>
-    <script src="storybook.js"></script>
+  <div id="storybookRoot"></div>
+
+  <div id="storybookLoader" class="loader-shell" role="status" aria-live="polite">
+    <div class="loader-card">
+      <div class="loader-head">
+        <span class="loader-mark" aria-hidden="true">A</span>
+        <h1 class="loader-title">Abeta KMP Storybook</h1>
+      </div>
+
+      <div id="loaderActive" class="loader-panel">
+        <p class="loader-copy">
+          Loading the Compose Multiplatform WebAssembly runtime (20 live stories, 31 atoms, 23 snippets, and 7-in-1 Super-App Demos).
+        </p>
+        <div class="loader-progress">
+          <span class="loader-spinner" aria-hidden="true"></span>
+          <span>Compiling WebAssembly GC bundle&hellip;</span>
+        </div>
+      </div>
+
+      <div id="wasmFallback" class="loader-panel" hidden>
+        <p class="loader-copy">
+          This browser does not support <strong>WebAssembly Garbage Collection (WasmGC)</strong>, which is required to run the interactive Compose Multiplatform Storybook in the browser.
+        </p>
+        <p class="loader-copy">
+          Upgrade to Chrome 119+, Edge 119+, Firefox 120+, or Safari 18.2+, or launch the native Desktop JVM Storybook locally:
+        </p>
+        <pre class="fallback-code"><code>cd kmp &amp;&amp; ./gradlew :storybook:run</code></pre>
+        <div class="fallback-actions">
+          <a class="fallback-link" href="../">Back to Docs Portal</a>
+          <a class="fallback-link fallback-link-secondary" href="https://github.com/Abeta-dev/kmp" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="loader-shell noscript-shell" role="alert">
+      <div class="loader-card">
+        <div class="loader-head">
+          <span class="loader-mark" aria-hidden="true">A</span>
+          <h1 class="loader-title">JavaScript Required</h1>
+        </div>
+        <p class="loader-copy">
+          Abeta KMP Storybook runs via Compose Multiplatform WebAssembly (WasmGC) and requires JavaScript to be enabled.
+        </p>
+        <div class="fallback-actions">
+          <a class="fallback-link" href="../">Back to Docs Portal</a>
+          <a class="fallback-link fallback-link-secondary" href="https://github.com/Abeta-dev/kmp" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </noscript>
+
+  <script>
+    (function () {
+      var root = document.getElementById("storybookRoot");
+      var loader = document.getElementById("storybookLoader");
+      var activePanel = document.getElementById("loaderActive");
+      var fallbackPanel = document.getElementById("wasmFallback");
+
+      function supportsWasmGc() {
+        try {
+          if (typeof WebAssembly !== "object" || typeof WebAssembly.validate !== "function") return false;
+          return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 95, 1, 120, 0]));
+        } catch (_) {
+          return false;
+        }
+      }
+
+      if (!supportsWasmGc()) {
+        if (loader) loader.setAttribute("role", "alert");
+        if (activePanel) activePanel.hidden = true;
+        if (fallbackPanel) fallbackPanel.hidden = false;
+        return;
+      }
+
+      if (!root || !loader) return;
+
+      var observer = null;
+      var dismissed = false;
+
+      function dismissLoader() {
+        if (dismissed) return;
+        dismissed = true;
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+        var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reducedMotion) {
+          loader.remove();
+          return;
+        }
+        loader.classList.add("is-hidden");
+        window.setTimeout(function () { loader.remove(); }, 220);
+      }
+
+      function checkCanvasMounted() {
+        if (root.querySelector("canvas")) {
+          if (typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(dismissLoader);
+          } else {
+            dismissLoader();
+          }
+          return true;
+        }
+        return false;
+      }
+
+      if (!checkCanvasMounted() && typeof MutationObserver === "function") {
+        observer = new MutationObserver(function () {
+          checkCanvasMounted();
+        });
+        observer.observe(root, { childList: true, subtree: true });
+      }
+    })();
+  </script>
 </body>
 </html>

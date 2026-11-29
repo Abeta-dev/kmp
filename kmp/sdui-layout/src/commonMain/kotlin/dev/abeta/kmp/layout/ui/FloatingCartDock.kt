@@ -52,9 +52,11 @@ import dev.abeta.kmp.contracts.FeedbackEffect
 import dev.abeta.kmp.contracts.FloatingCartSpec
 import dev.abeta.kmp.contracts.IconAtom
 import dev.abeta.kmp.contracts.MotionTransition
+import dev.abeta.kmp.contracts.ProductCardSnippetData
 import dev.abeta.kmp.contracts.TagAtom
 import dev.abeta.kmp.contracts.TagVariant
 import dev.abeta.kmp.layout.engine.LayoutUiState
+import dev.abeta.kmp.layout.engine.PrecomputedEmptyProductCatalog
 import dev.abeta.kmp.layout.engine.computeFloatingCartSummary
 import dev.abeta.kmp.layout.engine.extractProductCards
 import dev.abeta.kmp.layout.engine.formatUsdCents
@@ -125,7 +127,7 @@ internal fun FloatingCartDockHost(
     modifier: Modifier = Modifier,
 ) {
     val motionTokens = ThemeTokens.motion
-    val productCards = remember(state.page) { extractProductCards(state.page) }
+    val productCards = rememberFloatingCartProducts(state)
     val summary =
         remember(productCards, state.formValues) {
             computeFloatingCartSummary(productCards, state.formValues)
@@ -182,6 +184,14 @@ internal fun FloatingCartDockHost(
         }
     }
 }
+
+@Composable
+private fun rememberFloatingCartProducts(state: LayoutUiState.Ready): List<ProductCardSnippetData> =
+    if (state.cartProductCatalog.isNotEmpty() || state.cartProductCatalog === PrecomputedEmptyProductCatalog) {
+        state.cartProductCatalog
+    } else {
+        remember(state.page) { extractProductCards(state.page) }
+    }
 
 @Composable
 private fun rememberCartBounceScaleState(

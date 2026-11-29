@@ -64,7 +64,9 @@ func ETagMiddleware(cfg ETagConfig) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+		if (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) ||
+			strings.HasPrefix(c.Request.URL.Path, "/api/v1/streams/") ||
+			isEventStreamContentType(c.GetHeader("Accept")) {
 			c.Next()
 			return
 		}
@@ -75,9 +77,17 @@ func ETagMiddleware(cfg ETagConfig) gin.HandlerFunc {
 			orig.Header().Del("Cache-Control")
 		}
 		bw := newBufferedResponseWriter(orig, maxBuf)
+		if preCC != "" {
+			bw.onFlush = func() {
+				if orig.Header().Get("Cache-Control") == "" {
+					orig.Header().Set("Cache-Control", preCC)
+				}
+			}
+		}
 		c.Writer = bw
 		completed := false
 		defer func() {
+			bw.release()
 			if !completed {
 				c.Writer = orig
 				if preCC != "" && orig.Header().Get("Cache-Control") == "" {
@@ -95,7 +105,7 @@ func ETagMiddleware(cfg ETagConfig) gin.HandlerFunc {
 		}
 
 		status := bw.Status()
-		body := bw.buf.Bytes()
+		body := bw.bodyBytes()
 		h := orig.Header()
 		presetETag := strings.TrimSpace(h.Get("ETag"))
 
@@ -232,7 +242,10 @@ func ifNoneMatchMatches(headerVal, currentETag string) bool {
 	}
 
 	normCurrent := strings.TrimPrefix(currentETag, "W/")
-	for _, part := range strings.Split(trimmed, ",") {
+	rem := trimmed
+	for rem != "" {
+		var part string
+		part, rem, _ = strings.Cut(rem, ",")
 		cand := strings.TrimSpace(part)
 		if cand == "*" {
 			return true

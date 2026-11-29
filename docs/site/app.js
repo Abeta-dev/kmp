@@ -190,6 +190,8 @@
       trigger.addEventListener("click", function () {
         var src = trigger.getAttribute("data-zoom-src");
         var title = trigger.getAttribute("data-zoom-title") || "Screenshot preview";
+        var zoomWidth = parseInt(trigger.getAttribute("data-zoom-width") || "", 10);
+        var zoomHeight = parseInt(trigger.getAttribute("data-zoom-height") || "", 10);
         if (!src) return;
         lastFocusedTrigger = trigger;
         clearLightboxImage();
@@ -198,6 +200,10 @@
         var img = document.createElement("img");
         img.alt = title;
         img.decoding = "async";
+        if (zoomWidth > 0 && zoomHeight > 0) {
+          img.width = zoomWidth;
+          img.height = zoomHeight;
+        }
         img.addEventListener("error", function () {
           img.remove();
           if (dialogError) dialogError.hidden = false;

@@ -29,14 +29,17 @@ import dev.abeta.kmp.core.logging.KermitAppLogger
 import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.layout.di.createSduiKoinModule
 import dev.abeta.kmp.layout.engine.LayoutController
+import dev.abeta.kmp.layout.engine.LayoutUiState
 import dev.abeta.kmp.layout.engine.SduiLayoutViewModel
 import dev.abeta.kmp.layout.platform.PlatformBridgeBundle
-import dev.abeta.kmp.layout.platform.asUiHapticCallback
+import dev.abeta.kmp.layout.platform.rememberUiHapticCallback
 import dev.abeta.kmp.layout.repository.ScreenRepository
 import dev.abeta.kmp.layout.snippet.CustomSlotRegistry
 import dev.abeta.kmp.layout.snippet.SnippetRegistry
 import dev.abeta.kmp.tokens.DesignTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -45,6 +48,7 @@ import org.koin.dsl.koinApplication
 
 private const val DEFAULT_PREVIEW_BASE_URL = "http://localhost:8080"
 private const val HTTP_OK = 200
+private const val MAX_BACK_STACK_DEPTH = 64
 
 /**
  * Reusable self-contained Koin-backed SDUI host composable shared across iOS, iPadOS, macOS,
@@ -75,7 +79,7 @@ fun SduiHostedRoot(
         }
 
     DisposableEffect(holder) {
-        onDispose { holder.koinApp.close() }
+        onDispose { holder.closeOnce() }
     }
 
     val uiState by holder.controller.uiState.collectAsStateWithLifecycle()
@@ -86,9 +90,84 @@ fun SduiHostedRoot(
         holder.loadRootScreen(screenId)
     }
 
+    SduiHostedScreenContent(
+        holder = holder,
+        uiState = uiState,
+        isWatch = isWatch,
+        darkTheme = isSystemInDarkTheme(),
+    )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
+internal fun SduiHandleHostedRoot(
+    screenFlow: StateFlow<String>,
+    deepLinkFlow: MutableStateFlow<Pair<Long, String>?>,
+    bffBaseUrl: String?,
+    logger: AppLogger,
+    platformLabel: String,
+    initialDarkTheme: Boolean = false,
+    onCloseReady: (() -> Unit) -> Unit = {},
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val resolvedBaseUrl = bffBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
+    val holder =
+        remember(resolvedBaseUrl, logger, platformLabel) {
+            createHostedSduiHolder(
+                resolvedBaseUrl = resolvedBaseUrl,
+                coroutineScope = coroutineScope,
+                logger = logger,
+                platformLabel = platformLabel,
+                customSlotRegistry = CustomSlotRegistry.Empty,
+            )
+        }
+
+    DisposableEffect(holder) {
+        onCloseReady(holder::closeOnce)
+        onDispose { holder.closeOnce() }
+    }
+
+    val activeScreenId by screenFlow.collectAsStateWithLifecycle()
+    val pendingDeepLink by deepLinkFlow.collectAsStateWithLifecycle()
+    val uiState by holder.controller.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(holder.controller) {
+        holder.controller.observeConnectivity()
+    }
+    LaunchedEffect(holder.controller, activeScreenId) {
+        if (pendingDeepLink == null) {
+            holder.loadRootScreen(activeScreenId)
+        }
+    }
+    LaunchedEffect(holder.controller, pendingDeepLink) {
+        val deepLink = pendingDeepLink ?: return@LaunchedEffect
+        val handled = holder.controller.handleDeepLink(deepLink.second)
+        if (handled == null) {
+            holder.loadRootScreen(activeScreenId)
+        }
+        deepLinkFlow.compareAndSet(deepLink, null)
+    }
+
+    SduiHostedScreenContent(
+        holder = holder,
+        uiState = uiState,
+        isWatch = false,
+        darkTheme = if (initialDarkTheme) true else isSystemInDarkTheme(),
+    )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming", "FunctionName")
+private fun SduiHostedScreenContent(
+    holder: HostedSduiHolder,
+    uiState: LayoutUiState,
+    isWatch: Boolean,
+    darkTheme: Boolean,
+) {
     val capabilities = holder.platformBridges.capabilities
+    val hapticCallback = holder.platformBridges.hapticEngine.rememberUiHapticCallback()
     DesignTheme(
-        darkTheme = isSystemInDarkTheme() || capabilities.isDarkModePreferred,
+        darkTheme = darkTheme,
         reducedMotion = capabilities.isReducedMotionPreferred,
     ) {
         CompositionLocalProvider(LocalImageRenderer provides holder.imageRenderer) {
@@ -104,7 +183,7 @@ fun SduiHostedRoot(
                 onSnippetImpression = holder.controller::onSnippetImpression,
                 onLoadMore = { holder.controller.loadMore() },
                 isWatch = isWatch,
-                onHaptic = holder.platformBridges.hapticEngine.asUiHapticCallback(),
+                onHaptic = hapticCallback,
                 onNodeImpression = holder.controller::onNodeImpression,
                 customSlotRegistry = holder.customSlotRegistry,
             )
@@ -141,7 +220,7 @@ fun SduiHostedRoot(
 
     val capabilities = viewModel.capabilities
     DesignTheme(
-        darkTheme = isSystemInDarkTheme() || capabilities.isDarkModePreferred,
+        darkTheme = isSystemInDarkTheme(),
         reducedMotion = capabilities.isReducedMotionPreferred,
     ) {
         CompositionLocalProvider(LocalImageRenderer provides imageRenderer) {
@@ -210,9 +289,6 @@ private fun createHostedSduiHolder(
     return HostedSduiHolder(
         koinApp = koinApp,
         controller = controller,
-        snippetRegistry = koinApp.koin.get(),
-        customSlotRegistry = koinApp.koin.get(),
-        imageRenderer = koinApp.koin.get(),
         platformBridges = platformBridges,
         backStack = backStack,
     )
@@ -227,7 +303,12 @@ private fun navigateWithBackStack(
     val target = rawRoute.trim().removePrefix("/screens/").removePrefix("/")
     if (target.isEmpty()) return
     if (clearBackStack) backStack.clear()
-    if (backStack.lastOrNull() != target) backStack.addLast(target)
+    if (backStack.lastOrNull() != target) {
+        while (backStack.size >= MAX_BACK_STACK_DEPTH) {
+            backStack.removeFirst()
+        }
+        backStack.addLast(target)
+    }
     controller?.loadScreen(target)
 }
 
@@ -246,18 +327,26 @@ private fun popBackStackAndLoad(
 private class HostedSduiHolder(
     val koinApp: KoinApplication,
     val controller: LayoutController,
-    val snippetRegistry: SnippetRegistry,
-    val customSlotRegistry: CustomSlotRegistry,
-    val imageRenderer: UiImageRenderer,
     val platformBridges: PlatformBridgeBundle,
     private val backStack: ArrayDeque<String>,
 ) {
+    val snippetRegistry: SnippetRegistry = koinApp.koin.get()
+    val customSlotRegistry: CustomSlotRegistry = koinApp.koin.get()
+    val imageRenderer: UiImageRenderer = koinApp.koin.get()
+    private val closed = MutableStateFlow(false)
+
     fun loadRootScreen(screenId: String) {
         val cleanId = screenId.trim().removePrefix("/screens/").removePrefix("/")
         val target = cleanId.ifEmpty { screenId }
         backStack.clear()
         backStack.addLast(target)
         controller.loadScreen(target)
+    }
+
+    fun closeOnce() {
+        if (closed.compareAndSet(expect = false, update = true)) {
+            koinApp.close()
+        }
     }
 }
 

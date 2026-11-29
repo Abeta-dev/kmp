@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -26,20 +25,29 @@ class DatabaseKeyValueStore(
     private val namespace: String = DEFAULT_NAMESPACE,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) : ObservableKeyValueStore {
+    private val stateLock = createDatabaseLock()
     private val storeJob = SupervisorJob(scope.coroutineContext[Job])
     private val workerScope = CoroutineScope(scope.coroutineContext + storeJob)
     private val snapshot = MutableStateFlow(DatabaseStoreSnapshot())
-    private val writeQueue = Channel<DatabaseWriteOp>(capacity = Channel.UNLIMITED)
+    private val writeSignal = Channel<Unit>(capacity = Channel.CONFLATED)
 
     init {
         require(namespace.isNotBlank()) { "namespace must not be blank." }
-        workerScope.launch {
-            runDatabaseSyncLoop(
-                database = database,
-                namespace = namespace,
-                snapshot = snapshot,
-                writeQueue = writeQueue,
-            )
+        storeJob.invokeOnCompletion {
+            markDatabaseStoreClosed(stateLock, snapshot, writeSignal)
+        }
+        val syncJob =
+            workerScope.launch {
+                runDatabaseSyncLoop(
+                    database = database,
+                    namespace = namespace,
+                    stateLock = stateLock,
+                    snapshot = snapshot,
+                    writeSignal = writeSignal,
+                )
+            }
+        syncJob.invokeOnCompletion {
+            markDatabaseStoreClosed(stateLock, snapshot, writeSignal)
         }
     }
 
@@ -78,13 +86,18 @@ class DatabaseKeyValueStore(
      * have been committed to [database].
      */
     suspend fun awaitSync() {
-        snapshot.first { state -> state.closed || (state.hydrated && state.pendingWrites == 0) }
+        if (!storeJob.isActive) {
+            markDatabaseStoreClosed(stateLock, snapshot, writeSignal)
+            return
+        }
+        snapshot.first { state ->
+            state.closed || !storeJob.isActive || (state.hydrated && state.pendingWrites == 0)
+        }
     }
 
     /** Stops background synchronization workers and closes the pending write queue. */
     fun close() {
-        snapshot.update { current -> current.copy(closed = true, pendingWrites = 0) }
-        writeQueue.close()
+        markDatabaseStoreClosed(stateLock, snapshot, writeSignal)
         storeJob.cancel()
     }
 
@@ -92,23 +105,22 @@ class DatabaseKeyValueStore(
         operation: DatabaseWriteOp,
         transform: (Map<String, String>) -> Map<String, String>,
     ) {
-        var accepted = false
-        snapshot.update { current ->
-            if (current.closed) {
-                accepted = false
-                current
-            } else {
-                accepted = true
-                current.copy(
-                    entries = transform(current.entries),
-                    pendingWrites = current.pendingWrites + 1,
-                )
+        var enqueued = false
+        stateLock.withLock {
+            val current = snapshot.value
+            if (!current.closed && storeJob.isActive) {
+                val pending = PendingDatabaseWrite(id = current.nextOpId, op = operation)
+                snapshot.value =
+                    current.copy(
+                        entries = transform(current.entries),
+                        pendingOps = current.pendingOps + pending,
+                        nextOpId = current.nextOpId + 1L,
+                    )
+                enqueued = true
             }
         }
-        if (accepted && writeQueue.trySend(operation).isFailure) {
-            snapshot.update { current ->
-                current.copy(pendingWrites = (current.pendingWrites - 1).coerceAtLeast(0))
-            }
+        if (enqueued) {
+            writeSignal.trySend(Unit)
         }
     }
 

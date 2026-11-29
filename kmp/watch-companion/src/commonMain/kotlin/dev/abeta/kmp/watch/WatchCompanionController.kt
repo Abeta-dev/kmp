@@ -25,12 +25,19 @@ import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.state.session.InMemorySessionStore
 import dev.abeta.kmp.state.session.SessionStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Headless companion state controller for watchOS WatchKit & Android Wear OS hosts.
@@ -55,51 +62,115 @@ class WatchCompanionController(
     /** Observable state stream rendered natively in WatchKit SwiftUI or Wear OS Compose Tiles. */
     val uiState: StateFlow<WatchUiState> = _uiState.asStateFlow()
 
-    private var activeScreenId: String = DEFAULT_WATCH_SCREEN
-    private var activeLoadJob: Job? = null
-    private var loadGeneration: Long = 0L
+    private val loadState = MutableStateFlow(LoadState())
+    private val screenScopedJobs = MutableStateFlow<Set<Job>>(emptySet())
 
     /** Loads and maps the SDUI screen [screenId] for wearable presentation. */
     fun loadScreen(screenId: String = DEFAULT_WATCH_SCREEN): Job {
-        activeLoadJob?.cancel()
-        val generation = ++loadGeneration
-        activeScreenId = screenId
-        _uiState.value = WatchUiState.Loading
+        val targetScreenId = screenId
+        return loadScreenInternal(screenId = targetScreenId, preserveJob = null)
+    }
+
+    private fun loadScreenInternal(
+        screenId: String,
+        preserveJob: Job?,
+    ): Job {
+        val previousState =
+            loadState.getAndUpdate { current ->
+                LoadState(
+                    activeScreenId = screenId,
+                    generation = current.generation + 1L,
+                    activeLoadJob = null,
+                )
+            }
+        val generation = previousState.generation + 1L
+        previousState.activeLoadJob?.cancel()
+        cancelScreenScopedJobs(skipJob = preserveJob)
+        updateUiStateIfGeneration(generation) { WatchUiState.Loading }
         val job =
-            scope.launch {
+            scope.launch(start = CoroutineStart.LAZY) {
                 when (val result = pageSource.fetchPage(screenId)) {
                     is AppResult.Failure -> {
-                        if (generation != loadGeneration) return@launch
-                        hapticEngine.perform(HapticStyle.ERROR)
-                        _uiState.value = WatchUiState.Error(error = result.error, screenId = screenId)
+                        val updated =
+                            updateUiStateIfGeneration(generation) {
+                                WatchUiState.Error(error = result.error, screenId = screenId)
+                            }
+                        if (updated) {
+                            hapticEngine.perform(HapticStyle.ERROR)
+                        }
                     }
 
                     is AppResult.Success -> {
-                        if (generation != loadGeneration) return@launch
+                        if (!isCurrentGeneration(generation)) return@launch
                         handleLoadedPage(result.value, generation)
                     }
                 }
             }
-        activeLoadJob = job
+        installLoadJob(generation = generation, job = job)
         return job
     }
 
-    /** Reloads the currently active watch screen. */
-    fun refresh(): Job = loadScreen(activeScreenId)
-
-    /** Dispatches a user tap [action] on the watch and routes resulting haptics/outcomes. */
-    fun onAction(action: ActionRef): Job =
-        scope.launch {
-            val context =
-                ActionContext(
-                    sessionState = sessionStore.state.value,
-                    metadata = mapOf("surface" to "watch", "page_id" to activeScreenId),
-                )
-            val results = actionDispatcher.dispatch(action, context)
-            for (result in results) {
-                applyDispatchResult(result)
+    private fun installLoadJob(
+        generation: Long,
+        job: Job,
+    ) {
+        job.invokeOnCompletion {
+            loadState.update { current ->
+                if (current.activeLoadJob === job) current.copy(activeLoadJob = null) else current
             }
         }
+        var installed = false
+        loadState.update { current ->
+            if (current.generation == generation) {
+                installed = true
+                current.copy(activeLoadJob = job)
+            } else {
+                installed = false
+                current
+            }
+        }
+        if (installed) {
+            job.start()
+        } else {
+            job.cancel()
+        }
+    }
+
+    /** Reloads the currently active watch screen. */
+    fun refresh(): Job = loadScreen(loadState.value.activeScreenId)
+
+    internal fun cancelActiveLoad() {
+        val previous = loadState.getAndUpdate { current -> current.copy(activeLoadJob = null) }
+        previous.activeLoadJob?.cancel()
+    }
+
+    /** Dispatches a user tap [action] on the watch and routes resulting haptics/outcomes. */
+    fun onAction(action: ActionRef): Job {
+        val snapshot = loadState.value
+        val actionGeneration = snapshot.generation
+        val screenId = snapshot.activeScreenId
+        val job =
+            scope.launch(start = CoroutineStart.LAZY) {
+                if (!isCurrentGeneration(actionGeneration)) return@launch
+                val context =
+                    ActionContext(
+                        sessionState = sessionStore.state.value,
+                        metadata = mapOf("surface" to "watch", "page_id" to screenId),
+                    )
+                val results = actionDispatcher.dispatch(action, context)
+                for (result in results) {
+                    if (!isCurrentGeneration(actionGeneration)) break
+                    applyDispatchResult(result, actionGeneration)
+                }
+            }
+        trackScreenScopedJob(job)
+        if (isCurrentGeneration(actionGeneration)) {
+            job.start()
+        } else {
+            job.cancel()
+        }
+        return job
+    }
 
     /** Clears transient toast and page feedback status on [WatchUiState.Ready]. */
     fun dismissToast() {
@@ -113,19 +184,21 @@ class WatchCompanionController(
 
     /** Observes OS connectivity transitions until cancelled, updating [WatchGlancePage.isOffline]. */
     suspend fun observeConnectivity() {
-        connectivityMonitor.start()
-        updateReady { ready ->
-            ready.copy(
-                page = ready.page.copy(isOffline = !connectivityMonitor.isOnline()),
-            )
-        }
+        WatchConnectivityLifecycle.acquire(connectivityMonitor)
         try {
+            updateReady { ready ->
+                ready.copy(
+                    page = ready.page.copy(isOffline = !connectivityMonitor.isOnline()),
+                )
+            }
             connectivityMonitor.status.collect { status ->
                 val nowOffline = status == ConnectivityStatus.OFFLINE
                 updateReady { ready -> ready.copy(page = ready.page.copy(isOffline = nowOffline)) }
             }
         } finally {
-            connectivityMonitor.stop()
+            withContext(NonCancellable) {
+                WatchConnectivityLifecycle.release(connectivityMonitor)
+            }
         }
     }
 
@@ -133,64 +206,75 @@ class WatchCompanionController(
         page: PageResponse,
         generation: Long,
     ) {
-        if (generation != loadGeneration) return
+        if (!isCurrentGeneration(generation)) return
         val mapped = mapper.map(page = page, isOffline = !connectivityMonitor.isOnline())
-        _uiState.value = WatchUiState.Ready(page = mapped)
+        if (!updateUiStateIfGeneration(generation) { WatchUiState.Ready(page = mapped) }) return
         val context = ActionContext(sessionState = sessionStore.state.value)
         for (pageAction in page.pageActions) {
-            if (generation != loadGeneration) break
+            if (!isCurrentGeneration(generation)) break
             val results = actionDispatcher.dispatch(pageAction, context)
             for (result in results) {
-                if (generation != loadGeneration) break
-                applyDispatchResult(result)
+                if (!isCurrentGeneration(generation)) break
+                applyDispatchResult(result, generation)
             }
         }
     }
 
-    private suspend fun applyDispatchResult(result: AppResult<ActionOutcome>) {
+    private suspend fun applyDispatchResult(
+        result: AppResult<ActionOutcome>,
+        generation: Long,
+    ) {
+        if (!isCurrentGeneration(generation)) return
         when (result) {
             is AppResult.Failure -> {
-                triggerHaptic(HapticStyle.ERROR)
-                updateReady { it.copy(activeToast = result.error.message) }
+                triggerHapticIfGeneration(HapticStyle.ERROR, generation)
+                updateReadyIfGeneration(generation) { it.copy(activeToast = result.error.message) }
             }
 
             is AppResult.Success -> {
-                applyOutcome(result.value)
+                applyOutcome(result.value, generation)
             }
         }
     }
 
-    private suspend fun applyOutcome(outcome: ActionOutcome) {
-        if (!applyFeedbackOrBridgeOutcome(outcome)) {
-            applyNavigationOrStateOutcome(outcome)
+    private suspend fun applyOutcome(
+        outcome: ActionOutcome,
+        generation: Long,
+    ) {
+        if (!isCurrentGeneration(generation)) return
+        if (!applyFeedbackOrBridgeOutcome(outcome, generation)) {
+            applyNavigationOrStateOutcome(outcome, generation)
         }
     }
 
-    private suspend fun applyFeedbackOrBridgeOutcome(outcome: ActionOutcome): Boolean =
+    private suspend fun applyFeedbackOrBridgeOutcome(
+        outcome: ActionOutcome,
+        generation: Long,
+    ): Boolean =
         when (outcome) {
             is ActionOutcome.FeedbackTriggered -> {
-                triggerHaptic(outcome.effect.toHapticStyle())
+                triggerHapticIfGeneration(outcome.effect.toHapticStyle(), generation)
                 val toast = outcome.title ?: outcome.subtitle
-                if (toast != null) updateReady { it.copy(activeToast = toast) }
+                if (toast != null) updateReadyIfGeneration(generation) { it.copy(activeToast = toast) }
                 true
             }
 
             is ActionOutcome.OpenUrlRequested -> {
-                handleOpenUrl(outcome)
+                handleOpenUrl(outcome, generation)
                 true
             }
 
             is ActionOutcome.ShareRequested -> {
                 val res = sharePort.share(ShareRequest(text = outcome.text, title = outcome.title, url = outcome.url))
-                if (res is AppResult.Failure) {
-                    triggerHaptic(HapticStyle.ERROR)
-                    updateReady { it.copy(activeToast = res.error.message) }
+                if (isCurrentGeneration(generation) && res is AppResult.Failure) {
+                    triggerHapticIfGeneration(HapticStyle.ERROR, generation)
+                    updateReadyIfGeneration(generation) { it.copy(activeToast = res.error.message) }
                 }
                 true
             }
 
             is ActionOutcome.ApiCallResult -> {
-                handleApiCallResult(outcome)
+                handleApiCallResult(outcome, generation)
                 true
             }
 
@@ -199,8 +283,12 @@ class WatchCompanionController(
             }
         }
 
-    private suspend fun handleOpenUrl(outcome: ActionOutcome.OpenUrlRequested) {
+    private suspend fun handleOpenUrl(
+        outcome: ActionOutcome.OpenUrlRequested,
+        generation: Long,
+    ) {
         val result = externalLauncher.openUrl(outcome.url)
+        if (!isCurrentGeneration(generation)) return
         if (result is AppResult.Failure) {
             val fallback =
                 outcome.fallbackRoute
@@ -209,25 +297,33 @@ class WatchCompanionController(
                     ?.removePrefix("/")
                     ?.takeIf { it.isNotEmpty() }
             if (fallback != null) {
-                loadScreen(fallback)
+                loadScreenInternal(screenId = fallback, preserveJob = currentCoroutineContext()[Job])
             } else {
-                triggerHaptic(HapticStyle.ERROR)
-                updateReady { it.copy(activeToast = result.error.message) }
+                triggerHapticIfGeneration(HapticStyle.ERROR, generation)
+                updateReadyIfGeneration(generation) { it.copy(activeToast = result.error.message) }
             }
         }
     }
 
-    private fun handleApiCallResult(outcome: ActionOutcome.ApiCallResult) {
-        triggerHaptic(if (outcome.isSuccess) HapticStyle.SUCCESS else HapticStyle.ERROR)
+    private fun handleApiCallResult(
+        outcome: ActionOutcome.ApiCallResult,
+        generation: Long,
+    ) {
+        if (!isCurrentGeneration(generation)) return
+        triggerHapticIfGeneration(if (outcome.isSuccess) HapticStyle.SUCCESS else HapticStyle.ERROR, generation)
         if (!outcome.isSuccess && outcome.followUpActions.isEmpty()) {
             val errorToast =
                 outcome.errorMessage?.takeIf { it.isNotBlank() }
                     ?: "Request failed (${outcome.endpoint})"
-            updateReady { it.copy(activeToast = errorToast) }
+            updateReadyIfGeneration(generation) { it.copy(activeToast = errorToast) }
         }
     }
 
-    private fun applyNavigationOrStateOutcome(outcome: ActionOutcome) {
+    private suspend fun applyNavigationOrStateOutcome(
+        outcome: ActionOutcome,
+        generation: Long,
+    ) {
+        if (!isCurrentGeneration(generation)) return
         when (outcome) {
             is ActionOutcome.NavigationRequested -> {
                 val nextId =
@@ -235,11 +331,13 @@ class WatchCompanionController(
                         .trim()
                         .removePrefix("/screens/")
                         .removePrefix("/")
-                if (nextId.isNotEmpty()) loadScreen(nextId)
+                if (nextId.isNotEmpty() && isCurrentGeneration(generation)) {
+                    loadScreenInternal(screenId = nextId, preserveJob = currentCoroutineContext()[Job])
+                }
             }
 
             is ActionOutcome.ToastRequested -> {
-                updateReady { it.copy(activeToast = outcome.message) }
+                updateReadyIfGeneration(generation) { it.copy(activeToast = outcome.message) }
             }
 
             is ActionOutcome.StateMutated -> {
@@ -257,25 +355,76 @@ class WatchCompanionController(
             }
 
             is ActionOutcome.RefreshRequested -> {
-                refreshPage(outcome.pageId ?: activeScreenId)
+                val targetScreen = outcome.pageId ?: loadState.value.activeScreenId
+                if (isCurrentGeneration(generation)) {
+                    loadScreenInternal(screenId = targetScreen, preserveJob = currentCoroutineContext()[Job])
+                }
             }
 
             else -> {}
         }
     }
 
-    private fun refreshPage(screenId: String) {
-        loadScreen(screenId)
+    private fun trackScreenScopedJob(job: Job) {
+        screenScopedJobs.update { it + job }
+        job.invokeOnCompletion { screenScopedJobs.update { current -> current - job } }
     }
 
-    private fun triggerHaptic(style: HapticStyle) {
+    private fun cancelScreenScopedJobs(skipJob: Job? = null) {
+        screenScopedJobs.value.forEach { job ->
+            if (job !== skipJob) {
+                job.cancel()
+            }
+        }
+    }
+
+    private fun isCurrentGeneration(generation: Long): Boolean = loadState.value.generation == generation
+
+    private fun triggerHapticIfGeneration(
+        style: HapticStyle,
+        generation: Long,
+    ) {
+        if (!isCurrentGeneration(generation)) return
         hapticEngine.perform(style)
-        updateReady { it.copy(lastHaptic = style) }
+        updateReadyIfGeneration(generation) { it.copy(lastHaptic = style) }
+    }
+
+    private inline fun updateUiStateIfGeneration(
+        generation: Long,
+        transform: (WatchUiState) -> WatchUiState,
+    ): Boolean {
+        var updated = false
+        _uiState.update { current ->
+            if (isCurrentGeneration(generation)) {
+                updated = true
+                transform(current)
+            } else {
+                updated = false
+                current
+            }
+        }
+        return updated
     }
 
     private inline fun updateReady(transform: (WatchUiState.Ready) -> WatchUiState.Ready) {
         _uiState.update { current -> if (current is WatchUiState.Ready) transform(current) else current }
     }
+
+    private inline fun updateReadyIfGeneration(
+        generation: Long,
+        transform: (WatchUiState.Ready) -> WatchUiState.Ready,
+    ) {
+        if (!isCurrentGeneration(generation)) return
+        _uiState.update { current ->
+            if (current is WatchUiState.Ready && isCurrentGeneration(generation)) transform(current) else current
+        }
+    }
+
+    private data class LoadState(
+        val activeScreenId: String = DEFAULT_WATCH_SCREEN,
+        val generation: Long = 0L,
+        val activeLoadJob: Job? = null,
+    )
 
     private companion object {
         const val DEFAULT_WATCH_SCREEN = "watch-status"
@@ -287,5 +436,44 @@ class WatchCompanionController(
                 FeedbackEffect.SHAKE_ERROR -> HapticStyle.ERROR
                 FeedbackEffect.HAPTIC_TICK -> HapticStyle.TICK
             }
+    }
+}
+
+private object WatchConnectivityLifecycle {
+    private val mutex = Mutex()
+    private val activeObservers = mutableMapOf<ConnectivityMonitor, Int>()
+
+    suspend fun acquire(monitor: ConnectivityMonitor) {
+        mutex.withLock {
+            val current = activeObservers[monitor] ?: 0
+            if (current == 0) {
+                activeObservers[monitor] = 1
+                var started = false
+                try {
+                    monitor.start()
+                    started = true
+                } finally {
+                    if (!started) {
+                        activeObservers.remove(monitor)
+                    }
+                }
+            } else {
+                activeObservers[monitor] = current + 1
+            }
+        }
+    }
+
+    suspend fun release(monitor: ConnectivityMonitor) {
+        mutex.withLock {
+            val current = activeObservers[monitor] ?: 0
+            if (current <= 1) {
+                activeObservers.remove(monitor)
+                if (current == 1) {
+                    monitor.stop()
+                }
+            } else {
+                activeObservers[monitor] = current - 1
+            }
+        }
     }
 }

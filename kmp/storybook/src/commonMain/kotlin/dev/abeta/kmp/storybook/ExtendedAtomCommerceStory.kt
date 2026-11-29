@@ -129,7 +129,7 @@ fun ExtendedAtomCommerceStory(onAction: (ActionRef) -> Unit) {
         StepperSpecimenCard(onAction = onAction)
         JsonContractPreviewCard(
             title = "QrCodeAtom Wire JSON",
-            jsonText = SduiJson.encodeToString(QrCodeAtom.serializer(), qrAtom),
+            jsonText = remember(qrAtom) { SduiJson.encodeToString(QrCodeAtom.serializer(), qrAtom) },
         )
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,6 +54,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.abeta.kmp.atoms.atoms.UiButton
 import dev.abeta.kmp.atoms.atoms.UiCountdown
 import dev.abeta.kmp.atoms.atoms.UiIcon
@@ -85,7 +91,7 @@ private const val DISMISS_CIRCLE_SIZE_DP = 28
 private const val DISMISS_GLYPH = "×"
 private const val MARQUEE_ICON_SIZE_DP = 16
 private const val MIN_MARQUEE_COPY_COUNT = 3
-private const val MAX_MARQUEE_COPY_COUNT = 24
+private const val MAX_MARQUEE_COPY_COUNT = 4
 private const val MARQUEE_EXTRA_BUFFER_COPIES = 2
 private const val MAX_FRAME_DELTA_SEC = 0.05f
 private const val NANOS_PER_SECOND = 1_000_000_000f
@@ -317,22 +323,29 @@ internal class NudgeBarSnippetRenderer(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ThemeTokens.spacing.space24),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Canvas(modifier = Modifier.size(width = CARET_WIDTH_DP.dp, height = CARET_HEIGHT_DP.dp)) {
-                val path =
-                    Path().apply {
-                        if (pointUp) {
-                            moveTo(size.width / 2f, 0f)
-                            lineTo(size.width, size.height)
-                            lineTo(0f, size.height)
-                        } else {
-                            moveTo(0f, 0f)
-                            lineTo(size.width, 0f)
-                            lineTo(size.width / 2f, size.height)
-                        }
-                        close()
-                    }
-                drawPath(path = path, color = color)
-            }
+            Spacer(
+                modifier =
+                    Modifier
+                        .size(width = CARET_WIDTH_DP.dp, height = CARET_HEIGHT_DP.dp)
+                        .drawWithCache {
+                            val path =
+                                Path().apply {
+                                    if (pointUp) {
+                                        moveTo(size.width / 2f, 0f)
+                                        lineTo(size.width, size.height)
+                                        lineTo(0f, size.height)
+                                    } else {
+                                        moveTo(0f, 0f)
+                                        lineTo(size.width, 0f)
+                                        lineTo(size.width / 2f, size.height)
+                                    }
+                                    close()
+                                }
+                            onDrawBehind {
+                                drawPath(path = path, color = color)
+                            }
+                        },
+            )
         }
     }
 }
@@ -408,21 +421,16 @@ internal class MarqueeStripSnippetRenderer(
         val offsetPxState = remember(model.stripId) { mutableFloatStateOf(0f) }
         val copyCount = resolveMarqueeCopyCount(containerWidthPx = containerWidthPx, cycleWidthPx = cycleWidthPx)
 
-        LaunchedEffect(model.stripId, velocityPxPerSec) {
-            var lastFrameNanos = 0L
-            while (true) {
-                withInfiniteAnimationFrameNanos { frameNanos ->
-                    if (lastFrameNanos != 0L) {
-                        val dtSec = ((frameNanos - lastFrameNanos) / NANOS_PER_SECOND).coerceIn(0f, MAX_FRAME_DELTA_SEC)
-                        val width = cycleWidthPx
-                        if (width > 0) {
-                            val next = offsetPxState.floatValue + (velocityPxPerSec * dtSec)
-                            offsetPxState.floatValue = if (next >= width) next % width else next
-                        }
-                    }
-                    lastFrameNanos = frameNanos
-                }
-            }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val hasMeasuredCycle = cycleWidthPx > 0
+        LaunchedEffect(lifecycleOwner, model.stripId, velocityPxPerSec, hasMeasuredCycle) {
+            if (!hasMeasuredCycle) return@LaunchedEffect
+            runMarqueeAnimationLoop(
+                lifecycleOwner = lifecycleOwner,
+                velocityPxPerSec = velocityPxPerSec,
+                cycleWidthProvider = { cycleWidthPx },
+                offsetPxState = offsetPxState,
+            )
         }
 
         Box(
@@ -455,6 +463,42 @@ internal class MarqueeStripSnippetRenderer(
                 }
             }
         }
+    }
+
+    private suspend fun runMarqueeAnimationLoop(
+        lifecycleOwner: LifecycleOwner,
+        velocityPxPerSec: Float,
+        cycleWidthProvider: () -> Int,
+        offsetPxState: MutableFloatState,
+    ) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastFrameNanos = 0L
+            while (true) {
+                withInfiniteAnimationFrameNanos { frameNanos ->
+                    advanceMarqueeFrame(
+                        frameNanos = frameNanos,
+                        lastFrameNanos = lastFrameNanos,
+                        velocityPxPerSec = velocityPxPerSec,
+                        cycleWidthPx = cycleWidthProvider(),
+                        offsetPxState = offsetPxState,
+                    )
+                    lastFrameNanos = frameNanos
+                }
+            }
+        }
+    }
+
+    private fun advanceMarqueeFrame(
+        frameNanos: Long,
+        lastFrameNanos: Long,
+        velocityPxPerSec: Float,
+        cycleWidthPx: Int,
+        offsetPxState: MutableFloatState,
+    ) {
+        if (lastFrameNanos == 0L || cycleWidthPx <= 0) return
+        val dtSec = ((frameNanos - lastFrameNanos) / NANOS_PER_SECOND).coerceIn(0f, MAX_FRAME_DELTA_SEC)
+        val next = offsetPxState.floatValue + (velocityPxPerSec * dtSec)
+        offsetPxState.floatValue = if (next >= cycleWidthPx) next % cycleWidthPx else next
     }
 
     @Composable

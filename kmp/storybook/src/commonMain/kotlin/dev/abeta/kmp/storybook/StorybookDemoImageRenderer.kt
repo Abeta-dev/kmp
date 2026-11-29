@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,21 +66,12 @@ private fun DemoArtworkPlaceholder(
     val palette = resolveArtworkPalette(atom.url)
     val colors = ThemeTokens.colors
     val spacing = ThemeTokens.spacing
-    val label = resolveArtworkLabel(atom)
+    val label = remember(atom.url, atom.contentDescription) { resolveArtworkLabel(atom) }
+    val startColor = palette.start.copy(alpha = ARTWORK_START_ALPHA)
+    val endColor = palette.end.copy(alpha = ARTWORK_END_ALPHA)
+    val artworkBrush = remember(startColor, endColor) { Brush.linearGradient(colors = listOf(startColor, endColor)) }
 
-    Box(
-        modifier =
-            modifier.background(
-                Brush.linearGradient(
-                    colors =
-                        listOf(
-                            palette.start.copy(alpha = ARTWORK_START_ALPHA),
-                            palette.end.copy(alpha = ARTWORK_END_ALPHA),
-                        ),
-                ),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = modifier.background(artworkBrush), contentAlignment = Alignment.Center) {
         Column(
             modifier =
                 Modifier.padding(

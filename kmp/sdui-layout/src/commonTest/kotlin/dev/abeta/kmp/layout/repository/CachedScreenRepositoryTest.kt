@@ -8,6 +8,7 @@ import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.core.storage.InMemoryKeyValueStore
 import dev.abeta.kmp.core.time.MutableClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -71,6 +72,7 @@ class CachedScreenRepositoryTest {
                     policy = ScreenCachePolicy.STALE_WHILE_REVALIDATE,
                     ttlMillis = 5_000L,
                     backgroundScope = this,
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 )
 
             assertEquals("Stale V1", assertIs<AppResult.Success<PageResponse>>(repo.fetchScreen("home")).value.title)

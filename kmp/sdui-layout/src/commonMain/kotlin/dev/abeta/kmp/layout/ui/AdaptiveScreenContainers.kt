@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -20,6 +19,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,6 +36,7 @@ import dev.abeta.kmp.layout.engine.LayoutUiState
 import dev.abeta.kmp.layout.snippet.LocalFormValidationErrors
 import dev.abeta.kmp.layout.snippet.LocalMotionStaggerIndex
 import dev.abeta.kmp.layout.snippet.SnippetRegistry
+import dev.abeta.kmp.layout.snippet.buildUniqueSnippetKeys
 import dev.abeta.kmp.tokens.AdaptiveLayoutMetrics
 import dev.abeta.kmp.tokens.ThemeTokens
 import kotlinx.coroutines.delay
@@ -172,14 +174,8 @@ private fun FloatingBottomOverlayColumn(
     modifier: Modifier = Modifier,
 ) {
     val spacing = ThemeTokens.spacing
-    val overlayModifier =
-        if (state.page.bottomBar == null) {
-            modifier.navigationBarsPadding()
-        } else {
-            modifier
-        }
     Column(
-        modifier = overlayModifier,
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(spacing.space8),
     ) {
         state.activeToast?.let { toast ->
@@ -230,6 +226,7 @@ private fun SplitPaneBody(
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         CompositionLocalProvider(LocalFormValidationErrors provides state.validationErrors) {
+            val secondaryKeys = remember(secondarySnippets) { buildUniqueSnippetKeys(secondarySnippets) }
             Column(
                 modifier =
                     Modifier
@@ -240,18 +237,20 @@ private fun SplitPaneBody(
                 verticalArrangement = Arrangement.spacedBy(spacing.space8),
             ) {
                 secondarySnippets.forEachIndexed { idx, envelope ->
-                    LaunchedEffect(envelope.snippetId) {
-                        onSnippetImpression(envelope)
-                    }
-                    CompositionLocalProvider(LocalMotionStaggerIndex provides idx) {
-                        snippetRegistry.Render(
-                            envelope = envelope,
-                            formValues = state.formValues,
-                            onFormValueChange = onFormValueChange,
-                            onAction = onAction,
-                            onUnknownSnippet = { unknown -> UnknownSnippetPlaceholder(unknown) },
-                            onDecodeError = { failed, err -> DecodeErrorPlaceholder(failed, err) },
-                        )
+                    key(secondaryKeys[idx]) {
+                        LaunchedEffect(envelope.snippetId) {
+                            onSnippetImpression(envelope)
+                        }
+                        CompositionLocalProvider(LocalMotionStaggerIndex provides idx) {
+                            snippetRegistry.Render(
+                                envelope = envelope,
+                                formValues = state.formValues,
+                                onFormValueChange = onFormValueChange,
+                                onAction = onAction,
+                                onUnknownSnippet = { unknown -> UnknownSnippetPlaceholder(unknown) },
+                                onDecodeError = { failed, err -> DecodeErrorPlaceholder(failed, err) },
+                            )
+                        }
                     }
                 }
                 if (state.page.floatingCart != null) {

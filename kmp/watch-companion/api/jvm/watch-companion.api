@@ -1,6 +1,6 @@
 public final class dev/abeta/kmp/watch/RemoteWatchPageSource : dev/abeta/kmp/watch/WatchPageSource {
-	public fun <init> (Ldev/abeta/kmp/network/client/HttpTransport;Ljava/lang/String;Ldev/abeta/kmp/core/storage/KeyValueStore;)V
-	public synthetic fun <init> (Ldev/abeta/kmp/network/client/HttpTransport;Ljava/lang/String;Ldev/abeta/kmp/core/storage/KeyValueStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ldev/abeta/kmp/network/client/HttpTransport;Ljava/lang/String;Ldev/abeta/kmp/core/storage/KeyValueStore;Lkotlinx/coroutines/CoroutineDispatcher;I)V
+	public synthetic fun <init> (Ldev/abeta/kmp/network/client/HttpTransport;Ljava/lang/String;Ldev/abeta/kmp/core/storage/KeyValueStore;Lkotlinx/coroutines/CoroutineDispatcher;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun fetchPage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

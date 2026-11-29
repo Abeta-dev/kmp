@@ -15,6 +15,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,9 +101,15 @@ fun UiMediaPager(
     ) {
         HorizontalPager(
             state = pagerState,
+            key = { index ->
+                atom.items
+                    .getOrNull(index)
+                    ?.url
+                    ?.let { "$index:$it" } ?: index
+            },
             modifier = Modifier.fillMaxSize(),
         ) { page ->
-            val item = atom.items[page]
+            val item = atom.items.getOrNull(page) ?: return@HorizontalPager
             UiMediaPagerSlide(
                 pagerKey = pagerKey,
                 page = page,
@@ -160,7 +167,7 @@ private fun UiMediaPagerSlide(
 ) {
     val haptic = LocalUiHapticFeedback.current
     val pageAction = item.onClick ?: fallbackAction
-    val slideImage = item.copy(onClick = null, widthDp = null, heightDp = null)
+    val slideImage = remember(item) { item.copy(onClick = null, widthDp = null, heightDp = null) }
     val slideModifier =
         Modifier
             .fillMaxSize()

@@ -23,12 +23,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.abeta.kmp.contracts.MotionLoopEffect
 import dev.abeta.kmp.tokens.ThemeTokens
+import kotlin.math.roundToInt
 
 private const val ONE = 1f
 private const val ZERO = 0f
@@ -79,6 +83,7 @@ private const val GLOW_MIN_ALPHA = 0.22f
 private const val GLOW_MAX_ALPHA = 0.65f
 private const val GLOW_OUTER_ALPHA_FACTOR = 0.30f
 private val GLOW_MAX_CORNER_RADIUS_DP = 16.dp
+private const val GLOW_STROKE_CACHE_STEPS = 32
 
 private const val MARQUEE_SWAY_PERIOD_MS = 1800
 private val MARQUEE_SWAY_DP = 4.dp
@@ -355,22 +360,31 @@ private fun rememberHeartbeatScale(): State<Float> {
 }
 
 private fun Modifier.applyShimmerSweep(phaseState: State<Float>): Modifier =
-    drawWithContent {
-        drawContent()
+    drawWithCache {
         val width = size.width
         val height = size.height
-        if (width > ZERO && height > ZERO) {
-            val phase = phaseState.value
-            val startX = width * (phase - SHIMMER_BAND_WIDTH)
-            val endX = width * phase
-            drawRect(
-                brush =
-                    Brush.linearGradient(
-                        colors = SHIMMER_COLORS,
-                        start = Offset(startX, ZERO),
-                        end = Offset(endX, height),
-                    ),
-            )
+        val bandWidth = width * SHIMMER_BAND_WIDTH
+        val brush =
+            if (width > ZERO && height > ZERO) {
+                Brush.linearGradient(
+                    colors = SHIMMER_COLORS,
+                    start = Offset.Zero,
+                    end = Offset(bandWidth, height),
+                )
+            } else {
+                null
+            }
+        val bandSize = Size(bandWidth, height)
+        onDrawWithContent {
+            drawContent()
+            if (brush != null) {
+                val startX = width * (phaseState.value - SHIMMER_BAND_WIDTH)
+                clipRect {
+                    withTransform({ translate(left = startX) }) {
+                        drawRect(brush = brush, size = bandSize)
+                    }
+                }
+            }
         }
     }
 
@@ -378,29 +392,41 @@ private fun Modifier.applyGlowRingHalo(
     progressState: State<Float>,
     glowColor: Color,
 ): Modifier =
-    drawWithContent {
-        drawContent()
+    drawWithCache {
         val width = size.width
         val height = size.height
-        if (width > ZERO && height > ZERO) {
-            val progress = progressState.value
-            val minStrokePx = GLOW_MIN_STROKE_DP.toPx()
-            val maxStrokePx = GLOW_MAX_STROKE_DP.toPx()
-            val maxCornerPx = GLOW_MAX_CORNER_RADIUS_DP.toPx()
-            val innerStroke = minStrokePx + (maxStrokePx - minStrokePx) * progress
-            val outerStroke = innerStroke * GLOW_OUTER_STROKE_MULTIPLIER
-            val innerAlpha = GLOW_MIN_ALPHA + (GLOW_MAX_ALPHA - GLOW_MIN_ALPHA) * progress
-            val cornerPx = minOf(minOf(width, height) / 2f, maxCornerPx)
-            val radius = CornerRadius(cornerPx, cornerPx)
-            drawRoundRect(
-                color = glowColor.copy(alpha = innerAlpha * GLOW_OUTER_ALPHA_FACTOR),
-                cornerRadius = radius,
-                style = Stroke(width = outerStroke),
-            )
-            drawRoundRect(
-                color = glowColor.copy(alpha = innerAlpha),
-                cornerRadius = radius,
-                style = Stroke(width = innerStroke),
-            )
+        val hasArea = width > ZERO && height > ZERO
+        val minStrokePx = GLOW_MIN_STROKE_DP.toPx()
+        val maxStrokePx = GLOW_MAX_STROKE_DP.toPx()
+        val maxCornerPx = GLOW_MAX_CORNER_RADIUS_DP.toPx()
+        val cornerPx = minOf(minOf(width, height) / 2f, maxCornerPx)
+        val radius = CornerRadius(cornerPx, cornerPx)
+        val maxStepIndex = GLOW_STROKE_CACHE_STEPS - 1
+        val innerStrokes =
+            Array(GLOW_STROKE_CACHE_STEPS) { step ->
+                val t = step.toFloat() / maxStepIndex
+                Stroke(width = minStrokePx + (maxStrokePx - minStrokePx) * t)
+            }
+        val outerStrokes =
+            Array(GLOW_STROKE_CACHE_STEPS) { step ->
+                Stroke(width = innerStrokes[step].width * GLOW_OUTER_STROKE_MULTIPLIER)
+            }
+        onDrawWithContent {
+            drawContent()
+            if (hasArea) {
+                val progress = progressState.value.coerceIn(ZERO, ONE)
+                val stepIndex = (progress * maxStepIndex).roundToInt().coerceIn(0, maxStepIndex)
+                val innerAlpha = GLOW_MIN_ALPHA + (GLOW_MAX_ALPHA - GLOW_MIN_ALPHA) * progress
+                drawRoundRect(
+                    color = glowColor.copy(alpha = innerAlpha * GLOW_OUTER_ALPHA_FACTOR),
+                    cornerRadius = radius,
+                    style = outerStrokes[stepIndex],
+                )
+                drawRoundRect(
+                    color = glowColor.copy(alpha = innerAlpha),
+                    cornerRadius = radius,
+                    style = innerStrokes[stepIndex],
+                )
+            }
         }
     }

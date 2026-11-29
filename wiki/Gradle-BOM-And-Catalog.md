@@ -29,7 +29,7 @@ cd kmp
 
 ## Consumer Setup (Zero Auth Required)
 
-Stable releases publish to **Maven Central** (`mavenCentral()`) and snapshots/mirrors publish to **Cloudsmith Open Source** (`dl.cloudsmith.io`) — completely free and open to download without consumer tokens. All **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`) and a generated `Package.swift` attach to GitHub Releases and mirror to `Abeta-dev/kmp-spm` (`from: "0.7.0"`); the Go BFF (`github.com/abeta-dev/kmp/bff@v0.9.0`) publishes automatically to `proxy.golang.org` on `bff/v*` tags. See `docs/publishing-and-hosting.md` and `docs/local-database-room3.md` in the repository for complete setup playbooks.
+Stable releases publish to **Maven Central** (`mavenCentral()`) and snapshots/mirrors publish to **Cloudsmith Open Source** (`dl.cloudsmith.io`) — completely free and open to download without consumer tokens. All **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`) and a generated `Package.swift` attach to GitHub Releases and mirror to `Abeta-dev/kmp-spm` (`from: "0.7.0"`); the Go BFF (`github.com/abeta-dev/kmp/bff@v0.10.0`) publishes automatically to `proxy.golang.org` on `bff/v*` tags. See `docs/publishing-and-hosting.md` and `docs/local-database-room3.md` in the repository for complete setup playbooks.
 
 ### `settings.gradle.kts`
 

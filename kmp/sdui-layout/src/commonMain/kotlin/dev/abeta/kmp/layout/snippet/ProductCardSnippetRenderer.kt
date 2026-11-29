@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,20 +44,24 @@ internal class ProductCardSnippetRenderer(
     ) {
         val spacing = ThemeTokens.spacing
         val quantityOverride = formValues[model.stepper.fieldId]?.toIntOrNull()
+        val titleAtom = remember(model) { model.title.copy(maxLines = model.title.maxLines ?: 1) }
+        val subtitleAtom = remember(model) { model.subtitle?.copy(maxLines = model.subtitle?.maxLines ?: 1) }
+        val ratingAtom = remember(model) { model.rating?.copy(maxLines = model.rating?.maxLines ?: 1) }
+        val cardClick = remember(model.onClick, onAction) { model.onClick?.let { action -> { onAction(action) } } }
 
         UiSurfaceCard(
             modifier = Modifier.fillMaxWidth().testTag("product_card_${model.productId}"),
             layout = model.layout,
-            onClick = model.onClick?.let { action -> { onAction(action) } },
+            onClick = cardClick,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.space8)) {
                 ProductCardMedia(model = model, onAction = onAction)
-                UiText(atom = model.title.copy(maxLines = model.title.maxLines ?: 1), onAction = onAction)
-                model.subtitle?.let { subtitle ->
-                    UiText(atom = subtitle.copy(maxLines = subtitle.maxLines ?: 1), onAction = onAction)
+                UiText(atom = titleAtom, onAction = onAction)
+                subtitleAtom?.let { subtitle ->
+                    UiText(atom = subtitle, onAction = onAction)
                 }
-                model.rating?.let { rating ->
-                    UiText(atom = rating.copy(maxLines = rating.maxLines ?: 1), onAction = onAction)
+                ratingAtom?.let { rating ->
+                    UiText(atom = rating, onAction = onAction)
                 }
                 ProductCardFooter(
                     model = model,
@@ -104,6 +109,12 @@ internal class ProductCardSnippetRenderer(
         onAction: (ActionRef) -> Unit,
     ) {
         val spacing = ThemeTokens.spacing
+        val priceAtom = remember(model) { model.price.copy(maxLines = 1) }
+        val originalPriceAtom =
+            remember(model) {
+                model.originalPrice?.copy(strikeThrough = true, maxLines = 1)
+            }
+        val stepperAtom = remember(model) { model.stepper.copy(label = null) }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing.space8),
@@ -112,10 +123,10 @@ internal class ProductCardSnippetRenderer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.space8),
             ) {
-                UiText(atom = model.price.copy(maxLines = 1), onAction = onAction)
-                model.originalPrice?.let { original ->
+                UiText(atom = priceAtom, onAction = onAction)
+                originalPriceAtom?.let { original ->
                     UiText(
-                        atom = original.copy(strikeThrough = true, maxLines = 1),
+                        atom = original,
                         onAction = onAction,
                     )
                 }
@@ -125,7 +136,7 @@ internal class ProductCardSnippetRenderer(
                 horizontalArrangement = Arrangement.End,
             ) {
                 UiStepper(
-                    atom = model.stepper.copy(label = null),
+                    atom = stepperAtom,
                     quantityOverride = quantityOverride,
                     onQuantityChange = onQuantityChange,
                     onAction = onAction,

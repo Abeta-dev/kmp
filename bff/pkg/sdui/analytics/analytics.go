@@ -7,8 +7,16 @@ import (
 	"strings"
 )
 
-// MaxBatchSize caps the number of events accepted in a single ingest request.
-const MaxBatchSize = 200
+const (
+	// MaxBatchSize caps the number of events accepted in a single ingest request.
+	MaxBatchSize = 200
+	// MaxEventProperties caps the number of key-value properties allowed on a single event.
+	MaxEventProperties = 32
+	// MaxPropertyBytes caps the byte length of each property key and string value.
+	MaxPropertyBytes = 256
+	// MaxDimensionKeyBytes caps the byte length of indexed dimension fields (event_name, page_id, component_id, category).
+	MaxDimensionKeyBytes = 128
+)
 
 // Canonical SDUI analytics event names shared across KMP clients and the Go BFF.
 const (
@@ -75,7 +83,7 @@ type Summary struct {
 }
 
 // ValidateBatch verifies that a BatchRequest contains between 1 and MaxBatchSize
-// well-formed events with non-empty event names and non-negative timestamps.
+// well-formed events with bounded dimension lengths, bounded properties, and non-negative timestamps.
 func ValidateBatch(req BatchRequest) error {
 	if len(req.Events) == 0 {
 		return fmt.Errorf("analytics: events must not be empty")
@@ -84,11 +92,35 @@ func ValidateBatch(req BatchRequest) error {
 		return fmt.Errorf("analytics: batch size %d exceeds maximum of %d events", len(req.Events), MaxBatchSize)
 	}
 	for i, ev := range req.Events {
-		if strings.TrimSpace(ev.EventName) == "" {
+		eventName := strings.TrimSpace(ev.EventName)
+		if eventName == "" {
 			return fmt.Errorf("analytics: events[%d].event_name must not be empty", i)
+		}
+		if len(eventName) > MaxDimensionKeyBytes {
+			return fmt.Errorf("analytics: events[%d].event_name exceeds maximum length of %d bytes", i, MaxDimensionKeyBytes)
+		}
+		if len(strings.TrimSpace(ev.PageID)) > MaxDimensionKeyBytes {
+			return fmt.Errorf("analytics: events[%d].page_id exceeds maximum length of %d bytes", i, MaxDimensionKeyBytes)
+		}
+		if len(strings.TrimSpace(ev.ComponentID)) > MaxDimensionKeyBytes {
+			return fmt.Errorf("analytics: events[%d].component_id exceeds maximum length of %d bytes", i, MaxDimensionKeyBytes)
+		}
+		if len(strings.TrimSpace(ev.Category)) > MaxDimensionKeyBytes {
+			return fmt.Errorf("analytics: events[%d].category exceeds maximum length of %d bytes", i, MaxDimensionKeyBytes)
 		}
 		if ev.TimestampEpochMs < 0 {
 			return fmt.Errorf("analytics: events[%d].timestamp_epoch_ms must not be negative", i)
+		}
+		if len(ev.Properties) > MaxEventProperties {
+			return fmt.Errorf("analytics: events[%d].properties count %d exceeds maximum of %d", i, len(ev.Properties), MaxEventProperties)
+		}
+		for k, v := range ev.Properties {
+			if len(k) > MaxPropertyBytes {
+				return fmt.Errorf("analytics: events[%d].properties key exceeds maximum length of %d bytes", i, MaxPropertyBytes)
+			}
+			if len(v) > MaxPropertyBytes {
+				return fmt.Errorf("analytics: events[%d].properties[%q] value exceeds maximum length of %d bytes", i, k, MaxPropertyBytes)
+			}
 		}
 	}
 	return nil
