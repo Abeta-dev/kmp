@@ -17,6 +17,7 @@ import dev.abeta.kmp.contracts.PageResponse
 import dev.abeta.kmp.contracts.SduiJson
 import dev.abeta.kmp.contracts.SearchBarSnippetData
 import dev.abeta.kmp.contracts.SnippetTypes
+import dev.abeta.kmp.core.coroutines.CustomDispatcherProvider
 import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.core.security.BiometricResult
 import dev.abeta.kmp.layout.engine.LayoutUiState
@@ -28,6 +29,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -205,7 +207,12 @@ class SampleWiringTest {
             assertTrue(parsed.headless)
             assertEquals("http://127.0.0.1:8080", parsed.bffUrl)
 
-            val container = SampleFactory.create(scope = this, bffBaseUrl = null)
+            val container =
+                SampleFactory.create(
+                    scope = this,
+                    bffBaseUrl = null,
+                    dispatcherProvider = CustomDispatcherProvider.single(StandardTestDispatcher(testScheduler)),
+                )
             try {
                 val summary = container.runHeadlessVerification()
                 assertEquals("home", summary.loadedPageId)
@@ -247,7 +254,12 @@ class SampleWiringTest {
     fun allDefaultScreensLoadIntoReadyState() =
         runTest {
             assertEquals(7, SampleContainer.DEFAULT_SCREENS.size)
-            val container = SampleFactory.create(scope = this, bffBaseUrl = null)
+            val container =
+                SampleFactory.create(
+                    scope = this,
+                    bffBaseUrl = null,
+                    dispatcherProvider = CustomDispatcherProvider.single(StandardTestDispatcher(testScheduler)),
+                )
             try {
                 for (screenId in SampleContainer.DEFAULT_SCREENS) {
                     container.navigateTo(screenId).join()
@@ -287,7 +299,12 @@ class SampleWiringTest {
                     "pay-cards",
                     "pay-receipt",
                 )
-            val container = SampleFactory.create(scope = this, bffBaseUrl = null)
+            val container =
+                SampleFactory.create(
+                    scope = this,
+                    bffBaseUrl = null,
+                    dispatcherProvider = CustomDispatcherProvider.single(StandardTestDispatcher(testScheduler)),
+                )
             try {
                 for (screenId in allVerticalScreens) {
                     container.navigateTo(screenId).join()
@@ -318,7 +335,12 @@ class SampleWiringTest {
             assertEquals("/tmp/verticals", cli.captureVerticalsDir)
             assertEquals("http://127.0.0.1:8080", cli.bffUrl)
 
-            val container = SampleFactory.create(scope = this, bffBaseUrl = null)
+            val container =
+                SampleFactory.create(
+                    scope = this,
+                    bffBaseUrl = null,
+                    dispatcherProvider = CustomDispatcherProvider.single(StandardTestDispatcher(testScheduler)),
+                )
             try {
                 val summary = container.runVerticalsHeadlessVerification()
                 assertEquals(7, summary.loadedVerticals.size)

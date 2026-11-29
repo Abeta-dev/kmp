@@ -49,6 +49,22 @@ internal data class QrVersionSpec(
         get() = (totalDataCodewords * 8 - 4 - charCountBits) / 8
 }
 
+internal class CompactQrMatrix(
+    val size: Int,
+    val darkModules: BooleanArray,
+) {
+    fun isDark(
+        row: Int,
+        col: Int,
+    ): Boolean = darkModules[row * size + col]
+
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is CompactQrMatrix && size == other.size && darkModules.contentEquals(other.darkModules))
+
+    override fun hashCode(): Int = 31 * size + darkModules.contentHashCode()
+}
+
 internal object QrCodeEncoder {
     private val versionSpecs: List<QrVersionSpec> =
         listOf(
@@ -65,6 +81,11 @@ internal object QrCodeEncoder {
         )
 
     fun encode(payload: String): List<List<Boolean>> {
+        val compact = encodeCompact(payload)
+        return List(compact.size) { row -> List(compact.size) { col -> compact.isDark(row, col) } }
+    }
+
+    internal fun encodeCompact(payload: String): CompactQrMatrix {
         val rawBytes = truncateUtf8Bytes(payload.encodeToByteArray(), MAX_V10_M_BYTES)
         val spec = selectVersion(rawBytes.size)
         val dataCodewords = encodeDataCodewords(rawBytes, spec)
@@ -90,7 +111,11 @@ internal object QrCodeEncoder {
         }
         // bestMask already applied on bestGrid; keep reference explicit for clarity.
         check(bestMask in 0 until MASK_COUNT)
-        return List(size) { row -> List(size) { col -> bestGrid[row][col] } }
+        val flat = BooleanArray(size * size)
+        for (row in 0 until size) {
+            bestGrid[row].copyInto(flat, destinationOffset = row * size)
+        }
+        return CompactQrMatrix(size = size, darkModules = flat)
     }
 
     internal fun selectVersion(byteCount: Int): QrVersionSpec =

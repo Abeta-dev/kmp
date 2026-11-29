@@ -7,14 +7,15 @@ import dev.abeta.kmp.analytics.AnalyticsTracker
 import dev.abeta.kmp.analytics.AnalyticsTrackingPayload
 import dev.abeta.kmp.contracts.ActionRef
 import dev.abeta.kmp.contracts.PageResponse
+import dev.abeta.kmp.contracts.SnippetDeltaOp
 import dev.abeta.kmp.contracts.SnippetDeltaPatch
 import dev.abeta.kmp.contracts.SnippetEnvelope
 import dev.abeta.kmp.contracts.TrackingContract
+import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
 import dev.abeta.kmp.core.error.AppError
 import dev.abeta.kmp.core.error.ValidationError
 import dev.abeta.kmp.core.logging.AppLogger
 import dev.abeta.kmp.core.logging.NoOpAppLogger
-import dev.abeta.kmp.core.platform.ConnectivityMonitor
 import dev.abeta.kmp.core.platform.ConnectivityStatus
 import dev.abeta.kmp.core.platform.DeepLinkParser
 import dev.abeta.kmp.core.platform.HapticStyle
@@ -26,6 +27,7 @@ import dev.abeta.kmp.layout.repository.ScreenRepository
 import dev.abeta.kmp.network.sse.SseReconnectPolicy
 import dev.abeta.kmp.network.sse.SseTransport
 import dev.abeta.kmp.state.session.SessionStore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -33,48 +35,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
-
-/**
- * Immutable UI state emitted by [LayoutController] for rendering an SDUI screen.
- */
-sealed interface LayoutUiState {
-    /** Initial state before any screen load has been triggered. */
-    data object Idle : LayoutUiState
-
-    /** Screen fetch in progress. */
-    data object Loading : LayoutUiState
-
-    /** Active screen loaded and ready for interaction. */
-    data class Ready(
-        val page: PageResponse,
-        val formValues: Map<String, String> = emptyMap(),
-        val activeOverlay: ActionOutcome.OverlayRequested? = null,
-        val activeToast: ActionOutcome.ToastRequested? = null,
-        val validationErrors: Map<String, String> = emptyMap(),
-        val isRefreshing: Boolean = false,
-        val isLoadingMore: Boolean = false,
-        val pendingOfflineActions: Int = 0,
-        val activeFeedback: ActionOutcome.FeedbackTriggered? = null,
-        val feedbackSequence: Long = 0L,
-        val isOffline: Boolean = false,
-        val errorShakeSequence: Long = 0L,
-        val errorShakeTargetId: String? = null,
-        val isStreaming: Boolean = false,
-        val toastSequence: Long = 0L,
-    ) : LayoutUiState
-
-    /** Screen fetch failed with a typed [AppError]. */
-    data class Error(
-        val error: AppError,
-        val screenId: String? = null,
-    ) : LayoutUiState
-}
 
 /**
  * Stateful SDUI screen orchestrator coordinating [ScreenRepository], [ActionDispatcher],
@@ -94,6 +59,7 @@ class LayoutController(
     private val offlineCoordinator: OfflineActionCoordinator? = null,
     private val platformBridges: PlatformBridgeBundle = PlatformBridgeBundle.createTestDefault(),
     private val sseTransport: SseTransport? = null,
+    private val defaultDispatcher: CoroutineDispatcher = DefaultDispatcherProvider().default,
 ) {
     private val _uiState = MutableStateFlow<LayoutUiState>(LayoutUiState.Idle)
 
@@ -106,16 +72,18 @@ class LayoutController(
 
     /** Most recently requested or loaded screen identifier, if any. */
     val currentScreenId: String?
-        get() = activeScreenId
+        get() = loadTracker.activeScreenId
 
-    private val trackedImpressions = mutableSetOf<String>()
-    private val trackedNodeImpressions = mutableSetOf<String>()
-    private val screenScopedJobs = MutableStateFlow<Set<Job>>(emptySet())
-    private var activeScreenId: String? = null
-    private var activeLoadJob: Job? = null
-    private var screenGeneration: Long = 0L
-    private var pendingDeepLinkParams: Map<String, String> = emptyMap()
-    private var pendingRestoredFormValues: Map<String, String> = emptyMap()
+    private val loadTracker = ScreenLoadTracker()
+    private val screenJobs = ScreenJobRegistry()
+    private val trackedImpressions = BoundedImpressionSet()
+    private val trackedNodeImpressions = BoundedImpressionSet()
+    private val pendingDeepLinkParams = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val pendingRestoredFormValues = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    private val currentGeneration: Long
+        get() = loadTracker.currentGeneration
+
     private val streamController =
         LayoutStreamController(
             scope = scope,
@@ -138,7 +106,7 @@ class LayoutController(
                     it.withToast(ActionOutcome.ToastRequested(message = message, variant = variant))
                 }
             },
-            dispatchFollowUp = { followUp -> dispatchAndApply(followUp, screenGeneration) },
+            dispatchFollowUp = { followUp -> dispatchAndApply(followUp, currentGeneration) },
         )
 
     /** Loads the SDUI screen identified by [screenId], returning the launched [Job]. */
@@ -152,11 +120,9 @@ class LayoutController(
         showLoader: Boolean,
         preserveJob: Job?,
     ): Job {
-        val generation = ++screenGeneration
-        activeLoadJob?.cancel()
-        cancelScreenScopedJobs(skipJob = preserveJob)
+        val generation = loadTracker.beginLoad(screenId)
+        screenJobs.cancelAll(skipJob = preserveJob)
         stopStream()
-        activeScreenId = screenId
         trackedImpressions.clear()
         trackedNodeImpressions.clear()
         if (showLoader || _uiState.value !is LayoutUiState.Ready) {
@@ -166,7 +132,7 @@ class LayoutController(
             scope.launch {
                 when (val result = screenRepository.fetchScreen(screenId)) {
                     is AppResult.Failure -> {
-                        if (generation != screenGeneration) return@launch
+                        if (generation != currentGeneration) return@launch
                         logger.warn(TAG, "Failed to load screen '$screenId': ${result.error.message}")
                         handleLoadScreenFailure(
                             screenId = screenId,
@@ -177,12 +143,12 @@ class LayoutController(
                     }
 
                     is AppResult.Success -> {
-                        if (generation != screenGeneration) return@launch
+                        if (generation != currentGeneration) return@launch
                         onPageLoaded(result.value, generation)
                     }
                 }
             }
-        activeLoadJob = job
+        loadTracker.attachLoadJobOrCancel(job = job, generation = generation)
         return job
     }
 
@@ -198,18 +164,18 @@ class LayoutController(
                     .copy(isRefreshing = false)
                     .withToast(ActionOutcome.ToastRequested(message = error.message, variant = "error"))
             }
-        } else if (generation == screenGeneration) {
+        } else if (generation == currentGeneration) {
             _uiState.value = LayoutUiState.Error(error = error, screenId = screenId)
         }
     }
 
     /** Retries loading the most recently requested screen, if any. */
-    fun retry(): Job? = activeScreenId?.let { loadScreen(it, showLoader = true) }
+    fun retry(): Job? = loadTracker.activeScreenId?.let { loadScreen(it, showLoader = true) }
 
     /** Parses a custom-scheme or HTTPS App/Universal link and navigates to its resolved screen. */
     fun handleDeepLink(uri: String): Job? {
         val parsed = DeepLinkParser.parse(uri) ?: return null
-        pendingDeepLinkParams = parsed.params
+        pendingDeepLinkParams.value = parsed.params
         return loadScreen(parsed.screenId)
     }
 
@@ -242,7 +208,7 @@ class LayoutController(
     fun refreshFromPull(): Job? {
         val ready = _uiState.value as? LayoutUiState.Ready
         val pullAction = ready?.page?.pullToRefresh
-        val screenId = activeScreenId
+        val screenId = loadTracker.activeScreenId
         return when {
             ready == null || (pullAction == null && screenId == null) -> {
                 null
@@ -261,7 +227,7 @@ class LayoutController(
 
     /** Dispatches the active page's cursor pagination `load_more_action`, if available. */
     fun loadMore(): Job? {
-        val generation = screenGeneration
+        val generation = currentGeneration
         var actionToDispatch: ActionRef? = null
         _uiState.update { current ->
             actionToDispatch = null
@@ -280,7 +246,7 @@ class LayoutController(
             }
         }
         val action = actionToDispatch ?: return null
-        return trackScreenScopedJob(
+        return screenJobs.track(
             scope.launch {
                 try {
                     dispatchAndApply(action, generation)
@@ -297,7 +263,7 @@ class LayoutController(
         return scope.launch {
             val result =
                 coordinator.flushAll(
-                    onFollowUpAction = { followUp -> dispatchAndApply(followUp, screenGeneration) },
+                    onFollowUpAction = { followUp -> dispatchAndApply(followUp, currentGeneration) },
                 )
             when (result) {
                 is AppResult.Success -> {
@@ -336,7 +302,7 @@ class LayoutController(
     /** Returns a snapshot of active or pending restored form values for persistence. */
     fun currentFormValuesSnapshot(): Map<String, String> {
         val ready = _uiState.value as? LayoutUiState.Ready
-        return ready?.formValues ?: pendingRestoredFormValues
+        return ready?.formValues ?: pendingRestoredFormValues.value
     }
 
     /**
@@ -348,7 +314,7 @@ class LayoutController(
         values.forEach { (fieldId, value) ->
             sessionStore.put(fieldId, JsonPrimitive(value))
         }
-        pendingRestoredFormValues = pendingRestoredFormValues + values
+        pendingRestoredFormValues.update { it + values }
         updateReady { current ->
             current.copy(formValues = current.formValues + values)
         }
@@ -357,7 +323,7 @@ class LayoutController(
     /** Records a deduplicated impression for [snippet] when it becomes visible. */
     fun onSnippetImpression(snippet: SnippetEnvelope) {
         val tracking = snippet.tracking ?: return
-        if (!trackedImpressions.add(snippet.snippetId)) {
+        if (!trackedImpressions.record(snippet.snippetId)) {
             return
         }
         analyticsTracker.trackImpression(
@@ -374,7 +340,7 @@ class LayoutController(
         nodeKey: String,
         tracking: TrackingContract,
     ) {
-        if (nodeKey.isBlank() || !trackedNodeImpressions.add(nodeKey)) {
+        if (nodeKey.isBlank() || !trackedNodeImpressions.record(nodeKey)) {
             return
         }
         analyticsTracker.trackImpression(
@@ -409,7 +375,28 @@ class LayoutController(
 
     /** Applies an incremental [SnippetDeltaPatch] to the active [LayoutUiState.Ready] page. */
     fun applyDeltaPatch(patch: SnippetDeltaPatch) {
-        updateReady { current -> current.copy(page = applySnippetDeltaPatch(current.page, patch)) }
+        val generation = currentGeneration
+        var updatedPage: PageResponse? = null
+        updateReady { current ->
+            val patched = applySnippetDeltaPatch(current.page, patch)
+            updatedPage = patched
+            current.copy(page = patched)
+        }
+        val targetPage = updatedPage ?: return
+        val mayChangeCatalog =
+            targetPage.floatingCart != null &&
+                patch.op != SnippetDeltaOp.APPEND_TEXT &&
+                patch.op != SnippetDeltaOp.UPDATE_PAGE_META
+        if (mayChangeCatalog) {
+            screenJobs.track(
+                scope.launch(defaultDispatcher) {
+                    val catalog = extractPrecomputedProductCatalog(targetPage)
+                    updateReadyIfGeneration(generation) { current ->
+                        if (current.page == targetPage) current.copy(cartProductCatalog = catalog) else current
+                    }
+                },
+            )
+        }
     }
 
     /** Connects to an SSE stream at [path] via [sseTransport] and applies incoming [SnippetDeltaPatch] frames. */
@@ -427,7 +414,7 @@ class LayoutController(
         action: ActionRef,
         isPullRefresh: Boolean,
     ): Job {
-        val generation = screenGeneration
+        val generation = currentGeneration
         if (isPullRefresh) {
             updateReadyIfGeneration(generation) { it.copy(isRefreshing = true) }
         }
@@ -436,7 +423,7 @@ class LayoutController(
                 try {
                     dispatchAndApply(action, generation)
                     if (isPullRefresh) {
-                        activeLoadJob?.takeIf { it.isActive }?.join()
+                        loadTracker.activeLoadJob?.takeIf { it.isActive }?.join()
                     }
                 } finally {
                     if (isPullRefresh) {
@@ -444,14 +431,14 @@ class LayoutController(
                     }
                 }
             }
-        return if (isPullRefresh) job else trackScreenScopedJob(job)
+        return if (isPullRefresh) job else screenJobs.track(job)
     }
 
     private suspend fun dispatchAndApply(
         action: ActionRef,
         generation: Long,
     ) {
-        if (generation != screenGeneration) return
+        if (generation != currentGeneration) return
         updateReadyIfGeneration(generation) { current ->
             if (current.validationErrors.isNotEmpty()) current.copy(validationErrors = emptyMap()) else current
         }
@@ -464,7 +451,7 @@ class LayoutController(
                 sessionState = sessionStore.state.value,
             )
         val results = actionDispatcher.dispatch(action, context)
-        if (generation != screenGeneration) return
+        if (generation != currentGeneration) return
         for (result in results) {
             applyDispatchResult(result, generation)
         }
@@ -477,30 +464,15 @@ class LayoutController(
         generation: Long,
     ) {
         val coordinator = offlineCoordinator ?: return
-        val transientFailures =
-            results
-                .filterIsInstance<AppResult.Failure>()
-                .filter { LayoutStateReducer.isOfflineOrTransientNetworkError(it.error, HTTP_SERVER_ERROR_MIN) }
-        val failedPayloads =
-            if (transientFailures.isEmpty()) {
-                emptyList()
-            } else {
-                OfflinePayloadSelector.selectFailedNonGetCallApiPayloads(
-                    action = action,
-                    results = results,
-                    transientFailureCount = transientFailures.size,
-                )
-            }
-        if (failedPayloads.isEmpty()) return
-
-        val primaryReason = transientFailures.first().error.message
-        failedPayloads.forEach { payload ->
-            coordinator.enqueueOfflineCall(payload = payload, reason = primaryReason)
-        }
-        val pendingCount = coordinator.status.value.pendingCount
-        val hasCustomErrorAction = failedPayloads.any { it.onError != null }
+        val summary =
+            enqueueFailedOfflineCalls(
+                coordinator = coordinator,
+                action = action,
+                results = results,
+                httpServerErrorMin = HTTP_SERVER_ERROR_MIN,
+            ) ?: return
         updateReadyIfGeneration(generation) { current ->
-            LayoutStateReducer.applyOfflineEnqueued(current, pendingCount, hasCustomErrorAction)
+            LayoutStateReducer.applyOfflineEnqueued(current, summary.pendingCount, summary.hasCustomErrorAction)
         }
     }
 
@@ -508,14 +480,18 @@ class LayoutController(
         page: PageResponse,
         generation: Long,
     ) {
-        if (generation != screenGeneration) return
-        activeScreenId = page.pageId
-        val deepLinkParams = pendingDeepLinkParams
-        pendingDeepLinkParams = emptyMap()
-        val restoredValues = pendingRestoredFormValues
-        pendingRestoredFormValues = emptyMap()
+        if (generation != currentGeneration) return
+        loadTracker.updateActiveScreenId(generation = generation, screenId = page.pageId)
+        val deepLinkParams = pendingDeepLinkParams.getAndUpdate { emptyMap() }
+        val restoredValues = pendingRestoredFormValues.getAndUpdate { emptyMap() }
         val initialFormValues =
             restoredValues + LayoutFormSeeder.extractInitialFormValues(page, sessionStore) + deepLinkParams
+        val cartCatalog =
+            if (page.floatingCart == null) {
+                PrecomputedEmptyProductCatalog
+            } else {
+                withContext(defaultDispatcher) { extractPrecomputedProductCatalog(page) }
+            }
         analyticsTracker.track(LayoutAnalyticsHelper.buildPageOpenEvent(page, deepLinkParams))
         page.tracking?.let { tracking ->
             analyticsTracker.trackImpression(
@@ -525,16 +501,17 @@ class LayoutController(
                 ),
             )
         }
-        if (generation != screenGeneration) return
+        if (generation != currentGeneration) return
         _uiState.value =
             LayoutUiState.Ready(
                 page = page,
                 formValues = initialFormValues,
                 pendingOfflineActions = offlineCoordinator?.status?.value?.pendingCount ?: 0,
                 isOffline = platformBridges.connectivityMonitor.status.value == ConnectivityStatus.OFFLINE,
+                cartProductCatalog = cartCatalog,
             )
         dispatchPageActions(page, generation)
-        if (generation == screenGeneration) {
+        if (generation == currentGeneration) {
             page.streamSpec?.let(streamController::observeFromSpec)
         }
     }
@@ -550,9 +527,9 @@ class LayoutController(
                 sessionState = sessionStore.state.value,
             )
         for (pageAction in page.pageActions) {
-            if (generation != screenGeneration) break
+            if (generation != currentGeneration) break
             val results = actionDispatcher.dispatch(pageAction, context)
-            if (generation == screenGeneration) {
+            if (generation == currentGeneration) {
                 for (result in results) {
                     applyDispatchResult(result, generation)
                 }
@@ -669,40 +646,46 @@ class LayoutController(
         }
         val remoteSheetId = outcome.sheetScreenId?.trim()?.takeIf { it.isNotEmpty() }
         if (remoteSheetId != null && outcome.snippets.isEmpty()) {
-            when (val result = screenRepository.fetchScreen(remoteSheetId)) {
-                is AppResult.Success -> {
-                    if (generation != screenGeneration) return
-                    val fetchedSnippets = result.value.snippets
-                    val seeded = LayoutFormSeeder.extractInitialFormValuesFromSnippets(fetchedSnippets, sessionStore)
-                    updateReadyIfGeneration(generation) { current ->
-                        val active = current.activeOverlay
-                        if (active != null && active.dialogId == outcome.dialogId) {
-                            current.copy(
-                                activeOverlay = active.copy(snippets = fetchedSnippets),
-                                formValues = seeded + current.formValues,
-                            )
-                        } else {
-                            current
-                        }
-                    }
-                }
-
-                is AppResult.Failure -> {
-                    logger.warn(TAG, "Failed to load sheet screen '$remoteSheetId': ${result.error.message}")
+            val fetchedSnippets =
+                fetchRemoteOverlaySnippets(screenRepository, remoteSheetId, logger, TAG) ?: return
+            if (generation != currentGeneration) return
+            val seeded = LayoutFormSeeder.extractInitialFormValuesFromSnippets(fetchedSnippets, sessionStore)
+            updateReadyIfGeneration(generation) { current ->
+                val active = current.activeOverlay
+                if (active != null && active.dialogId == outcome.dialogId) {
+                    current.copy(
+                        activeOverlay = active.copy(snippets = fetchedSnippets),
+                        formValues = seeded + current.formValues,
+                    )
+                } else {
+                    current
                 }
             }
         }
     }
 
-    private fun currentPageId(): String? = (_uiState.value as? LayoutUiState.Ready)?.page?.pageId ?: activeScreenId
+    private fun currentPageId(): String? {
+        val readyPageId = (_uiState.value as? LayoutUiState.Ready)?.page?.pageId
+        return readyPageId ?: loadTracker.activeScreenId
+    }
 
-    private fun applySnippetsUpdated(
+    private suspend fun applySnippetsUpdated(
         outcome: ActionOutcome.SnippetsUpdated,
         generation: Long,
     ) {
+        var updatedPage: PageResponse? = null
         updateReadyIfGeneration(generation) { current ->
             val nextSnippets = SnippetListMutator.mutate(current.page.snippets, outcome)
-            current.copy(page = current.page.copy(snippets = nextSnippets))
+            val nextPage = current.page.copy(snippets = nextSnippets)
+            updatedPage = nextPage
+            current.copy(page = nextPage)
+        }
+        val targetPage = updatedPage ?: return
+        if (targetPage.floatingCart != null) {
+            val catalog = withContext(defaultDispatcher) { extractPrecomputedProductCatalog(targetPage) }
+            updateReadyIfGeneration(generation) { current ->
+                if (current.page == targetPage) current.copy(cartProductCatalog = catalog) else current
+            }
         }
     }
 
@@ -734,26 +717,12 @@ class LayoutController(
     }
 
     private suspend fun applyRefreshRequested(outcome: ActionOutcome.RefreshRequested) {
-        val targetPage = outcome.pageId ?: activeScreenId ?: return
+        val targetPage = outcome.pageId ?: loadTracker.activeScreenId ?: return
         loadScreenInternal(
             screenId = targetPage,
             showLoader = outcome.showLoader,
             preserveJob = currentCoroutineContext()[Job],
         )
-    }
-
-    private fun trackScreenScopedJob(job: Job): Job {
-        screenScopedJobs.update { it + job }
-        job.invokeOnCompletion { screenScopedJobs.update { current -> current - job } }
-        return job
-    }
-
-    private fun cancelScreenScopedJobs(skipJob: Job? = null) {
-        screenScopedJobs.value.forEach { job ->
-            if (job !== skipJob) {
-                job.cancel()
-            }
-        }
     }
 
     private inline fun updateReady(transform: (LayoutUiState.Ready) -> LayoutUiState.Ready) {
@@ -766,54 +735,14 @@ class LayoutController(
         generation: Long,
         transform: (LayoutUiState.Ready) -> LayoutUiState.Ready,
     ) {
-        if (generation != screenGeneration) return
+        if (generation != currentGeneration) return
         _uiState.update { current ->
-            if (current is LayoutUiState.Ready && generation == screenGeneration) transform(current) else current
+            if (current is LayoutUiState.Ready && generation == currentGeneration) transform(current) else current
         }
     }
 
     private companion object {
         const val TAG = "LayoutController"
         const val HTTP_SERVER_ERROR_MIN = 500
-    }
-}
-
-internal fun LayoutUiState.Ready.withToast(toast: ActionOutcome.ToastRequested): LayoutUiState.Ready =
-    copy(
-        activeToast = toast,
-        toastSequence = toastSequence + 1L,
-    )
-
-private object ConnectivityMonitorLifecycle {
-    private val mutex = Mutex()
-    private val activeObservers = mutableMapOf<ConnectivityMonitor, Int>()
-
-    suspend fun acquire(monitor: ConnectivityMonitor) {
-        val shouldStart =
-            mutex.withLock {
-                val nextCount = (activeObservers[monitor] ?: 0) + 1
-                activeObservers[monitor] = nextCount
-                nextCount == 1
-            }
-        if (shouldStart) {
-            monitor.start()
-        }
-    }
-
-    suspend fun release(monitor: ConnectivityMonitor) {
-        val shouldStop =
-            mutex.withLock {
-                val current = activeObservers[monitor] ?: 0
-                if (current <= 1) {
-                    activeObservers.remove(monitor)
-                    current == 1
-                } else {
-                    activeObservers[monitor] = current - 1
-                    false
-                }
-            }
-        if (shouldStop) {
-            monitor.stop()
-        }
     }
 }

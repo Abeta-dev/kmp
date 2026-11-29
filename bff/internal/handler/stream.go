@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/server"
 	"github.com/gin-gonic/gin"
 )
+
+const defaultSSEFrameWriteTimeout = 15 * time.Second
 
 type builtInStreamProvider struct{}
 
@@ -62,9 +65,28 @@ func (h *bffHandler) streamDeltas(c *gin.Context) {
 		provider = builtInStreamProvider{}
 	}
 
-	ctx := c.Request.Context()
+	// Derive a combined context that cancels on either client disconnect or server shutdown
+	// BEFORE invoking provider.Stream so blocking providers unblock cleanly on shutdown.
+	streamCtx, cancelStream := context.WithCancel(c.Request.Context())
+	defer cancelStream()
+	if h.shutdownCtx != nil {
+		if h.shutdownCtx.Err() != nil {
+			cancelStream()
+		} else {
+			stop := context.AfterFunc(h.shutdownCtx, cancelStream)
+			defer stop()
+		}
+	}
+
+	// Clear write deadline BEFORE calling provider.Stream so http.Server.WriteTimeout
+	// never kills slow initial stream setup. Unwrap Gin's ResponseWriter wrapper so
+	// http.ResponseController.Flush invokes the underlying FlushError() error directly
+	// instead of Gin's error-swallowing http.Flusher.Flush().
+	rc := http.NewResponseController(unwrapForResponseController(c.Writer))
+	_ = rc.SetWriteDeadline(time.Time{})
+
 	lastEventID := strings.TrimSpace(c.GetHeader("Last-Event-ID"))
-	events, found, err := provider.Stream(ctx, streamID, lastEventID)
+	events, found, err := provider.Stream(streamCtx, streamID, lastEventID)
 	if err != nil {
 		respondDomainError(c, err)
 		return
@@ -78,10 +100,6 @@ func (h *bffHandler) streamDeltas(c *gin.Context) {
 		return
 	}
 
-	// Clear write deadline so long-lived SSE streams are not terminated by http.Server.WriteTimeout.
-	rc := http.NewResponseController(c.Writer)
-	_ = rc.SetWriteDeadline(time.Time{})
-
 	c.Header("Content-Type", "text/event-stream; charset=utf-8")
 	c.Header("Cache-Control", "no-cache, no-transform")
 	c.Header("X-Accel-Buffering", "no")
@@ -89,19 +107,27 @@ func (h *bffHandler) streamDeltas(c *gin.Context) {
 		c.Header("Connection", "keep-alive")
 	}
 	c.Status(http.StatusOK)
+	c.Writer.WriteHeaderNow()
 
-	if h.isStreamCancelled(ctx) {
-		c.Writer.Flush()
+	frameTimeout := h.frameWriteTimeout()
+
+	if h.isStreamCancelled(streamCtx) {
+		_ = rc.SetWriteDeadline(time.Now().Add(frameTimeout))
+		_ = flushSSE(rc)
 		return
 	}
+	_ = rc.SetWriteDeadline(time.Now().Add(frameTimeout))
 	if _, writeErr := ioWriteString(c.Writer, "retry: 2000\n\n"); writeErr != nil {
 		h.log.Warn("failed to write SSE retry directive", slog.String("stream_id", streamID), slog.Any("error", writeErr))
 		return
 	}
-	c.Writer.Flush()
+	if flushErr := flushSSE(rc); flushErr != nil {
+		h.log.Warn("failed to flush SSE retry directive", slog.String("stream_id", streamID), slog.Any("error", flushErr))
+		return
+	}
 
 	for i, ev := range events {
-		if h.isStreamCancelled(ctx) {
+		if h.isStreamCancelled(streamCtx) {
 			return
 		}
 		evID := strings.TrimSpace(ev.ID)
@@ -117,12 +143,48 @@ func (h *bffHandler) streamDeltas(c *gin.Context) {
 			h.log.Error("failed to marshal SSE delta patch", slog.String("stream_id", streamID), slog.Any("error", marshalErr))
 			return
 		}
+		_ = rc.SetWriteDeadline(time.Now().Add(frameTimeout))
 		if _, writeErr := fmt.Fprintf(c.Writer, "id: %s\nevent: %s\ndata: %s\n\n", evID, evName, payload); writeErr != nil {
 			h.log.Warn("failed to write SSE frame", slog.String("stream_id", streamID), slog.String("event_id", evID), slog.Any("error", writeErr))
 			return
 		}
-		c.Writer.Flush()
+		if flushErr := flushSSE(rc); flushErr != nil {
+			h.log.Warn("failed to flush SSE frame", slog.String("stream_id", streamID), slog.String("event_id", evID), slog.Any("error", flushErr))
+			return
+		}
 	}
+}
+
+func (h *bffHandler) frameWriteTimeout() time.Duration {
+	if h.sseWriteTimeout > 0 {
+		return h.sseWriteTimeout
+	}
+	return defaultSSEFrameWriteTimeout
+}
+
+func unwrapForResponseController(w http.ResponseWriter) http.ResponseWriter {
+	cur := w
+	for {
+		if _, ok := cur.(interface{ FlushError() error }); ok {
+			return cur
+		}
+		u, ok := cur.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return cur
+		}
+		next := u.Unwrap()
+		if next == nil || next == cur {
+			return cur
+		}
+		cur = next
+	}
+}
+
+func flushSSE(rc *http.ResponseController) error {
+	if err := rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	return nil
 }
 
 func (h *bffHandler) isStreamCancelled(reqCtx context.Context) bool {

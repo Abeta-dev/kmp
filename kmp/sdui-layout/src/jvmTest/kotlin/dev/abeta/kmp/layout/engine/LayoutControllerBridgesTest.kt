@@ -184,6 +184,7 @@ class LayoutControllerBridgesTest {
                             backingStore = InMemoryKeyValueStore(),
                             clock = MutableClock(1_000L),
                             uuidGenerator = SequentialUuidGenerator(),
+                            ioDispatcher = StandardTestDispatcher(testScheduler),
                         ),
                     apiCallExecutor = executor,
                 )

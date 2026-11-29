@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +41,7 @@ import dev.abeta.kmp.contracts.SnippetEnvelope
 import dev.abeta.kmp.layout.snippet.LocalFormValidationErrors
 import dev.abeta.kmp.layout.snippet.LocalMotionStaggerIndex
 import dev.abeta.kmp.layout.snippet.SnippetRegistry
+import dev.abeta.kmp.layout.snippet.buildUniqueSnippetKeys
 import dev.abeta.kmp.tokens.ThemeTokens
 
 private const val TOAST_ICON_SIZE_DP = 18
@@ -256,24 +258,27 @@ private fun OverlaySnippetsContent(
     onAction: (ActionRef) -> Unit,
 ) {
     val spacing = ThemeTokens.spacing
+    val snippetKeys = remember(snippets) { buildUniqueSnippetKeys(snippets) }
     CompositionLocalProvider(LocalFormValidationErrors provides snippetContext.validationErrors) {
         Column(
             modifier = Modifier.fillMaxWidth().testTag("overlay_snippets_$dialogId"),
             verticalArrangement = Arrangement.spacedBy(spacing.space8),
         ) {
             snippets.forEachIndexed { index, envelope ->
-                LaunchedEffect(envelope.snippetId) {
-                    snippetContext.onSnippetImpression(envelope)
-                }
-                CompositionLocalProvider(LocalMotionStaggerIndex provides index) {
-                    snippetContext.snippetRegistry.Render(
-                        envelope = envelope,
-                        formValues = snippetContext.formValues,
-                        onFormValueChange = snippetContext.onFormValueChange,
-                        onAction = onAction,
-                        onUnknownSnippet = { unknown -> UnknownSnippetPlaceholder(unknown) },
-                        onDecodeError = { failed, err -> DecodeErrorPlaceholder(failed, err) },
-                    )
+                key(snippetKeys[index]) {
+                    LaunchedEffect(envelope.snippetId) {
+                        snippetContext.onSnippetImpression(envelope)
+                    }
+                    CompositionLocalProvider(LocalMotionStaggerIndex provides index) {
+                        snippetContext.snippetRegistry.Render(
+                            envelope = envelope,
+                            formValues = snippetContext.formValues,
+                            onFormValueChange = snippetContext.onFormValueChange,
+                            onAction = onAction,
+                            onUnknownSnippet = { unknown -> UnknownSnippetPlaceholder(unknown) },
+                            onDecodeError = { failed, err -> DecodeErrorPlaceholder(failed, err) },
+                        )
+                    }
                 }
             }
         }

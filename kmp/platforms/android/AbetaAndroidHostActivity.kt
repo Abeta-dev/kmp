@@ -30,7 +30,7 @@ import dev.abeta.kmp.layout.di.createSduiKoinModule
 import dev.abeta.kmp.layout.engine.LayoutController
 import dev.abeta.kmp.layout.engine.LayoutUiState
 import dev.abeta.kmp.layout.platform.PlatformBridgeBundle
-import dev.abeta.kmp.layout.platform.asUiHapticCallback
+import dev.abeta.kmp.layout.platform.rememberUiHapticCallback
 import dev.abeta.kmp.layout.snippet.SnippetRegistry
 import dev.abeta.kmp.layout.ui.SduiScreen
 import dev.abeta.kmp.tokens.ColorTokens
@@ -53,7 +53,7 @@ import org.koin.dsl.koinApplication
  * and [AndroidPlatformBridgeFactory] into [DesignTheme] + [SduiScreen].
  *
  * All 11 Abeta KMP Kit libraries now ship native `-android` `.aar` artifacts via
- * `io.github.abeta-dev:bom:0.8.0`. Calls [AbetaAndroidContext.initialize] in [onCreate] so
+ * `io.github.abeta-dev:bom:0.9.0`. Calls [AbetaAndroidContext.initialize] in [onCreate] so
  * Android-native KMP platform defaults are ready before rendering or accessing storage.
  *
  * Copy into an Android Gradle application module targeting `compileSdk >= 35`.
@@ -108,6 +108,7 @@ class AbetaAndroidHostActivity : FragmentActivity() {
                 platformBridges = platformBridges,
                 deepLinkFlow = pendingDeepLinkFlow,
                 onControllerReady = { controller -> activeController = controller },
+                onControllerDisposed = { activeController = null },
                 onNavigate = ::navigateToScreen,
                 onBackRequested = ::popBackStack,
             )
@@ -120,6 +121,13 @@ class AbetaAndroidHostActivity : FragmentActivity() {
         intent.dataString?.let { uri ->
             pendingDeepLinkFlow.value = uri
         }
+    }
+
+    override fun onDestroy() {
+        activeController = null
+        pendingPermissionResult?.cancel()
+        pendingPermissionResult = null
+        super.onDestroy()
     }
 
     private suspend fun requestRuntimePermission(permission: String): Boolean =
@@ -151,6 +159,9 @@ class AbetaAndroidHostActivity : FragmentActivity() {
             backStack.clear()
         }
         if (backStack.lastOrNull() != targetId) {
+            while (backStack.size >= MAX_BACK_STACK_DEPTH) {
+                backStack.removeFirst()
+            }
             backStack.addLast(targetId)
         }
         predictiveBackCallback.isEnabled = backStack.size > 1
@@ -173,6 +184,7 @@ class AbetaAndroidHostActivity : FragmentActivity() {
         const val EXTRA_SCREEN_ID: String = "screen_id"
         private const val DEFAULT_ANDROID_BFF_URL: String = "http://10.0.2.2:8080"
         private const val DEFAULT_SCREEN_ID: String = "store-home"
+        private const val MAX_BACK_STACK_DEPTH: Int = 64
     }
 }
 
@@ -184,6 +196,7 @@ private fun AndroidSduiRoot(
     platformBridges: PlatformBridgeBundle,
     deepLinkFlow: MutableStateFlow<String?>,
     onControllerReady: (LayoutController) -> Unit,
+    onControllerDisposed: () -> Unit,
     onNavigate: (route: String, clearBackStack: Boolean) -> Unit,
     onBackRequested: (steps: Int) -> Unit,
 ) {
@@ -209,7 +222,10 @@ private fun AndroidSduiRoot(
             }
         }
     DisposableEffect(koinApp) {
-        onDispose { koinApp.close() }
+        onDispose {
+            onControllerDisposed()
+            koinApp.close()
+        }
     }
 
     val controller = remember(koinApp) { koinApp.koin.get<LayoutController>() }
@@ -237,8 +253,9 @@ private fun AndroidSduiRoot(
     }
 
     val capabilities = platformBridges.capabilities
-    val darkTheme = isSystemInDarkTheme() || capabilities.isDarkModePreferred
+    val darkTheme = isSystemInDarkTheme()
     val reducedMotion = capabilities.isReducedMotionPreferred
+    val hapticCallback = platformBridges.hapticEngine.rememberUiHapticCallback()
     val tokens =
         remember(context, darkTheme, reducedMotion) {
             DesignTokenBundle(
@@ -265,7 +282,7 @@ private fun AndroidSduiRoot(
                 onSnippetImpression = controller::onSnippetImpression,
                 onNodeImpression = controller::onNodeImpression,
                 onLoadMore = { controller.loadMore() },
-                onHaptic = platformBridges.hapticEngine.asUiHapticCallback(),
+                onHaptic = hapticCallback,
                 modifier = Modifier.fillMaxSize(),
             )
         }

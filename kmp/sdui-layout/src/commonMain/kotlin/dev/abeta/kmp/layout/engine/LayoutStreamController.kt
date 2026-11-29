@@ -10,8 +10,12 @@ import dev.abeta.kmp.network.sse.SseReconnectPolicy
 import dev.abeta.kmp.network.sse.SseTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 
@@ -22,8 +26,12 @@ internal class LayoutStreamController(
     private val onPatch: (SnippetDeltaPatch) -> Unit,
     private val onStreamingChanged: (Boolean) -> Unit,
 ) {
-    private var activeJob: Job? = null
-    private var generation: Long = 0L
+    private data class StreamState(
+        val generation: Long = 0L,
+        val activeJob: Job? = null,
+    )
+
+    private val streamState = MutableStateFlow(StreamState())
 
     fun observe(
         path: String,
@@ -31,11 +39,20 @@ internal class LayoutStreamController(
         lastEventId: String? = null,
         reconnectPolicy: SseReconnectPolicy = SseReconnectPolicy(),
     ): Job? {
-        stop()
         val transport = sseTransport
         val cleanPath = path.trim()
-        if (transport == null || cleanPath.isEmpty()) return null
-        val activeGen = ++generation
+        if (transport == null || cleanPath.isEmpty()) {
+            stop()
+            return null
+        }
+        var previousJob: Job? = null
+        val activeGen =
+            streamState
+                .updateAndGet { prev ->
+                    previousJob = prev.activeJob
+                    StreamState(generation = prev.generation + 1L, activeJob = null)
+                }.generation
+        previousJob?.cancel()
         onStreamingChanged(true)
         val job =
             scope.launch {
@@ -47,23 +64,58 @@ internal class LayoutStreamController(
                             lastEventId = lastEventId,
                             reconnectPolicy = reconnectPolicy,
                         ).transformWhile<AppResult<SseEvent>, Unit> { result ->
-                            if (generation != activeGen) {
+                            if (streamState.value.generation != activeGen) {
                                 false
                             } else {
                                 processEventResult(result, cleanPath, activeGen)
                             }
                         }.collect()
                 } finally {
-                    if (generation == activeGen) {
-                        activeJob = null
+                    var shouldNotifyStopped = false
+                    streamState.update { current ->
+                        if (current.generation == activeGen) {
+                            shouldNotifyStopped = true
+                            current.copy(activeJob = null)
+                        } else {
+                            shouldNotifyStopped = false
+                            current
+                        }
+                    }
+                    if (shouldNotifyStopped) {
                         onStreamingChanged(false)
                     }
                 }
             }
-        if (generation == activeGen && job.isActive) {
-            activeJob = job
-        }
+        attachOrCancelJob(job, activeGen)
         return job
+    }
+
+    private fun attachOrCancelJob(
+        job: Job,
+        activeGen: Long,
+    ) {
+        var shouldCancel = false
+        streamState.update { current ->
+            when {
+                current.generation != activeGen -> {
+                    shouldCancel = true
+                    current
+                }
+
+                job.isActive -> {
+                    shouldCancel = false
+                    current.copy(activeJob = job)
+                }
+
+                else -> {
+                    shouldCancel = false
+                    current
+                }
+            }
+        }
+        if (shouldCancel) {
+            job.cancel()
+        }
     }
 
     fun observeFromSpec(spec: SseStreamSpec): Job? {
@@ -76,9 +128,11 @@ internal class LayoutStreamController(
     }
 
     fun stop() {
-        generation += 1L
-        activeJob?.cancel()
-        activeJob = null
+        val previous =
+            streamState.getAndUpdate { prev ->
+                StreamState(generation = prev.generation + 1L, activeJob = null)
+            }
+        previous.activeJob?.cancel()
         onStreamingChanged(false)
     }
 
@@ -90,17 +144,17 @@ internal class LayoutStreamController(
         when (result) {
             is AppResult.Failure -> {
                 logger.warn(TAG, "SSE stream error on '$path': ${result.error.message}")
-                generation == activeGen
+                streamState.value.generation == activeGen
             }
 
             is AppResult.Success -> {
-                if (generation != activeGen) {
+                if (streamState.value.generation != activeGen) {
                     false
                 } else {
                     val patch = decodePatchOrNull(result.value, path)
                     if (patch != null) {
                         onPatch(patch)
-                        !patch.done && generation == activeGen
+                        !patch.done && streamState.value.generation == activeGen
                     } else {
                         true
                     }

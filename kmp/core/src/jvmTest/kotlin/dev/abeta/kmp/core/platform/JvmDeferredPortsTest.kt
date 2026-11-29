@@ -2,12 +2,20 @@
 
 package dev.abeta.kmp.core.platform
 
+import dev.abeta.kmp.core.coroutines.ioDispatcher
 import dev.abeta.kmp.core.error.ForbiddenError
 import dev.abeta.kmp.core.error.ValidationError
 import dev.abeta.kmp.core.result.AppResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
+import java.lang.reflect.Proxy
+import javax.sound.sampled.TargetDataLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -82,4 +90,78 @@ class JvmDeferredPortsTest {
             port.cancelCapture()
             assertEquals(AudioCaptureState.IDLE, port.state.value)
         }
+
+    @Test
+    fun jvmAudioCaptureCloseIsIdempotentAndEnforcesMaxCaptureBytes() =
+        runTest {
+            assertFailsWith<IllegalArgumentException> {
+                JvmAudioCapturePort(maxCaptureBytes = 0)
+            }
+
+            val captureScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+            val port = JvmAudioCapturePort(captureScope = captureScope, maxCaptureBytes = 1_500)
+            var closeCount = 0
+            val fakeLine =
+                createFakeTargetDataLine(
+                    fillByte = 0x20,
+                    onClose = { closeCount += 1 },
+                )
+            val output = ByteArrayOutputStream()
+
+            port.readAudioLoop(
+                line = fakeLine,
+                output = output,
+                bitDepth = 16,
+                isLoopActive = { true },
+            )
+
+            assertEquals(1_500, output.size())
+            assertFalse(fakeLine.isOpen)
+            assertEquals(1, closeCount)
+            assertEquals(AudioCaptureState.IDLE, port.state.value)
+
+            port.close()
+            port.close()
+            assertFalse(captureScope.isActive)
+            val afterClose = assertIs<AppResult.Failure>(port.startCapture(AudioCaptureConfig()))
+            assertIs<ForbiddenError>(afterClose.error)
+        }
+
+    private fun createFakeTargetDataLine(
+        fillByte: Byte,
+        onClose: () -> Unit,
+    ): TargetDataLine {
+        var open = true
+        return Proxy.newProxyInstance(
+            TargetDataLine::class.java.classLoader,
+            arrayOf(TargetDataLine::class.java),
+        ) { _, method, args ->
+            when (method.name) {
+                "isOpen" -> {
+                    open
+                }
+
+                "read" -> {
+                    val buffer = args[0] as ByteArray
+                    val offset = args[1] as Int
+                    val length = args[2] as Int
+                    buffer.fill(fillByte, fromIndex = offset, toIndex = offset + length)
+                    length
+                }
+
+                "stop" -> {
+                    Unit
+                }
+
+                "close" -> {
+                    open = false
+                    onClose()
+                }
+
+                else -> {
+                    null
+                }
+            }
+        } as TargetDataLine
+    }
 }

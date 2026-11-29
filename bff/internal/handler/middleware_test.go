@@ -516,6 +516,63 @@ func TestRateLimitMiddleware(t *testing.T) {
 	}
 }
 
+func TestRateLimit_TrustedProxiesHonorXFFAndRejectSpoofing(t *testing.T) {
+	r := buildRouterWithOptions(func(cfg *handler.RouterConfig) {
+		cfg.EnableRateLimit = true
+		cfg.TrustedProxies = []string{"10.0.0.0/8"}
+	})
+
+	// 1. Exhaust 200 req/min bucket for client 203.0.113.10 behind trusted proxy 10.0.0.5.
+	for i := range 200 {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/screens", nil)
+		req.RemoteAddr = "10.0.0.5:40000"
+		req.Header.Set("X-Forwarded-For", "203.0.113.10")
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("trusted proxy client A req %d expected 200, got %d", i+1, w.Code)
+		}
+	}
+	w429 := httptest.NewRecorder()
+	req429 := httptest.NewRequest(http.MethodGet, "/api/v1/screens", nil)
+	req429.RemoteAddr = "10.0.0.5:40001"
+	req429.Header.Set("X-Forwarded-For", "203.0.113.10")
+	r.ServeHTTP(w429, req429)
+	if w429.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 for exhausted proxied client 203.0.113.10, got %d", w429.Code)
+	}
+
+	// 2. Different client 203.0.113.20 behind the SAME trusted proxy gets its own bucket -> 200 OK.
+	wOther := httptest.NewRecorder()
+	reqOther := httptest.NewRequest(http.MethodGet, "/api/v1/screens", nil)
+	reqOther.RemoteAddr = "10.0.0.5:40002"
+	reqOther.Header.Set("X-Forwarded-For", "203.0.113.20")
+	r.ServeHTTP(wOther, reqOther)
+	if wOther.Code != http.StatusOK {
+		t.Fatalf("expected separate bucket for 203.0.113.20 behind trusted proxy, got %d", wOther.Code)
+	}
+
+	// 3. Untrusted peer 198.51.100.99 CANNOT bypass rate limit by spoofing X-Forwarded-For.
+	for i := range 200 {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/screens", nil)
+		req.RemoteAddr = "198.51.100.99:50000"
+		req.Header.Set("X-Forwarded-For", "192.0.2."+string(rune('1'+(i%9))))
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("untrusted peer req %d expected 200, got %d", i+1, w.Code)
+		}
+	}
+	wSpoof := httptest.NewRecorder()
+	reqSpoof := httptest.NewRequest(http.MethodGet, "/api/v1/screens", nil)
+	reqSpoof.RemoteAddr = "198.51.100.99:50001"
+	reqSpoof.Header.Set("X-Forwarded-For", "192.0.2.250")
+	r.ServeHTTP(wSpoof, reqSpoof)
+	if wSpoof.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected untrusted peer spoofing X-Forwarded-For to hit 429, got %d", wSpoof.Code)
+	}
+}
+
 func TestAuthMiddleware_JWT(t *testing.T) {
 	const secret = "abeta-test-jwt-secret-32-bytes-minimum"
 	r := buildRouterWithOptions(func(cfg *handler.RouterConfig) {

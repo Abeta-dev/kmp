@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -8,7 +9,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -644,5 +648,175 @@ func TestHTTPUpstreamFetcher_EnvelopeRawConditionalAndErrors(t *testing.T) {
 	emptyFetcher := server.NewHTTPUpstreamFetcher("")
 	if _, err := emptyFetcher.FetchScreen(ctx, "home"); !apperror.Is(err, apperror.CodeInternal) {
 		t.Fatalf("expected CodeInternal for empty baseURL, got %v", err)
+	}
+}
+
+func TestCompressionMiddleware_BrotliLGWin18StoreHomeAndLargePayload(t *testing.T) {
+	storeHomePath := filepath.Join("..", "..", "..", "testdata", "golden", "store_home.json")
+	storeHomeRaw, err := os.ReadFile(storeHomePath)
+	if err != nil {
+		t.Fatalf("read store_home.json: %v", err)
+	}
+	if len(storeHomeRaw) < 50_000 {
+		t.Fatalf("expected large store_home.json fixture, got %d bytes", len(storeHomeRaw))
+	}
+
+	// Verify level-indexed LGWin=18 pools across multiple levels (including out-of-range clamp).
+	for _, level := range []int{1, 4, 6, 99} {
+		r := gin.New()
+		r.Use(server.CompressionMiddlewareWithConfig(server.CompressionConfig{
+			BrotliLevel: level,
+		}))
+		r.GET("/store-home", func(c *gin.Context) {
+			c.Data(http.StatusOK, "application/json", storeHomeRaw)
+		})
+
+		// Parallel round-trip under -race to exercise level-indexed pool reuse.
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, "/store-home", nil)
+				req.Header.Set("Accept-Encoding", "br")
+				r.ServeHTTP(w, req)
+				if w.Code != http.StatusOK || w.Header().Get("Content-Encoding") != "br" {
+					t.Errorf("level %d expected 200 br, got %d enc=%q", level, w.Code, w.Header().Get("Content-Encoding"))
+					return
+				}
+				decoded, decErr := io.ReadAll(brotli.NewReader(bytes.NewReader(w.Body.Bytes())))
+				if decErr != nil {
+					t.Errorf("level %d brotli decode failed: %v", level, decErr)
+					return
+				}
+				if !bytes.Equal(decoded, storeHomeRaw) {
+					t.Errorf("level %d brotli round-trip mismatch: got %d bytes want %d", level, len(decoded), len(storeHomeRaw))
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	// Verify >256 KiB payload takes unpooled one-shot writer path cleanly and round-trips identically.
+	bigPayload := bytes.Repeat(storeHomeRaw, 4) // ~400 KiB > 256 KiB pool cap
+	rBig := gin.New()
+	rBig.Use(server.CompressionMiddleware())
+	rBig.GET("/big-store", func(c *gin.Context) {
+		c.Data(http.StatusOK, "application/json", bigPayload)
+	})
+	wBig := httptest.NewRecorder()
+	reqBig := httptest.NewRequest(http.MethodGet, "/big-store", nil)
+	reqBig.Header.Set("Accept-Encoding", "br")
+	rBig.ServeHTTP(wBig, reqBig)
+	if wBig.Code != http.StatusOK || wBig.Header().Get("Content-Encoding") != "br" {
+		t.Fatalf("expected 200 br for >256KiB payload, got %d enc=%q", wBig.Code, wBig.Header().Get("Content-Encoding"))
+	}
+	decodedBig, err := io.ReadAll(brotli.NewReader(bytes.NewReader(wBig.Body.Bytes())))
+	if err != nil || !bytes.Equal(decodedBig, bigPayload) {
+		t.Fatalf("large payload brotli round-trip failed: len=%d want=%d err=%v", len(decodedBig), len(bigPayload), err)
+	}
+}
+
+func TestETagMiddleware_SSEBypassAndOverflowCacheControlRestore(t *testing.T) {
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		// Upstream middleware sets Cache-Control before ETagMiddleware runs.
+		c.Header("Cache-Control", "no-store")
+		c.Next()
+	})
+	r.Use(server.ETagMiddleware(server.ETagConfig{
+		MaxBufferBytes: 64,
+		AppVersion:     "0.9.0",
+	}))
+	r.GET("/overflow", func(c *gin.Context) {
+		c.String(http.StatusOK, strings.Repeat("Z", 128))
+	})
+	r.GET("/api/v1/streams/live", func(c *gin.Context) {
+		c.Header("Content-Type", "text/event-stream; charset=utf-8")
+		c.String(http.StatusOK, "data: ping\n\n")
+	})
+	r.GET("/events", func(c *gin.Context) {
+		c.Header("Content-Type", "text/event-stream; charset=utf-8")
+		c.String(http.StatusOK, "data: ok\n\n")
+	})
+
+	// 1. Overflow MUST restore preCC ("no-store") BEFORE flushToOrig writes headers.
+	wOver := httptest.NewRecorder()
+	r.ServeHTTP(wOver, httptest.NewRequest(http.MethodGet, "/overflow", nil))
+	if wOver.Code != http.StatusOK || wOver.Body.Len() != 128 {
+		t.Fatalf("unexpected overflow response: code=%d len=%d", wOver.Code, wOver.Body.Len())
+	}
+	if wOver.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("expected preCC Cache-Control=no-store restored before flush on overflow, got %q", wOver.Header().Get("Cache-Control"))
+	}
+	if wOver.Header().Get("ETag") != "" {
+		t.Fatalf("expected no ETag on overflowed response, got %q", wOver.Header().Get("ETag"))
+	}
+
+	// 2. /api/v1/streams/* path bypasses ETagMiddleware completely.
+	wStream := httptest.NewRecorder()
+	r.ServeHTTP(wStream, httptest.NewRequest(http.MethodGet, "/api/v1/streams/live", nil))
+	if wStream.Code != http.StatusOK || wStream.Header().Get("ETag") != "" {
+		t.Fatalf("expected /api/v1/streams/* to bypass ETagMiddleware, got code=%d ETag=%q", wStream.Code, wStream.Header().Get("ETag"))
+	}
+
+	// 3. Accept: text/event-stream bypasses ETagMiddleware completely.
+	wAccept := httptest.NewRecorder()
+	reqAccept := httptest.NewRequest(http.MethodGet, "/events", nil)
+	reqAccept.Header.Set("Accept", "text/event-stream")
+	r.ServeHTTP(wAccept, reqAccept)
+	if wAccept.Code != http.StatusOK || wAccept.Header().Get("ETag") != "" {
+		t.Fatalf("expected Accept: text/event-stream to bypass ETagMiddleware, got code=%d ETag=%q", wAccept.Code, wAccept.Header().Get("ETag"))
+	}
+}
+
+func TestHTTPUpstreamFetcher_DefaultTransportAnd304KeepAlive(t *testing.T) {
+	samplePage := snippets.NewPage("home", "Home").Build()
+	rawPageBytes, err := json.Marshal(samplePage)
+	if err != nil {
+		t.Fatalf("marshal samplePage: %v", err)
+	}
+
+	remoteAddrs := make([]string, 0, 3)
+	var mu sync.Mutex
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		remoteAddrs = append(remoteAddrs, r.RemoteAddr)
+		mu.Unlock()
+		if r.Header.Get("If-None-Match") == `"v1"` {
+			w.Header().Set("ETag", `"v1"`)
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("ETag", `"v1"`)
+		_, _ = w.Write(rawPageBytes)
+	}))
+	defer ts.Close()
+
+	// Use default pooled transport (no WithHTTPClient override).
+	fetcher := server.NewHTTPUpstreamFetcher(ts.URL, server.WithTimeout(3*time.Second))
+	ctx := context.Background()
+
+	p, notMod, etag, err := fetcher.FetchScreenConditional(ctx, "home", "")
+	if err != nil || notMod || p.PageID != "home" || etag != `"v1"` {
+		t.Fatalf("initial raw fetch failed: p=%+v notMod=%v etag=%q err=%v", p, notMod, etag, err)
+	}
+	// Two consecutive 304 responses should drain cleanly and reuse the same keep-alive connection.
+	for range 2 {
+		_, notMod, etag, err = fetcher.FetchScreenConditional(ctx, "home", `"v1"`)
+		if !notMod || !errors.Is(err, server.ErrNotModified) || etag != `"v1"` {
+			t.Fatalf("expected 304 ErrNotModified, got notMod=%v etag=%q err=%v", notMod, etag, err)
+		}
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(remoteAddrs) != 3 {
+		t.Fatalf("expected 3 upstream requests, got %d", len(remoteAddrs))
+	}
+	if remoteAddrs[0] != remoteAddrs[1] || remoteAddrs[1] != remoteAddrs[2] {
+		t.Fatalf("expected HTTP/1.1 keep-alive connection reuse across 200+304s, got remoteAddrs=%v", remoteAddrs)
 	}
 }

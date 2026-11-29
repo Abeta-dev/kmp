@@ -102,7 +102,7 @@ jobs:
           cp -R docs/site/. site/
           touch site/.nojekyll
           cp llms.txt llms-full.txt site/
-          cp docs/assets/screenshots/*.png site/assets/screenshots/
+          cp docs/assets/screenshots/vertical-*.png docs/assets/screenshots/vertical-*.webp site/assets/screenshots/
           cp -R kmp/storybook/build/dist/wasmJs/productionExecutable/* site/storybook/
 
           MODULES=(

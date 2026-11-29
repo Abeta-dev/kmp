@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import dev.abeta.kmp.atoms.modifiers.applyLayoutConfig
@@ -36,10 +38,19 @@ fun UiPrice(
     val spacing = ThemeTokens.spacing
     val typography = ThemeTokens.typography
 
+    val priceDescription =
+        buildString {
+            append(atom.amountText)
+            atom.unitSuffix?.takeIf { it.isNotBlank() }?.let { append(" $it") }
+            atom.originalAmountText?.takeIf { it.isNotBlank() }?.let { append(", originally $it") }
+            atom.discountLabel?.takeIf { it.isNotBlank() }?.let { append(", $it") }
+        }
+
     FlowRow(
         modifier =
             modifier
                 .applyLayoutConfig(atom.layout)
+                .semantics(mergeDescendants = true) { contentDescription = priceDescription }
                 .testTag("price_${atom.id ?: "default"}"),
         horizontalArrangement = Arrangement.spacedBy(spacing.space8),
         verticalArrangement = Arrangement.spacedBy(spacing.space4),

@@ -8,18 +8,14 @@ import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
 import dev.abeta.kmp.network.client.HttpMethodType
-import dev.abeta.kmp.network.client.containsHeaderIgnoreCase
 import dev.abeta.kmp.network.client.elapsedSince
 import dev.abeta.kmp.network.client.extractRetryAfterMillis
 import dev.abeta.kmp.network.client.mapStatusError
-import dev.abeta.kmp.network.client.mapTransportThrowable
 import dev.abeta.kmp.network.ports.NetworkMetric
 import dev.abeta.kmp.network.ports.NetworkTelemetrySink
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
-import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
@@ -37,13 +33,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 
-private const val SSE_ACCEPT_HEADER = "text/event-stream"
-private const val SSE_CACHE_CONTROL = "no-cache"
-private const val SSE_ACCEPT_ENCODING = "identity"
-private const val HEADER_LAST_EVENT_ID = "Last-Event-ID"
-private const val BACKOFF_MULTIPLIER = 2L
-private const val MAX_BACKOFF_SHIFT = 30
 private const val MAX_SSE_LINE_BYTES: Long = 65_536L
+private const val RAPID_CLOSE_WINDOW_MS: Long = 1_000L
+private const val MAX_RAPID_RESET_BURST: Int = 3
 
 /**
  * Ktor-backed streaming [SseTransport] using `prepareGet` and incremental `ByteReadChannel.readLine()`.
@@ -72,12 +64,7 @@ class KtorSseTransport(
                         .firstOrNull { it.key.equals(HEADER_LAST_EVENT_ID, ignoreCase = true) }
                         ?.value
                         ?.takeIf { it.isNotBlank() }
-            val state =
-                SseStreamState(
-                    lastSeenEventId = initialEventId,
-                    serverRetryMillis = null,
-                )
-            var reconnectAttempts = 0
+            val state = SseStreamState(lastSeenEventId = initialEventId, serverRetryMillis = null)
             var active = true
 
             while (active) {
@@ -87,18 +74,17 @@ class KtorSseTransport(
                     }
 
                     is AttemptOutcome.StreamClosed -> {
-                        if (outcome.receivedEvents) {
-                            reconnectAttempts = 0
-                        }
+                        val backoffAttempt = state.recordStreamClosed(outcome)
                         active =
                             scheduleReconnectIfAllowed(
                                 policy = reconnectPolicy,
-                                attemptIndex = reconnectAttempts,
+                                attemptIndex = state.reconnectAttempts,
+                                delayAttemptIndex = backoffAttempt,
                                 serverRetryMillis = state.serverRetryMillis,
                                 rateLimitRetryAfterMillis = null,
                             )
                         if (active) {
-                            reconnectAttempts += 1
+                            state.reconnectAttempts += 1
                         }
                     }
 
@@ -107,12 +93,13 @@ class KtorSseTransport(
                             outcome.error.isRetryable &&
                                 scheduleReconnectIfAllowed(
                                     policy = reconnectPolicy,
-                                    attemptIndex = reconnectAttempts,
+                                    attemptIndex = state.reconnectAttempts,
+                                    delayAttemptIndex = state.reconnectAttempts,
                                     serverRetryMillis = state.serverRetryMillis,
                                     rateLimitRetryAfterMillis = outcome.retryAfterMillis,
                                 )
                         if (canRetry) {
-                            reconnectAttempts += 1
+                            state.reconnectAttempts += 1
                         } else {
                             send(AppResult.Failure(outcome.error))
                             active = false
@@ -144,7 +131,7 @@ class KtorSseTransport(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (throwable: Throwable) {
-            val error = mapTransportThrowable(spec.path, throwable)
+            val error = mapSseThrowable(spec.path, throwable)
             emitMetric(
                 url = spec.path,
                 statusCode = null,
@@ -167,26 +154,17 @@ class KtorSseTransport(
         val status = response.status
         return when {
             status == HttpStatusCode.NoContent -> {
-                emitMetric(
-                    url = requestUrl,
-                    statusCode = status.value,
-                    durationMillis = elapsedSince(clock, startedAt),
-                    isSuccess = true,
-                )
+                emitMetric(requestUrl, status.value, elapsedSince(clock, startedAt), isSuccess = true)
                 AttemptOutcome.Completed
             }
 
             !status.isSuccess() -> {
                 val retryAfterMillis = extractRetryAfterMillis(response.headers, clock.nowEpochMillis())
                 val error = mapStatusError(status, requestUrl, retryAfterMillis)
-                emitMetric(
+                failPreparedResponse(
                     url = requestUrl,
                     statusCode = status.value,
-                    durationMillis = elapsedSince(clock, startedAt),
-                    isSuccess = false,
-                    errorType = error::class.simpleName ?: error.code,
-                )
-                AttemptOutcome.Failed(
+                    startedAt = startedAt,
                     error = error,
                     retryAfterMillis = (error as? RateLimitError)?.retryAfterMillis,
                 )
@@ -200,27 +178,42 @@ class KtorSseTransport(
                         message =
                             "Expected Content-Type '$SSE_ACCEPT_HEADER' for $requestUrl, got '$actualContentType'.",
                     )
-                emitMetric(
+                failPreparedResponse(
                     url = requestUrl,
                     statusCode = status.value,
-                    durationMillis = elapsedSince(clock, startedAt),
-                    isSuccess = false,
-                    errorType = NetworkError::class.simpleName,
+                    startedAt = startedAt,
+                    error = error,
+                    retryAfterMillis = null,
                 )
-                AttemptOutcome.Failed(error = error, retryAfterMillis = null)
             }
 
             else -> {
                 val emittedCount = streamEvents(response, state)
-                emitMetric(
-                    url = requestUrl,
-                    statusCode = status.value,
-                    durationMillis = elapsedSince(clock, startedAt),
-                    isSuccess = true,
+                val durationMillis = elapsedSince(clock, startedAt)
+                emitMetric(requestUrl, status.value, durationMillis, isSuccess = true)
+                AttemptOutcome.StreamClosed(
+                    receivedEvents = emittedCount > 0,
+                    durationMillis = durationMillis,
                 )
-                AttemptOutcome.StreamClosed(receivedEvents = emittedCount > 0)
             }
         }
+    }
+
+    private fun failPreparedResponse(
+        url: String,
+        statusCode: Int,
+        startedAt: Long,
+        error: AppError,
+        retryAfterMillis: Long?,
+    ): AttemptOutcome.Failed {
+        emitMetric(
+            url = url,
+            statusCode = statusCode,
+            durationMillis = elapsedSince(clock, startedAt),
+            isSuccess = false,
+            errorType = error::class.simpleName ?: error.code,
+        )
+        return AttemptOutcome.Failed(error = error, retryAfterMillis = retryAfterMillis)
     }
 
     private fun hasEventStreamContentType(response: HttpResponse): Boolean {
@@ -251,6 +244,7 @@ class KtorSseTransport(
     private suspend fun scheduleReconnectIfAllowed(
         policy: SseReconnectPolicy,
         attemptIndex: Int,
+        delayAttemptIndex: Int,
         serverRetryMillis: Long?,
         rateLimitRetryAfterMillis: Long?,
     ): Boolean {
@@ -259,7 +253,7 @@ class KtorSseTransport(
             val delayMillis =
                 computeReconnectDelayMillis(
                     policy = policy,
-                    attemptIndex = attemptIndex,
+                    attemptIndex = delayAttemptIndex,
                     serverRetryMillis = serverRetryMillis,
                     rateLimitRetryAfterMillis = rateLimitRetryAfterMillis,
                 )
@@ -298,12 +292,34 @@ class KtorSseTransport(
     private class SseStreamState(
         var lastSeenEventId: String?,
         var serverRetryMillis: Long?,
+        var reconnectAttempts: Int = 0,
+        var consecutiveRapidCloses: Int = 0,
     ) {
         fun syncFrom(parser: SseLineParser) {
             lastSeenEventId = parser.lastEventId
             if (parser.lastRetryMillis != null) {
                 serverRetryMillis = parser.lastRetryMillis
             }
+        }
+
+        fun recordStreamClosed(outcome: AttemptOutcome.StreamClosed): Int {
+            val isLongLived = outcome.durationMillis >= RAPID_CLOSE_WINDOW_MS
+            when {
+                outcome.receivedEvents && isLongLived -> {
+                    reconnectAttempts = 0
+                    consecutiveRapidCloses = 0
+                }
+
+                outcome.receivedEvents && consecutiveRapidCloses < MAX_RAPID_RESET_BURST -> {
+                    consecutiveRapidCloses += 1
+                    reconnectAttempts = 0
+                }
+
+                else -> {
+                    consecutiveRapidCloses += 1
+                }
+            }
+            return maxOf(reconnectAttempts, (consecutiveRapidCloses - 1).coerceAtLeast(0))
         }
     }
 
@@ -312,6 +328,7 @@ class KtorSseTransport(
 
         data class StreamClosed(
             val receivedEvents: Boolean,
+            val durationMillis: Long,
         ) : AttemptOutcome
 
         data class Failed(
@@ -319,64 +336,4 @@ class KtorSseTransport(
             val retryAfterMillis: Long?,
         ) : AttemptOutcome
     }
-}
-
-private fun HttpRequestBuilder.applySseHeaders(
-    headers: Map<String, String>,
-    lastEventId: String?,
-) {
-    headers.forEach { (name, value) ->
-        if (!name.equals(HEADER_LAST_EVENT_ID, ignoreCase = true)) {
-            this.headers.remove(name)
-            header(name, value)
-        }
-    }
-    if (!headers.containsHeaderIgnoreCase(HttpHeaders.Accept)) {
-        header(HttpHeaders.Accept, SSE_ACCEPT_HEADER)
-    }
-    if (!headers.containsHeaderIgnoreCase(HttpHeaders.CacheControl)) {
-        header(HttpHeaders.CacheControl, SSE_CACHE_CONTROL)
-    }
-    if (!headers.containsHeaderIgnoreCase(HttpHeaders.AcceptEncoding)) {
-        this.headers.remove(HttpHeaders.AcceptEncoding)
-        header(HttpHeaders.AcceptEncoding, SSE_ACCEPT_ENCODING)
-    }
-    if (!lastEventId.isNullOrBlank()) {
-        this.headers.remove(HEADER_LAST_EVENT_ID)
-        header(HEADER_LAST_EVENT_ID, lastEventId)
-    }
-}
-
-internal fun computeReconnectDelayMillis(
-    policy: SseReconnectPolicy,
-    attemptIndex: Int,
-    serverRetryMillis: Long?,
-    rateLimitRetryAfterMillis: Long?,
-): Long {
-    val hinted = rateLimitRetryAfterMillis ?: serverRetryMillis
-    val computed =
-        if (hinted != null) {
-            hinted.coerceIn(0L, policy.maxDelayMillis)
-        } else {
-            exponentialBackoffMillis(policy, attemptIndex)
-        }
-    return computed
-}
-
-private fun exponentialBackoffMillis(
-    policy: SseReconnectPolicy,
-    attemptIndex: Int,
-): Long {
-    var delayMs = policy.initialDelayMillis
-    if (delayMs > 0L) {
-        repeat(attemptIndex.coerceAtMost(MAX_BACKOFF_SHIFT)) {
-            delayMs =
-                if (delayMs > policy.maxDelayMillis / BACKOFF_MULTIPLIER) {
-                    policy.maxDelayMillis
-                } else {
-                    delayMs * BACKOFF_MULTIPLIER
-                }
-        }
-    }
-    return delayMs.coerceAtMost(policy.maxDelayMillis)
 }

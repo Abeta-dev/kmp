@@ -9,11 +9,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 
 private const val DEFAULT_WATCH_BASE_URL = "http://localhost:8080"
+
+/** Cancellation callback returned by [WatchCompanionHostHolder] observation and load APIs. */
+typealias WatchCancelHandle = () -> Unit
 
 /**
  * Lifecycle holder for Apple Watch (`AbetaWatchKit`) and companion iOS WatchConnectivity clients.
@@ -31,12 +35,36 @@ class WatchCompanionHostHolder(
      * [onChange] for every emitted [WatchUiState]. Returns a cancellation handle.
      */
     fun observeUiState(onChange: (WatchUiState) -> Unit): () -> Unit {
+        val noOpComplete: () -> Unit = {}
+        return observeUiState(onChange = onChange, onComplete = noOpComplete)
+    }
+
+    /**
+     * Collects [WatchCompanionController.uiState] on an internal coroutine scope, invoking
+     * [onChange] for every emitted [WatchUiState] and guaranteeing [onComplete] runs once
+     * when observation ends or [close] cancels the scope. Returns a cancellation handle.
+     */
+    fun observeUiState(
+        onChange: (WatchUiState) -> Unit,
+        onComplete: () -> Unit,
+    ): WatchCancelHandle {
+        val completed = MutableStateFlow(false)
+        val completeOnce: () -> Unit = {
+            if (completed.compareAndSet(expect = false, update = true)) {
+                onComplete()
+            }
+        }
         val job =
             observationScope.launch {
-                controller.uiState.collect { state ->
-                    onChange(state)
+                try {
+                    controller.uiState.collect { state ->
+                        onChange(state)
+                    }
+                } finally {
+                    completeOnce()
                 }
             }
+        job.invokeOnCompletion { completeOnce() }
         return { job.cancel() }
     }
 
@@ -50,6 +78,23 @@ class WatchCompanionHostHolder(
                 controller.observeConnectivity()
             }
         return { job.cancel() }
+    }
+
+    /** Starts loading [screenId] and returns a cancellation handle bound to that specific load job. */
+    fun startLoadScreen(screenId: String): WatchCancelHandle {
+        val job = controller.loadScreen(screenId)
+        return { job.cancel() }
+    }
+
+    /** Starts refreshing the active screen and returns a cancellation handle bound to that specific refresh job. */
+    fun startRefresh(): WatchCancelHandle {
+        val job = controller.refresh()
+        return { job.cancel() }
+    }
+
+    /** Cancels the currently active screen load job, if any. */
+    fun cancelActiveLoad() {
+        controller.cancelActiveLoad()
     }
 
     /** Cancels observation scopes, cancels host coroutines, and releases the isolated Koin graph. */

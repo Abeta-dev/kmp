@@ -8,8 +8,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
@@ -69,6 +71,7 @@ val LocalSizingTokens: ProvidableCompositionLocal<SizingTokens> =
 /**
  * Bundled design-system token configuration passed into [DesignTheme].
  */
+@Immutable
 data class DesignTokenBundle(
     val colors: ColorTokens = LightColorTokens,
     val typography: TypographyTokens = DefaultTypographyTokens,
@@ -152,8 +155,8 @@ fun DesignTheme(
         ),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = tokens.colors.toMaterialColorScheme()
-    val materialTypography = tokens.typography.toMaterialTypography()
+    val colorScheme = remember(tokens.colors) { tokens.colors.toMaterialColorScheme() }
+    val materialTypography = remember(tokens.typography) { tokens.typography.toMaterialTypography() }
 
     CompositionLocalProvider(
         LocalColorTokens provides tokens.colors,

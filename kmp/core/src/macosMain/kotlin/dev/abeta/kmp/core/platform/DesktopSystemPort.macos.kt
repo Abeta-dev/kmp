@@ -42,11 +42,11 @@ internal class MacOsDesktopSystemPort : DesktopSystemPort {
 
     override suspend fun updateTrayState(state: DesktopTrayState): AppResult<Unit> {
         _trayState.value = state
-        val app = NSApp
-        if (app != null) {
-            app.dockTile.setBadgeLabel(resolveMacOsTrayBadgeLabel(state))
+        val label = resolveMacOsTrayBadgeLabel(state)
+        return withAppleMainThread {
+            NSApp?.dockTile?.setBadgeLabel(label)
+            AppResult.Success(Unit)
         }
-        return AppResult.Success(Unit)
     }
 
     override suspend fun openOsSettings(section: OsSettingsSection): AppResult<Unit> {
@@ -54,41 +54,51 @@ internal class MacOsDesktopSystemPort : DesktopSystemPort {
         val nsUrl =
             NSURL.URLWithString(uri)
                 ?: return AppResult.Failure(UnexpectedError(message = "Invalid macOS settings URI: $uri"))
-        return if (NSWorkspace.sharedWorkspace.openURL(nsUrl)) {
-            AppResult.Success(Unit)
-        } else {
-            AppResult.Failure(
-                UnexpectedError(message = "NSWorkspace failed to open macOS System Settings for $section."),
-            )
+        return withAppleMainThread {
+            if (NSWorkspace.sharedWorkspace.openURL(nsUrl)) {
+                AppResult.Success(Unit)
+            } else {
+                AppResult.Failure(
+                    UnexpectedError(message = "NSWorkspace failed to open macOS System Settings for $section."),
+                )
+            }
         }
     }
 
     override suspend fun setBadgeCount(count: Int): AppResult<Unit> {
-        val app =
-            NSApp
-                ?: return AppResult.Failure(
+        val label = if (count > 0) count.toString() else null
+        return withAppleMainThread {
+            val app = NSApp
+            if (app == null) {
+                AppResult.Failure(
                     ForbiddenError(
                         resource = "desktop_system",
                         message = "AppKit NSApplication is not active in this headless macOS process.",
                     ),
                 )
-        val label = if (count > 0) count.toString() else null
-        app.dockTile.setBadgeLabel(label)
-        return AppResult.Success(Unit)
+            } else {
+                app.dockTile.setBadgeLabel(label)
+                AppResult.Success(Unit)
+            }
+        }
     }
 
     override suspend fun requestUserAttention(critical: Boolean): AppResult<Unit> {
-        val app =
-            NSApp
-                ?: return AppResult.Failure(
+        val requestType = if (critical) NSCriticalRequest else NSInformationalRequest
+        return withAppleMainThread {
+            val app = NSApp
+            if (app == null) {
+                AppResult.Failure(
                     ForbiddenError(
                         resource = "desktop_system",
                         message = "AppKit NSApplication is not active in this headless macOS process.",
                     ),
                 )
-        val requestType = if (critical) NSCriticalRequest else NSInformationalRequest
-        app.requestUserAttention(requestType)
-        return AppResult.Success(Unit)
+            } else {
+                app.requestUserAttention(requestType)
+                AppResult.Success(Unit)
+            }
+        }
     }
 }
 

@@ -111,7 +111,7 @@ fun ControlsAndDataAtomsStory(onAction: (ActionRef) -> Unit) {
         SkeletonShowcaseCard()
         JsonContractPreviewCard(
             title = "SwitchAtom Wire JSON",
-            jsonText = SduiJson.encodeToString(SwitchAtom.serializer(), switchAtom),
+            jsonText = remember(switchAtom) { SduiJson.encodeToString(SwitchAtom.serializer(), switchAtom) },
         )
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -151,6 +152,7 @@ internal class CarouselSnippetRenderer(
                 itemsIndexed(
                     items = model.items,
                     key = { index, _ -> itemKeys[index] },
+                    contentType = { _, child -> child.snippetType },
                 ) { index, child ->
                     Box(modifier = Modifier.width(itemWidth)) {
                         CompositionLocalProvider(
@@ -200,6 +202,7 @@ internal class GridSnippetRenderer(
                 widthClass = ThemeTokens.adaptiveMetrics.widthClass,
             )
         val gridSpacing = (model.spacingDp ?: DEFAULT_GRID_SPACING_DP).coerceAtLeast(0).dp
+        val itemKeys = remember(model.items) { buildUniqueSnippetKeys(model.items) }
         val rows = model.items.chunked(columns)
 
         Column(
@@ -215,17 +218,20 @@ internal class GridSnippetRenderer(
                     horizontalArrangement = Arrangement.spacedBy(gridSpacing),
                 ) {
                     rowItems.forEachIndexed { colIndex, child ->
-                        Box(modifier = Modifier.weight(1f)) {
-                            CompositionLocalProvider(
-                                LocalMotionStaggerIndex provides (rowIndex * columns + colIndex),
-                                LocalSnippetDepth provides depth + 1,
-                            ) {
-                                registry.Render(
-                                    envelope = child,
-                                    formValues = formValues,
-                                    onFormValueChange = onFormValueChange,
-                                    onAction = onAction,
-                                )
+                        val flatIndex = rowIndex * columns + colIndex
+                        key(itemKeys[flatIndex]) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                CompositionLocalProvider(
+                                    LocalMotionStaggerIndex provides flatIndex,
+                                    LocalSnippetDepth provides depth + 1,
+                                ) {
+                                    registry.Render(
+                                        envelope = child,
+                                        formValues = formValues,
+                                        onFormValueChange = onFormValueChange,
+                                        onAction = onAction,
+                                    )
+                                }
                             }
                         }
                     }
@@ -334,12 +340,14 @@ internal class TabsSnippetRenderer(
                 tabs.size >= SCROLLABLE_TABS_MIN_COUNT
         val tabItems: @Composable () -> Unit = {
             tabs.forEachIndexed { index, tab ->
-                TabItemButton(
-                    tab = tab,
-                    selected = index == activeIndex,
-                    onClick = { onSelectTab(index) },
-                    onAction = onAction,
-                )
+                key(tab.id.ifBlank { index }) {
+                    TabItemButton(
+                        tab = tab,
+                        selected = index == activeIndex,
+                        onClick = { onSelectTab(index) },
+                        onAction = onAction,
+                    )
+                }
             }
         }
         if (useScrollable) {
@@ -404,17 +412,20 @@ internal class TabsSnippetRenderer(
         onAction: (ActionRef) -> Unit,
     ) {
         val spacing = ThemeTokens.spacing
+        val snippetKeys = remember(snippets) { buildUniqueSnippetKeys(snippets) }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing.space8),
         ) {
-            snippets.forEach { child ->
-                registry.Render(
-                    envelope = child,
-                    formValues = formValues,
-                    onFormValueChange = onFormValueChange,
-                    onAction = onAction,
-                )
+            snippets.forEachIndexed { index, child ->
+                key(snippetKeys[index]) {
+                    registry.Render(
+                        envelope = child,
+                        formValues = formValues,
+                        onFormValueChange = onFormValueChange,
+                        onAction = onAction,
+                    )
+                }
             }
         }
     }
@@ -543,17 +554,20 @@ internal class AccordionSnippetRenderer(
         onAction: (ActionRef) -> Unit,
     ) {
         val spacing = ThemeTokens.spacing
+        val snippetKeys = remember(snippets) { buildUniqueSnippetKeys(snippets) }
         Column(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.space4),
             verticalArrangement = Arrangement.spacedBy(spacing.space8),
         ) {
-            snippets.forEach { child ->
-                registry.Render(
-                    envelope = child,
-                    formValues = formValues,
-                    onFormValueChange = onFormValueChange,
-                    onAction = onAction,
-                )
+            snippets.forEachIndexed { index, child ->
+                key(snippetKeys[index]) {
+                    registry.Render(
+                        envelope = child,
+                        formValues = formValues,
+                        onFormValueChange = onFormValueChange,
+                        onAction = onAction,
+                    )
+                }
             }
         }
     }

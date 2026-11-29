@@ -9,14 +9,19 @@ private class MacOsClipboardPort : ClipboardPort {
         text: String,
         label: String?,
     ): AppResult<Unit> {
-        val pasteboard = NSPasteboard.generalPasteboard
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType = NSPasteboardTypeString)
+        postOnAppleMainThread {
+            val pasteboard = NSPasteboard.generalPasteboard
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType = NSPasteboardTypeString)
+        }
         return AppResult.Success(Unit)
     }
 
     override fun readText(): AppResult<String?> {
-        val value = NSPasteboard.generalPasteboard.stringForType(NSPasteboardTypeString)
+        val value =
+            runOnAppleMainThreadSync {
+                NSPasteboard.generalPasteboard.stringForType(NSPasteboardTypeString)
+            }
         return AppResult.Success(value)
     }
 }

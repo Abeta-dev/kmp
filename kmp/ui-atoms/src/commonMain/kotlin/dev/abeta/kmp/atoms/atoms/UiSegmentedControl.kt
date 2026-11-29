@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
@@ -195,6 +196,7 @@ private fun UiSegmentCell(
     Box(
         modifier =
             modifier
+                .minimumInteractiveComponentSize()
                 .heightIn(min = SEGMENT_MIN_HEIGHT_DP.dp)
                 .testTag("segment_${fieldId}_${option.id}")
                 .clip(pillShape)

@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonElement
 private const val MAX_TRAVERSAL_DEPTH = 6
 private const val SECONDS_PER_MINUTE = 60
 private const val MAX_SUBTITLE_PARTS = 2
+private const val FIRST_COLLISION_SUFFIX = 2
 
 /**
  * Pure mapper converting full SDUI [PageResponse] documents into glanceable [WatchGlancePage] models
@@ -50,14 +51,40 @@ class WatchScreenMapper(
         page.snippets.forEach { envelope ->
             appendSnippet(envelope = envelope, metrics = metrics, cards = cards, depth = 0)
         }
+        val seenIds = mutableSetOf<String>()
+        val uniqueMetrics =
+            metrics.map { metric ->
+                val uniqueId = disambiguateId(rawId = metric.id, fallbackPrefix = "metric", seenIds = seenIds)
+                if (uniqueId == metric.id) metric else metric.copy(id = uniqueId)
+            }
+        val uniqueCards =
+            cards.map { card ->
+                val uniqueId = disambiguateId(rawId = card.id, fallbackPrefix = "card", seenIds = seenIds)
+                if (uniqueId == card.id) card else card.copy(id = uniqueId)
+            }
         val title = page.title?.takeIf { it.isNotBlank() } ?: page.toolbar?.title?.text ?: page.pageId
         return WatchGlancePage(
             pageId = page.pageId,
             title = title,
             isOffline = isOffline,
-            metrics = metrics.toList(),
-            cards = cards.toList(),
+            metrics = uniqueMetrics,
+            cards = uniqueCards,
         )
+    }
+
+    private fun disambiguateId(
+        rawId: String,
+        fallbackPrefix: String,
+        seenIds: MutableSet<String>,
+    ): String {
+        val base = rawId.trim().ifEmpty { fallbackPrefix }
+        if (seenIds.add(base)) return base
+        var suffix = FIRST_COLLISION_SUFFIX
+        while (true) {
+            val candidate = "${base}_$suffix"
+            if (seenIds.add(candidate)) return candidate
+            suffix += 1
+        }
     }
 
     @Suppress("CyclomaticComplexMethod")

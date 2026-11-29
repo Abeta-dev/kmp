@@ -2,6 +2,7 @@ package infra
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
@@ -13,9 +14,10 @@ import (
 )
 
 const (
-	maxBatchDepth        = 5
-	maxTotalBatchActions = 50
-	maxExecutorStateKeys = 512
+	maxBatchDepth          = 5
+	maxTotalBatchActions   = 50
+	maxExecutorStateKeys   = 512
+	maxSaveStateValueBytes = 16 << 10
 )
 
 // DefaultActionExecutor executes SDUI actions in-process and manages
@@ -164,6 +166,13 @@ func (e *DefaultActionExecutor) executeWithBudget(
 		}
 		if p.Key == "" {
 			return res, apperror.BadRequest("save_state.key must not be empty")
+		}
+		rawVal, marshalErr := json.Marshal(p.Value)
+		if marshalErr != nil {
+			return res, apperror.BadRequest("save_state.value must be JSON serializable")
+		}
+		if len(rawVal) > maxSaveStateValueBytes {
+			return res, apperror.BadRequest(fmt.Sprintf("save_state.value exceeds maximum allowed size of %d bytes", maxSaveStateValueBytes))
 		}
 		stored := cloneStateValue(p.Value)
 		e.setStateBounded(p.Key, stored)
@@ -354,8 +363,14 @@ func (e *DefaultActionExecutor) setStateBounded(key string, val any) {
 	}
 	for len(e.state) >= maxExecutorStateKeys && len(e.stateOrder) > 0 {
 		oldest := e.stateOrder[0]
+		e.stateOrder[0] = ""
 		e.stateOrder = e.stateOrder[1:]
 		delete(e.state, oldest)
+	}
+	if cap(e.stateOrder) > maxExecutorStateKeys*2 && len(e.stateOrder) <= maxExecutorStateKeys {
+		compacted := make([]string, len(e.stateOrder), maxExecutorStateKeys)
+		copy(compacted, e.stateOrder)
+		e.stateOrder = compacted
 	}
 	e.state[key] = val
 	e.stateOrder = append(e.stateOrder, key)
@@ -370,7 +385,9 @@ func (e *DefaultActionExecutor) deleteState(key string) {
 	delete(e.state, key)
 	for i, k := range e.stateOrder {
 		if k == key {
-			e.stateOrder = append(e.stateOrder[:i], e.stateOrder[i+1:]...)
+			copy(e.stateOrder[i:], e.stateOrder[i+1:])
+			e.stateOrder[len(e.stateOrder)-1] = ""
+			e.stateOrder = e.stateOrder[:len(e.stateOrder)-1]
 			break
 		}
 	}

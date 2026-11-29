@@ -1,6 +1,6 @@
 # Go BFF Integration Guide (`bff/`)
 
-The `bff/` directory houses the **Go 1.26.0** SDUI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.9.0`). It produces `v1` JSON payloads and SSE delta streams consumed directly by KMP `sdui-layout` (`RemoteScreenRepository`, `CachedScreenRepository`, `RemoteApiCallExecutor`, `RemoteBffAnalyticsTracker`), `watch-companion` (`RemoteWatchPageSource`, `WatchRemoteApiCallExecutor`), and `network` (`KtorHttpTransport`, `KtorSseTransport`), built on **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.4.0`**.
+The `bff/` directory houses the **Go 1.26.0** SDUI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`). It produces `v1` JSON payloads and SSE delta streams consumed directly by KMP `sdui-layout` (`RemoteScreenRepository`, `CachedScreenRepository`, `RemoteApiCallExecutor`, `RemoteBffAnalyticsTracker`), `watch-companion` (`RemoteWatchPageSource`, `WatchRemoteApiCallExecutor`), and `network` (`KtorHttpTransport`, `KtorSseTransport`), built on **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.4.0`**.
 
 ---
 
@@ -16,7 +16,7 @@ bff/
 │   ├── handler/         # Gin router (router.go), stream SSE handler (stream.go), caching/compression wiring delegating to pkg/sdui/server, OpenAPI 3.1 + Scalar docs (openapi.go)
 │   └── infra/           # InMemoryScreenRepository (12 built-in screens), DefaultActionExecutor (18 actions), StaticTokenCatalogProvider, InMemoryAnalyticsStore, 11 golden tests
 ├── pkg/
-│   └── sdui/            # 8 exportable Go packages (bff@v0.9.0):
+│   └── sdui/            # 8 exportable Go packages (bff@v0.10.0):
 │       ├── actions/     # ActionType (18 types), ActionTrigger, ValidationRule, OverlayPresentation, FeedbackEffect
 │       ├── analytics/   # Batch event ingestion & summary models
 │       ├── atoms/       # 29 Wire Atoms (incl. MediaPagerAtom, CountdownAtom.ExpiresAtEpochMs, & 12 extended_atoms.go), MotionSpec & 7 MotionLoopEffects, LayoutConfig, token refs
@@ -36,14 +36,14 @@ flowchart LR
     H["internal/handler\n(Gin + pkg/sdui/server Compression/ETag/CORS/JWT + SSE + OpenAPI + /manifest + /orders/express + /pay/transfer + /analytics)"] --> U["internal/usecase\n(ScreenService, ActionService, CatalogService, AnalyticsService, Stream)"]
     U --> D["internal/domain\n(Pure Ports & Models)"]
     I["internal/infra\n(InMemoryScreenRepository 12 Screens, DefaultActionExecutor 18 Actions, StaticTokenCatalogProvider, AnalyticsStore)"] -. "implements" .-> D
-    U --> S["pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming} (bff@v0.9.0)"]
+    U --> S["pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming} (bff@v0.10.0)"]
     I --> S
     H --> S
 ```
 
 - `internal/domain` depends on **nothing** HTTP- or framework-related (enforced by `bff/internal/domain/arch_test.go`).
 - `internal/usecase` orchestrates validation, manifest versioning, analytics aggregation, SSE stream patches, and business rules over `internal/domain` ports.
-- `internal/infra` provides concrete adapters: `InMemoryScreenRepository` serving **12 built-in screens** (`home`, `catalog`, `containers`, `profile`, `form-demo`, `fresh-home`, `store-home`, `watch-status`, `pay-home`, `pay-transfer`, `pay-cards`, `pay-receipt`) — while the full 7-in-1 Super-App vertical demos (`bites-home`, `pulse-home`, `mart-home`, `spark-deck`, `trade-home`) live in `kmp/sample-app`, `kmp/storybook`, and sibling `Abeta-dev/sdui-bff` importing `bff@v0.9.0`; `DefaultActionExecutor` supporting all **18 action types** plus `POST /api/v1/orders/express` and `POST /api/v1/pay/transfer`; `StaticTokenCatalogProvider`; and `InMemoryAnalyticsStore`.
+- `internal/infra` provides concrete adapters: `InMemoryScreenRepository` serving **12 built-in screens** (`home`, `catalog`, `containers`, `profile`, `form-demo`, `fresh-home`, `store-home`, `watch-status`, `pay-home`, `pay-transfer`, `pay-cards`, `pay-receipt`) — while the full 7-in-1 Super-App vertical demos (`bites-home`, `pulse-home`, `mart-home`, `spark-deck`, `trade-home`) live in `kmp/sample-app`, `kmp/storybook`, and sibling `Abeta-dev/sdui-bff` importing `bff@v0.10.0`; `DefaultActionExecutor` supporting all **18 action types** plus `POST /api/v1/orders/express` and `POST /api/v1/pay/transfer`; `StaticTokenCatalogProvider`; and `InMemoryAnalyticsStore`.
 - `internal/handler` wires Gin (`router.go`) with **`pkg/sdui/server`** and **`github.com/abeta-dev/go-libs@v0.4.0`** middlewares, SSE delta streaming (`stream.go`), and OpenAPI 3.1 / Scalar UI (`openapi.go`).
 
 ---

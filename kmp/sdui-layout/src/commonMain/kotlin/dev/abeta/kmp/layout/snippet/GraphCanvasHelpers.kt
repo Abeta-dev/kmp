@@ -3,7 +3,6 @@ package dev.abeta.kmp.layout.snippet
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import dev.abeta.kmp.contracts.ActionRef
-import dev.abeta.kmp.contracts.GraphCanvasSnippetData
 import dev.abeta.kmp.contracts.GraphNodeSpec
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -199,6 +198,23 @@ internal fun computeArrowheadWings(
     return leftWing to rightWing
 }
 
+@Suppress("LongParameterList")
+internal fun resolveNodeScreenCenter(
+    node: GraphNodeSpec,
+    nodePositions: Map<String, Offset>,
+    nodeSizes: Map<String, IntSize>,
+    zoom: Float,
+    panPx: Offset,
+    density: Float,
+): Offset {
+    val worldPos = nodePositions[node.nodeId] ?: Offset(node.x, node.y)
+    val topLeft = worldToViewportPx(worldPos, zoom, panPx, density)
+    val measured = nodeSizes[node.nodeId]
+    val widthPx = (measured?.width?.toFloat() ?: (DEFAULT_GRAPH_NODE_WIDTH_DP * density)) * zoom
+    val heightPx = (measured?.height?.toFloat() ?: (DEFAULT_GRAPH_NODE_HEIGHT_DP * density)) * zoom
+    return Offset(topLeft.x + widthPx / 2f, topLeft.y + heightPx / 2f)
+}
+
 /**
  * Computes viewport pixel centers for every node in [nodes] using measured sizes when available
  * and default node dimensions prior to first layout.
@@ -213,45 +229,5 @@ internal fun resolveNodeScreenCenters(
     density: Float,
 ): Map<String, Offset> =
     nodes.associate { node ->
-        val worldPos = nodePositions[node.nodeId] ?: Offset(node.x, node.y)
-        val topLeft = worldToViewportPx(worldPos, zoom, panPx, density)
-        val measured = nodeSizes[node.nodeId]
-        val widthPx = (measured?.width?.toFloat() ?: (DEFAULT_GRAPH_NODE_WIDTH_DP * density)) * zoom
-        val heightPx = (measured?.height?.toFloat() ?: (DEFAULT_GRAPH_NODE_HEIGHT_DP * density)) * zoom
-        node.nodeId to Offset(topLeft.x + widthPx / 2f, topLeft.y + heightPx / 2f)
+        node.nodeId to resolveNodeScreenCenter(node, nodePositions, nodeSizes, zoom, panPx, density)
     }
-
-@Suppress("LongParameterList")
-internal fun applyViewportTransform(
-    model: GraphCanvasSnippetData,
-    currentZoom: Float,
-    currentPanPx: Offset,
-    centroid: Offset,
-    panDelta: Offset,
-    zoomFactor: Float,
-): Pair<Float, Offset> {
-    var nextPan = if (model.allowPan) currentPanPx + panDelta else currentPanPx
-    var nextZoom = currentZoom
-    val canZoom = model.allowZoom && zoomFactor.isFinite() && zoomFactor > 0f
-    if (canZoom && zoomFactor != 1f) {
-        val clamped = clampGraphZoom(currentZoom * zoomFactor, model.minZoom, model.maxZoom)
-        if (clamped != currentZoom) {
-            nextPan = computeZoomedPan(nextPan, centroid, currentZoom, clamped)
-            nextZoom = clamped
-        }
-    }
-    return nextZoom to nextPan
-}
-
-internal fun computeToolbarZoom(
-    model: GraphCanvasSnippetData,
-    currentZoom: Float,
-    currentPanPx: Offset,
-    viewportSize: IntSize,
-    stepDelta: Float,
-): Pair<Float, Offset> {
-    val newZoom = clampGraphZoom(currentZoom + stepDelta, model.minZoom, model.maxZoom)
-    if (newZoom == currentZoom) return currentZoom to currentPanPx
-    val pivot = Offset(viewportSize.width / 2f, viewportSize.height / 2f)
-    return newZoom to computeZoomedPan(currentPanPx, pivot, currentZoom, newZoom)
-}

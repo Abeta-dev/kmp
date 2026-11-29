@@ -81,6 +81,17 @@ fun formatRatingSummary(
     return if (reviewCount != null) "$score ($reviewCount)" else score
 }
 
+private fun buildRatingDescription(
+    atom: RatingAtom,
+    currentRating: Float,
+    maxStars: Int,
+): String =
+    buildString {
+        atom.label?.takeIf { it.isNotBlank() }?.let { append("$it, ") }
+        append("Rated ${formatRatingSummary(currentRating, null)} out of $maxStars stars")
+        atom.reviewCount?.let { count -> append(", $count reviews") }
+    }
+
 /**
  * Stateless display or interactive star rating UI atom rendered from a [RatingAtom] contract.
  */
@@ -103,11 +114,13 @@ fun UiRating(
     val starSize = atom.starSizeDp.coerceIn(MIN_STAR_SIZE_DP, MAX_STAR_SIZE_DP).dp
     val ratingKey = atom.id ?: atom.fieldId ?: "default"
     val showSummary = currentRating > EMPTY_STAR_FILL || atom.reviewCount != null
+    val ratingDescription = buildRatingDescription(atom, currentRating, maxStars)
 
     Row(
         modifier =
             modifier
                 .applyLayoutConfig(atom.layout)
+                .semantics(mergeDescendants = true) { contentDescription = ratingDescription }
                 .testTag("rating_$ratingKey"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.space8),

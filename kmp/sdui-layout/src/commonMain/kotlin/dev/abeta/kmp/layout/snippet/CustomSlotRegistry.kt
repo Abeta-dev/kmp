@@ -2,7 +2,7 @@ package dev.abeta.kmp.layout.snippet
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import dev.abeta.kmp.contracts.ActionRef
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -71,6 +71,13 @@ class CustomSlotRegistry private constructor(
     /** Creates a mutable [Builder] initialized with this registry's entries. */
     fun toBuilder(): Builder = Builder(renderers)
 
+    override fun equals(other: Any?): Boolean {
+        val sameReference = this === other
+        return sameReference || (other is CustomSlotRegistry && renderers == other.renderers)
+    }
+
+    override fun hashCode(): Int = renderers.hashCode()
+
     /** Mutable builder for constructing an immutable [CustomSlotRegistry] snapshot. */
     class Builder internal constructor(
         initial: Map<String, CustomSlotRenderer> = emptyMap(),
@@ -105,4 +112,4 @@ class CustomSlotRegistry private constructor(
  * renderers without altering the [SnippetRenderer.Render] interface contract.
  */
 val LocalCustomSlotRegistry: ProvidableCompositionLocal<CustomSlotRegistry> =
-    staticCompositionLocalOf { CustomSlotRegistry.Empty }
+    compositionLocalOf { CustomSlotRegistry.Empty }

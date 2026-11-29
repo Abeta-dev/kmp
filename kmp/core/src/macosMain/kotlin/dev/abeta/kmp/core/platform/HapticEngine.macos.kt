@@ -6,6 +6,8 @@ import platform.AppKit.NSHapticFeedbackPatternAlignment
 import platform.AppKit.NSHapticFeedbackPatternGeneric
 import platform.AppKit.NSHapticFeedbackPatternLevelChange
 import platform.AppKit.NSHapticFeedbackPerformanceTimeNow
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 
 private class MacOsHapticEngine : HapticEngine {
     override fun perform(style: HapticStyle): AppResult<Unit> {
@@ -23,10 +25,12 @@ private class MacOsHapticEngine : HapticEngine {
                     NSHapticFeedbackPatternLevelChange
                 }
             }
-        NSHapticFeedbackManager.defaultPerformer.performFeedbackPattern(
-            pattern = pattern,
-            performanceTime = NSHapticFeedbackPerformanceTimeNow,
-        )
+        dispatch_async(dispatch_get_main_queue()) {
+            NSHapticFeedbackManager.defaultPerformer.performFeedbackPattern(
+                pattern = pattern,
+                performanceTime = NSHapticFeedbackPerformanceTimeNow,
+            )
+        }
         return AppResult.Success(Unit)
     }
 }

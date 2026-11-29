@@ -63,8 +63,8 @@ class NudgeAndComposedRenderersTest {
     fun marqueeVelocityCopyCountAndOrderTrackerProgressResolveDeterministically() {
         assertEquals(3, resolveMarqueeCopyCount(containerWidthPx = 0, cycleWidthPx = 200))
         assertEquals(3, resolveMarqueeCopyCount(containerWidthPx = 400, cycleWidthPx = 400))
-        assertEquals(10, resolveMarqueeCopyCount(containerWidthPx = 1600, cycleWidthPx = 200))
-        assertEquals(24, resolveMarqueeCopyCount(containerWidthPx = 10_000, cycleWidthPx = 50))
+        assertEquals(4, resolveMarqueeCopyCount(containerWidthPx = 1600, cycleWidthPx = 200))
+        assertEquals(4, resolveMarqueeCopyCount(containerWidthPx = 10_000, cycleWidthPx = 50))
         assertEquals(48, resolveMarqueeVelocityDpPerSec(0))
         assertEquals(12, resolveMarqueeVelocityDpPerSec(4))
         assertEquals(240, resolveMarqueeVelocityDpPerSec(999))

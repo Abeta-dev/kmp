@@ -2,25 +2,31 @@ package dev.abeta.kmp.network
 
 import dev.abeta.kmp.core.error.NetworkError
 import dev.abeta.kmp.core.error.NotFoundError
+import dev.abeta.kmp.core.error.SerializationError
 import dev.abeta.kmp.core.error.UnauthorizedError
 import dev.abeta.kmp.core.result.AppResult
+import dev.abeta.kmp.core.time.MutableClock
 import dev.abeta.kmp.network.client.HttpClientFactory
 import dev.abeta.kmp.network.config.NetworkConfig
 import dev.abeta.kmp.network.config.RetryPolicy
 import dev.abeta.kmp.network.ports.NetworkMetric
 import dev.abeta.kmp.network.ports.NetworkTelemetrySink
 import dev.abeta.kmp.network.sse.KtorSseTransport
+import dev.abeta.kmp.network.sse.MIN_RECONNECT_DELAY_MS
 import dev.abeta.kmp.network.sse.SseEvent
 import dev.abeta.kmp.network.sse.SseLineParser
 import dev.abeta.kmp.network.sse.SseReconnectPolicy
+import dev.abeta.kmp.network.sse.computeReconnectDelayMillis
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -392,5 +398,88 @@ class SseTransportTest {
                 listOf("ok-1", "ok-2", "ok-3"),
                 results.map { assertIs<AppResult.Success<SseEvent>>(it).value.data },
             )
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun sseEnforcesMinimumReconnectDelayFloorOnZeroServerRetryAndCapsRapidCloseLoop() =
+        runTest {
+            assertEquals(
+                MIN_RECONNECT_DELAY_MS,
+                computeReconnectDelayMillis(
+                    policy = SseReconnectPolicy(),
+                    attemptIndex = 0,
+                    serverRetryMillis = 0L,
+                    rateLimitRetryAfterMillis = null,
+                ),
+            )
+
+            var calls = 0
+            val spinEngine =
+                MockEngine {
+                    calls += 1
+                    respond(
+                        content = "id: $calls\nretry: 0\ndata: ping-$calls\n\n",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "text/event-stream"),
+                    )
+                }
+            val transport =
+                KtorSseTransport(
+                    httpClient = HttpClientFactory.create(config = testConfig(), engine = spinEngine),
+                    clock = MutableClock(1_000L),
+                )
+
+            val startTime = currentTime
+            val results =
+                transport
+                    .connect(
+                        path = "/v1/rapid-spin",
+                        reconnectPolicy =
+                            SseReconnectPolicy(
+                                enabled = true,
+                                maxReconnectAttempts = 2,
+                                initialDelayMillis = 250L,
+                                maxDelayMillis = 2_000L,
+                            ),
+                    ).toList()
+
+            val elapsed = currentTime - startTime
+            assertTrue(calls in 2..6, "Expected rapid close loop to terminate cleanly, got $calls calls")
+            assertEquals(calls, results.size)
+            assertTrue(
+                elapsed >= (calls - 1) * MIN_RECONNECT_DELAY_MS,
+                "Expected >= ${(calls - 1) * MIN_RECONNECT_DELAY_MS}ms virtual delay for retry: 0, got ${elapsed}ms",
+            )
+        }
+
+    @Test
+    fun sseMapsOversizedFrameToNonRetryableSerializationErrorWithoutRetrying() =
+        runTest {
+            var calls = 0
+            val oversizedLine = "data: " + "x".repeat(70_000) + "\n\n"
+            val engine =
+                MockEngine {
+                    calls += 1
+                    respond(
+                        content = oversizedLine,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "text/event-stream"),
+                    )
+                }
+            val transport =
+                KtorSseTransport(httpClient = HttpClientFactory.create(config = testConfig(), engine = engine))
+
+            val results =
+                transport
+                    .connect(
+                        path = "/v1/oversized",
+                        reconnectPolicy = SseReconnectPolicy(enabled = true, maxReconnectAttempts = 3),
+                    ).toList()
+
+            assertEquals(1, calls)
+            assertEquals(1, results.size)
+            val failure = assertIs<AppResult.Failure>(results.single())
+            assertIs<SerializationError>(failure.error)
         }
 }

@@ -1,18 +1,18 @@
 [versions]
-kmpBom = "0.8.0"
-kmpDependencies = "0.8.0"
+kmpBom = "0.9.0"
+kmpDependencies = "0.9.0"
 
-core = "0.8.0"
-state = "0.8.0"
-analytics = "0.8.0"
-database = "0.8.0"
-designTokens = "0.8.0"
-sduiContracts = "0.8.0"
-uiAtoms = "0.8.0"
-actionEngine = "0.8.0"
-network = "0.8.0"
-sduiLayout = "0.8.0"
-watchCompanion = "0.8.0"
+core = "0.9.0"
+state = "0.9.0"
+analytics = "0.9.0"
+database = "0.9.0"
+designTokens = "0.9.0"
+sduiContracts = "0.9.0"
+uiAtoms = "0.9.0"
+actionEngine = "0.9.0"
+network = "0.9.0"
+sduiLayout = "0.9.0"
+watchCompanion = "0.9.0"
 
 [libraries]
 kmp-bom = { group = "io.github.abeta-dev", name = "bom", version.ref = "kmpBom" }

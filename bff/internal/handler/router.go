@@ -5,12 +5,15 @@ package handler
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -19,11 +22,13 @@ import (
 	"github.com/abeta-dev/go-libs/ginmw"
 	"github.com/abeta-dev/go-libs/health"
 	"github.com/abeta-dev/go-libs/logger"
+	"github.com/abeta-dev/go-libs/ratelimit"
 	"github.com/abeta-dev/kmp/bff/internal/domain"
 	"github.com/abeta-dev/kmp/bff/internal/usecase"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/actions"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/analytics"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/server"
+	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
 	"github.com/gin-gonic/gin"
 )
 
@@ -44,6 +49,7 @@ type RouterConfig struct {
 	AnalyticsService  *usecase.AnalyticsService
 	StreamProvider    server.StreamProvider
 	ShutdownContext   context.Context
+	SSEWriteTimeout   time.Duration
 	EnableCompression bool
 	EnableETag        bool
 	EnableRateLimit   bool
@@ -125,6 +131,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 		analytics:          cfg.AnalyticsService,
 		streamProvider:     cfg.StreamProvider,
 		shutdownCtx:        cfg.ShutdownContext,
+		sseWriteTimeout:    cfg.SSEWriteTimeout,
 		appVersion:         appVersion,
 		appVersionOverride: appVersionOverride,
 		requireAuth:        cfg.RequireAuth,
@@ -149,7 +156,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 
 	v1 := engine.Group("/api/v1")
 	if cfg.EnableRateLimit {
-		v1.Use(ginmw.GlobalRateLimit())
+		v1.Use(globalRateLimitMiddleware(cfg.TrustedProxies))
 	}
 	if cfg.RequireAuth {
 		v1.Use(server.JWTAuthMiddleware([]byte(cfg.JWTSecret)))
@@ -184,6 +191,7 @@ type bffHandler struct {
 	analytics          *usecase.AnalyticsService
 	streamProvider     server.StreamProvider
 	shutdownCtx        context.Context
+	sseWriteTimeout    time.Duration
 	appVersion         string
 	appVersionOverride string
 	requireAuth        bool
@@ -212,10 +220,63 @@ func (h *bffHandler) getScreenManifest(c *gin.Context) {
 		respondDomainError(c, err)
 		return
 	}
+	c.Header("ETag", computeManifestETag(manifest))
 	if manifest.AppVersion != "" {
 		c.Header("X-App-Version", manifest.AppVersion)
 	}
 	ginmw.RespondSuccess(c, manifest)
+}
+
+func computeManifestETag(m snippets.ScreenManifestResponse) string {
+	h := sha256.New()
+	_, _ = io.WriteString(h, m.AppVersion)
+	_, _ = h.Write([]byte{0})
+	_, _ = io.WriteString(h, m.SduiSchemaVersion)
+	_, _ = h.Write([]byte{0})
+	if len(m.Screens) > 0 {
+		ids := make([]string, 0, len(m.Screens))
+		for id := range m.Screens {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			meta := m.Screens[id]
+			_, _ = io.WriteString(h, id)
+			_, _ = h.Write([]byte{0})
+			_, _ = io.WriteString(h, meta.Version)
+			_, _ = h.Write([]byte{0})
+			_, _ = io.WriteString(h, meta.ETag)
+			_, _ = h.Write([]byte{'\n'})
+		}
+	}
+	var sum [sha256.Size]byte
+	h.Sum(sum[:0])
+	var hexBuf [sha256.Size*2 + 2]byte
+	hexBuf[0] = '"'
+	hex.Encode(hexBuf[1:1+sha256.Size*2], sum[:])
+	hexBuf[len(hexBuf)-1] = '"'
+	return string(hexBuf[:])
+}
+
+func globalRateLimitMiddleware(trustedProxies []string) gin.HandlerFunc {
+	var opts []ratelimit.Option
+	if len(trustedProxies) > 0 {
+		opts = append(opts, ratelimit.WithTrustedProxies(trustedProxies...))
+	}
+	mw := ratelimit.NewGlobal(opts...)
+	return func(c *gin.Context) {
+		allowed := false
+		h := mw(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			allowed = true
+			c.Request = r
+		}))
+		h.ServeHTTP(c.Writer, c.Request)
+		if !allowed {
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
 }
 
 func (h *bffHandler) getScreen(c *gin.Context) {

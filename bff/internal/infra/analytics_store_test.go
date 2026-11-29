@@ -3,6 +3,7 @@ package infra_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -147,5 +148,24 @@ func TestInMemoryAnalyticsStore_CountersRingBufferAndConcurrency(t *testing.T) {
 	}
 	if len(capSum.ByComponentID) != 1001 {
 		t.Fatalf("expected bounded 1000 keys + _other (1001), got %d", len(capSum.ByComponentID))
+	}
+
+	// Oversized dimension keys or properties are defensively dropped even if ValidateBatch is bypassed.
+	sizeStore := infra.NewInMemoryAnalyticsStore(10)
+	tooManyProps := make(map[string]string, analytics.MaxEventProperties+1)
+	for i := range analytics.MaxEventProperties + 1 {
+		tooManyProps[fmt.Sprintf("k%d", i)] = "v"
+	}
+	resDrop, err := sizeStore.RecordBatch(ctx, analytics.BatchRequest{
+		Events: []analytics.Event{
+			{EventName: "valid_event", PageID: "home"},
+			{EventName: strings.Repeat("e", analytics.MaxDimensionKeyBytes+1)},
+			{EventName: "ok", PageID: strings.Repeat("p", analytics.MaxDimensionKeyBytes+1)},
+			{EventName: "ok", Properties: tooManyProps},
+			{EventName: "ok", Properties: map[string]string{"k": strings.Repeat("v", analytics.MaxPropertyBytes+1)}},
+		},
+	})
+	if err != nil || resDrop.Accepted != 1 || resDrop.Dropped != 4 {
+		t.Fatalf("expected 1 accepted and 4 oversized dropped, got %+v err=%v", resDrop, err)
 	}
 }

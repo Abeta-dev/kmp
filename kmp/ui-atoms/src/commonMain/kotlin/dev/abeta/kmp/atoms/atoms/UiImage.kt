@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.abeta.kmp.atoms.modifiers.applyLayoutConfig
 import dev.abeta.kmp.atoms.tokens.resolve
@@ -62,7 +64,10 @@ fun UiImage(
         sizedModifier = sizedModifier.clip(shape)
     }
     if (clickAction != null) {
-        sizedModifier = sizedModifier.clickable { onAction(clickAction) }
+        sizedModifier =
+            sizedModifier
+                .minimumInteractiveComponentSize()
+                .clickable(role = Role.Button) { onAction(clickAction) }
     }
 
     val renderer = LocalImageRenderer.current

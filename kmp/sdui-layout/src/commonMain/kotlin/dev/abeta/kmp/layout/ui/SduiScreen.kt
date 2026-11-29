@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -275,7 +277,7 @@ private fun ReadyScreenContent(
             onDismissToast = onDismissToast,
             onSnippetImpression = onSnippetImpression,
             onLoadMore = onLoadMore,
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
         )
     }
 
@@ -355,7 +357,7 @@ internal fun SnippetLazyList(
     val spacing = ThemeTokens.spacing
     val reducedMotion = ThemeTokens.motion.reducedMotion
     val enteredMotionKeys = remember(state.page.pageId) { mutableSetOf<Any>() }
-    val listState = remember(state.page.pageId) { LazyListState() }
+    val listState = rememberSaveable(state.page.pageId, saver = LazyListState.Saver) { LazyListState() }
     val bottomExtraDp = resolveBottomSpacerDp(state.page.floatingCart)
     val stickyBackground = ThemeTokens.colors.background.primary
     val snippetKeys = remember(snippets) { buildUniqueSnippetKeys(snippets) }

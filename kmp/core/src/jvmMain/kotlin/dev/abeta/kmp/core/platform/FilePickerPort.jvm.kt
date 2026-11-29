@@ -6,15 +6,22 @@ import dev.abeta.kmp.core.coroutines.ioDispatcher
 import dev.abeta.kmp.core.error.ForbiddenError
 import dev.abeta.kmp.core.error.UnexpectedError
 import dev.abeta.kmp.core.result.AppResult
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.awt.AWTError
+import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.HeadlessException
 import java.io.File
 import java.io.FilenameFilter
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 private const val MAX_INLINE_FILE_BYTES = 4L * 1024L * 1024L
 
@@ -111,22 +118,69 @@ internal class JvmFilePickerPort : FilePickerPort {
         }
     }
 
-    private fun showFileDialog(request: FilePickerRequest): List<File> {
-        val dialog = FileDialog(null as Frame?, "Select file", FileDialog.LOAD)
-        return try {
+    private suspend fun showFileDialog(request: FilePickerRequest): List<File> =
+        suspendCancellableCoroutine { continuation ->
+            val resumed = AtomicBoolean(false)
+            val dialogRef = AtomicReference<FileDialog?>(null)
+            continuation.invokeOnCancellation {
+                EventQueue.invokeLater {
+                    dialogRef.getAndSet(null)?.let { dialog ->
+                        dialog.isVisible = false
+                        dialog.dispose()
+                    }
+                }
+            }
+            EventQueue.invokeLater {
+                presentFileDialogOnEdt(
+                    request = request,
+                    dialogRef = dialogRef,
+                    resumed = resumed,
+                    continuation = continuation,
+                )
+            }
+        }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun presentFileDialogOnEdt(
+        request: FilePickerRequest,
+        dialogRef: AtomicReference<FileDialog?>,
+        resumed: AtomicBoolean,
+        continuation: CancellableContinuation<List<File>>,
+    ) {
+        if (!continuation.isActive || resumed.get()) return
+        var dialog: FileDialog? = null
+        try {
+            dialog = FileDialog(null as Frame?, "Select file", FileDialog.LOAD)
+            dialogRef.set(dialog)
+            if (!continuation.isActive) {
+                return
+            }
             dialog.isMultipleMode = request.allowMultiple
-            dialog.filenameFilter = FilenameFilter { _, name -> matchesRequestedMimeTypes(name, request.mimeTypes) }
+            dialog.filenameFilter =
+                FilenameFilter { _, name -> matchesRequestedMimeTypes(name, request.mimeTypes) }
             dialog.isVisible = true
-            val multiple = dialog.files?.toList().orEmpty()
-            if (multiple.isNotEmpty()) {
-                multiple
-            } else {
-                val dir = dialog.directory
-                val file = dialog.file
-                if (dir != null && file != null) listOf(File(dir, file)) else emptyList()
+            val selected = extractSelectedFiles(dialog)
+            if (resumed.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resume(selected)
+            }
+        } catch (err: Throwable) {
+            if (resumed.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resumeWithException(err)
             }
         } finally {
-            dialog.dispose()
+            dialogRef.compareAndSet(dialog, null)
+            dialog?.dispose()
+        }
+    }
+
+    private fun extractSelectedFiles(dialog: FileDialog): List<File> {
+        val multiple = dialog.files?.toList().orEmpty()
+        return if (multiple.isNotEmpty()) {
+            multiple
+        } else {
+            val dir = dialog.directory
+            val file = dialog.file
+            if (dir != null && file != null) listOf(File(dir, file)) else emptyList()
         }
     }
 

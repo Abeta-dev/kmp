@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/abeta-dev/kmp/bff/pkg/sdui/actions"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/atoms"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/cache"
 	"github.com/abeta-dev/kmp/bff/pkg/sdui/snippets"
@@ -355,4 +357,432 @@ func TestUpstreamCachedScreenRepository_LRUBoundsAndErrors(t *testing.T) {
 		t.Fatalf("expected context.Canceled on mid-flight cancel, got %v", err)
 	}
 	close(blockCh)
+}
+
+func TestUpstreamCachedScreenRepository_FetcherPanicRecovery(t *testing.T) {
+	ctx := context.Background()
+	var shouldPanic atomic.Bool
+	shouldPanic.Store(true)
+	gate := make(chan struct{})
+
+	repo := cache.NewUpstreamCachedScreenRepository(
+		func(_ context.Context, screenID string) (snippets.PageResponse, error) {
+			if shouldPanic.Load() {
+				<-gate
+				panic("boom-in-upstream-fetcher")
+			}
+			return makeTestPage(screenID, "Recovered "+screenID), nil
+		},
+		cache.WithTTL(time.Minute),
+	)
+
+	const workers = 6
+	var wg sync.WaitGroup
+	errs := make([]error, workers)
+	for i := range workers {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			_, errs[idx] = repo.GetScreen(ctx, "panic-screen")
+		}(i)
+	}
+	time.Sleep(15 * time.Millisecond)
+	close(gate)
+	wg.Wait()
+
+	for i, err := range errs {
+		if err == nil || !strings.Contains(err.Error(), "fetcher panic") {
+			t.Fatalf("worker %d expected recovered fetcher panic error, got %v", i, err)
+		}
+	}
+
+	// Repository remains healthy and subsequent fetch succeeds cleanly.
+	shouldPanic.Store(false)
+	page, err := repo.GetScreen(ctx, "panic-screen")
+	if err != nil || page.PageID != "panic-screen" {
+		t.Fatalf("expected recovery after panic, got page=%+v err=%v", page, err)
+	}
+}
+
+func TestUpstreamCachedScreenRepository_FetchTimeoutCancellation(t *testing.T) {
+	ctx := context.Background()
+	fetchDone := make(chan error, 1)
+
+	repo := cache.NewUpstreamCachedScreenRepository(
+		func(fetchCtx context.Context, _ string) (snippets.PageResponse, error) {
+			<-fetchCtx.Done()
+			fetchDone <- fetchCtx.Err()
+			return snippets.PageResponse{}, fetchCtx.Err()
+		},
+		cache.WithFetchTimeout(40*time.Millisecond),
+	)
+
+	start := time.Now()
+	_, err := repo.GetScreen(ctx, "hanging-screen")
+	elapsed := time.Since(start)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded from fetch timeout, got %v", err)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("fetch timeout took unexpectedly long: %v", elapsed)
+	}
+
+	select {
+	case innerErr := <-fetchDone:
+		if !errors.Is(innerErr, context.DeadlineExceeded) {
+			t.Fatalf("expected fetcher ctx DeadlineExceeded, got %v", innerErr)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("fetcher goroutine did not exit after WithFetchTimeout")
+	}
+}
+
+func TestUpstreamCachedScreenRepository_StaleManifestRaceAndCoalescing(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Mid-flight Invalidate must prevent stale manifest from poisoning r.manifests.
+	var version atomic.Int32
+	version.Store(1)
+	enteredSecond := make(chan struct{})
+	releaseSecond := make(chan struct{})
+	var secondOnce sync.Once
+
+	repo := cache.NewUpstreamCachedScreenRepository(
+		func(_ context.Context, id string) (snippets.PageResponse, error) {
+			if id == "s2" {
+				secondOnce.Do(func() {
+					close(enteredSecond)
+					<-releaseSecond
+				})
+			}
+			return makeTestPage(id, fmt.Sprintf("%s-v%d", id, version.Load())), nil
+		},
+		cache.WithTTL(time.Minute),
+		cache.WithKnownScreens("s1", "s2"),
+	)
+
+	var firstManifest snippets.ScreenManifestResponse
+	var firstErr error
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		firstManifest, firstErr = repo.BuildManifest(ctx, "0.9.0")
+	}()
+
+	<-enteredSecond
+	// Invalidate s1 mid-flight while BuildManifest is waiting on s2.
+	version.Store(2)
+	repo.Invalidate("s1")
+	close(releaseSecond)
+	wg.Wait()
+	if firstErr != nil {
+		t.Fatalf("first BuildManifest failed: %v", firstErr)
+	}
+
+	// Next BuildManifest MUST NOT receive the stale s1 v1 ETag poisoned into r.manifests.
+	freshManifest, err := repo.BuildManifest(ctx, "0.9.0")
+	if err != nil {
+		t.Fatalf("second BuildManifest failed: %v", err)
+	}
+	if freshManifest.Screens["s1"].ETag == firstManifest.Screens["s1"].ETag {
+		t.Fatalf("stale manifest poisoned cache: s1 ETag stayed %s after mid-flight Invalidate", freshManifest.Screens["s1"].ETag)
+	}
+
+	// 2. Mid-flight RegisterScreen (structureGen) must prevent stale manifest write-back.
+	enteredStruct := make(chan struct{})
+	releaseStruct := make(chan struct{})
+	var structOnce sync.Once
+	repoStruct := cache.NewUpstreamCachedScreenRepository(
+		func(_ context.Context, id string) (snippets.PageResponse, error) {
+			if id == "a" {
+				structOnce.Do(func() {
+					close(enteredStruct)
+					<-releaseStruct
+				})
+			}
+			return makeTestPage(id, "Title "+id), nil
+		},
+		cache.WithTTL(time.Minute),
+		cache.WithKnownScreens("a"),
+	)
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, _ = repoStruct.BuildManifest(ctx, "0.9.0")
+	}()
+	<-enteredStruct
+	repoStruct.RegisterScreen("b")
+	close(releaseStruct)
+	wg.Wait()
+
+	mAfterReg, err := repoStruct.BuildManifest(ctx, "0.9.0")
+	if err != nil {
+		t.Fatalf("BuildManifest after RegisterScreen failed: %v", err)
+	}
+	if _, hasB := mAfterReg.Screens["b"]; !hasB {
+		t.Fatalf("stale manifest poisoned cache after mid-flight RegisterScreen: %+v", mAfterReg.Screens)
+	}
+
+	// 3. Cold BuildManifest coalesces concurrent callers via singleflight.
+	var coalCalls atomic.Int32
+	coalGate := make(chan struct{})
+	repoCoal := cache.NewUpstreamCachedScreenRepository(
+		func(_ context.Context, id string) (snippets.PageResponse, error) {
+			coalCalls.Add(1)
+			<-coalGate
+			return makeTestPage(id, "Coal "+id), nil
+		},
+		cache.WithTTL(time.Minute),
+		cache.WithKnownScreens("home"),
+	)
+	const callers = 8
+	coalErrs := make([]error, callers)
+	for i := range callers {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			_, coalErrs[idx] = repoCoal.BuildManifest(ctx, "0.9.0")
+		}(i)
+	}
+	time.Sleep(20 * time.Millisecond)
+	close(coalGate)
+	wg.Wait()
+	for i, cerr := range coalErrs {
+		if cerr != nil {
+			t.Fatalf("coalesced BuildManifest caller %d failed: %v", i, cerr)
+		}
+	}
+	if coalCalls.Load() != 1 {
+		t.Fatalf("expected cold BuildManifest singleflight to fetch once, got %d", coalCalls.Load())
+	}
+}
+
+func TestUpstreamCachedScreenRepository_BoundedManifestLRUAndExpiry(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	var mu sync.Mutex
+	clock := func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return now
+	}
+	advance := func(d time.Duration) {
+		mu.Lock()
+		now = now.Add(d)
+		mu.Unlock()
+	}
+
+	var calls atomic.Int32
+	repo := cache.NewUpstreamCachedScreenRepository(
+		func(ctx context.Context, id string) (snippets.PageResponse, error) {
+			calls.Add(1)
+			tenant, _ := ctx.Value(tenantCtxKey{}).(string)
+			return makeTestPage(id, tenant+"-"+id), nil
+		},
+		cache.WithTTL(time.Minute),
+		cache.WithMaxEntries(16),
+		cache.WithMaxManifestEntries(2),
+		cache.WithClock(clock),
+		cache.WithKnownScreens("home"),
+		cache.WithScopeKeyFunc(func(ctx context.Context) string {
+			v, _ := ctx.Value(tenantCtxKey{}).(string)
+			return v
+		}),
+	)
+
+	ctxA := context.WithValue(context.Background(), tenantCtxKey{}, "tA")
+	ctxB := context.WithValue(context.Background(), tenantCtxKey{}, "tB")
+
+	// Pre-warm screens so BuildManifest calls exercise r.manifests LRU without putCached clearing manifests.
+	if _, err := repo.GetScreen(ctxA, "home"); err != nil {
+		t.Fatalf("warm tA home: %v", err)
+	}
+	if _, err := repo.GetScreen(ctxB, "home"); err != nil {
+		t.Fatalf("warm tB home: %v", err)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("expected 2 warmup fetches, got %d", calls.Load())
+	}
+
+	// Fill 3 distinct (scope, appVersion) manifest keys with maxManifestEntries=2.
+	// This directly exercises bounded LRU eviction & expiry sweep in putManifestLocked.
+	if _, err := repo.BuildManifest(ctxA, "1.0.0"); err != nil {
+		t.Fatalf("BuildManifest(tA, 1.0.0): %v", err)
+	}
+	if _, err := repo.BuildManifest(ctxA, "1.1.0"); err != nil {
+		t.Fatalf("BuildManifest(tA, 1.1.0): %v", err)
+	}
+	// Touch (tA, 1.0.0) so (tA, 1.1.0) becomes LRU.
+	if _, err := repo.BuildManifest(ctxA, "1.0.0"); err != nil {
+		t.Fatalf("BuildManifest(tA, 1.0.0 touch): %v", err)
+	}
+	// Inserting (tA, 1.2.0) exceeds maxManifestEntries=2 and evicts LRU (tA, 1.1.0).
+	if _, err := repo.BuildManifest(ctxA, "1.2.0"); err != nil {
+		t.Fatalf("BuildManifest(tA, 1.2.0): %v", err)
+	}
+	if _, err := repo.BuildManifest(ctxB, "1.0.0"); err != nil {
+		t.Fatalf("BuildManifest(tB, 1.0.0): %v", err)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("expected zero extra fetches while screens remain warm, got %d", calls.Load())
+	}
+
+	// Expiry check on getCachedManifest removes expired snapshot and refetches cleanly.
+	advance(2 * time.Minute)
+	if _, err := repo.BuildManifest(ctxB, "1.0.0"); err != nil {
+		t.Fatalf("BuildManifest(tB expired): %v", err)
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("expected refetch after manifest+entry TTL expiry, got %d", calls.Load())
+	}
+
+	// Mid-flight caller cancellation on cold BuildManifest unblocks immediately.
+	blockCh := make(chan struct{})
+	slowManifestRepo := cache.NewUpstreamCachedScreenRepository(
+		func(_ context.Context, id string) (snippets.PageResponse, error) {
+			<-blockCh
+			return makeTestPage(id, "Slow"), nil
+		},
+		cache.WithKnownScreens("slow"),
+	)
+	mCtx, mCancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(15 * time.Millisecond)
+		mCancel()
+	}()
+	if _, err := slowManifestRepo.BuildManifest(mCtx, "0.9.0"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled on mid-flight BuildManifest cancel, got %v", err)
+	}
+	close(blockCh)
+}
+
+func TestUpstreamCachedScreenRepository_DeepCloneIsolationUnderRace(t *testing.T) {
+	ctx := context.Background()
+	repo := cache.NewUpstreamCachedScreenRepository(
+		func(_ context.Context, screenID string) (snippets.PageResponse, error) {
+			tbTitle := atoms.NewText("Original Toolbar", theming.TypographyTitleLarge, theming.ColorTextPrimary)
+			btn := atoms.NewButton("btn_1", "Checkout", "primary", nil)
+			retry := int64(2000)
+			maxW := 960
+			thresh := 2500
+			pullAct := actions.NewRefreshPageAction("pull_1", actions.RefreshPagePayload{PageID: screenID})
+			loadMore := actions.NewCallAPIAction("more_1", actions.CallAPIPayload{Endpoint: "/more", Method: "GET"})
+			return snippets.PageResponse{
+				PageID: screenID,
+				Title:  "Deep Clone Screen",
+				Toolbar: &snippets.ToolbarSpec{
+					Title: &tbTitle,
+				},
+				BottomBar: &snippets.BottomBarSpec{
+					PrimaryButton: &btn,
+				},
+				FloatingCart: &snippets.FloatingCartSpec{
+					Label:                      "Cart",
+					CTA:                        btn,
+					FreeDeliveryThresholdCents: &thresh,
+				},
+				PageActions: []actions.ActionTrigger{
+					actions.NewTrackEventAction("trk_1", actions.TrackEventPayload{EventName: "open"}).
+						WithTracking("open", map[string]string{"k": "orig"}),
+				},
+				Pagination: &snippets.PaginationSpec{
+					NextCursor:     "c1",
+					HasMore:        true,
+					LoadMoreAction: &loadMore,
+				},
+				PullToRefresh: &pullAct,
+				AdaptiveLayout: &snippets.AdaptivePageSpec{
+					LayoutMode:          snippets.LayoutModeSplitPane,
+					MaxWidthDp:          &maxW,
+					SecondarySnippetIDs: []string{"sec_1"},
+				},
+				Tracking: &atoms.TrackingMeta{
+					EventName:  "page_open",
+					Properties: map[string]string{"env": "prod"},
+				},
+				StreamSpec: &snippets.SseStreamSpec{
+					Path:        "/api/v1/streams/ai-assistant",
+					AutoConnect: true,
+					Headers:     map[string]string{"X-Stream": "v1"},
+					RetryMs:     &retry,
+				},
+				Snippets: []snippets.SnippetEnvelope{
+					{
+						SnippetID:   "map_snip",
+						SnippetType: snippets.SnippetTypeCard,
+						Data: map[string]any{
+							"title": map[string]any{"text": "Original Map"},
+							"tags":  []any{"a", "b"},
+						},
+						Tracking: &atoms.TrackingMeta{
+							EventName:  "imp",
+							Properties: map[string]string{"slot": "hero"},
+						},
+					},
+					snippets.NewHeaderSnippet("hdr_1", atoms.NewText("Original Header", theming.TypographyTitleMedium, theming.ColorTextPrimary)).Build(),
+				},
+			}, nil
+		},
+		cache.WithTTL(time.Minute),
+	)
+
+	// Concurrently fetch & aggressively mutate every nested mutable field under -race.
+	const workers = 16
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			p, err := repo.GetScreen(ctx, "deep")
+			if err != nil {
+				t.Errorf("worker %d GetScreen failed: %v", idx, err)
+				return
+			}
+			// Verify initial values before mutating.
+			if p.Toolbar.Title.Text != "Original Toolbar" ||
+				p.BottomBar.PrimaryButton.Label != "Checkout" ||
+				*p.FloatingCart.FreeDeliveryThresholdCents != 2500 ||
+				p.Tracking.Properties["env"] != "prod" ||
+				p.StreamSpec.Headers["X-Stream"] != "v1" ||
+				*p.StreamSpec.RetryMs != 2000 ||
+				p.AdaptiveLayout.SecondarySnippetIDs[0] != "sec_1" ||
+				p.PageActions[0].Tracking.Properties["k"] != "orig" {
+				t.Errorf("worker %d observed mutated cached data!", idx)
+			}
+			m := p.Snippets[0].Data.(map[string]any)
+			if m["title"].(map[string]any)["text"] != "Original Map" {
+				t.Errorf("worker %d observed mutated map snippet data!", idx)
+			}
+
+			// Mutate everything on the returned copy.
+			p.Toolbar.Title.Text = fmt.Sprintf("Mutated-%d", idx)
+			p.BottomBar.PrimaryButton.Label = "Hacked"
+			*p.FloatingCart.FreeDeliveryThresholdCents = idx
+			p.Tracking.Properties["env"] = fmt.Sprintf("mut-%d", idx)
+			p.StreamSpec.Headers["X-Stream"] = fmt.Sprintf("v-%d", idx)
+			*p.StreamSpec.RetryMs = int64(idx)
+			p.AdaptiveLayout.SecondarySnippetIDs[0] = fmt.Sprintf("mut-%d", idx)
+			p.PageActions[0].Tracking.Properties["k"] = "mutated"
+			p.PageActions[0].Payload[0] = 'X'
+			p.Pagination.LoadMoreAction.ID = "mut"
+			p.PullToRefresh.ID = "mut"
+			m["title"].(map[string]any)["text"] = fmt.Sprintf("MutMap-%d", idx)
+			m["tags"].([]any)[0] = idx
+			p.Snippets[0].Tracking.Properties["slot"] = "mut"
+		}(i)
+	}
+	wg.Wait()
+
+	// Final clean read confirms cached entry is 100% untouched.
+	clean, err := repo.GetScreen(ctx, "deep")
+	if err != nil {
+		t.Fatalf("final GetScreen failed: %v", err)
+	}
+	if clean.Toolbar.Title.Text != "Original Toolbar" ||
+		clean.Tracking.Properties["env"] != "prod" ||
+		clean.StreamSpec.Headers["X-Stream"] != "v1" ||
+		clean.Snippets[0].Data.(map[string]any)["title"].(map[string]any)["text"] != "Original Map" {
+		t.Fatalf("cache was corrupted by caller mutation: %+v", clean)
+	}
 }

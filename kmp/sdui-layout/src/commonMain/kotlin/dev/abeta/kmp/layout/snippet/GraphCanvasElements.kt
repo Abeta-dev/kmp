@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -68,30 +70,62 @@ private const val EDGE_LABEL_OFFSET_Y_DP = 12
 private const val BADGE_HORIZONTAL_DP = 6
 private const val BADGE_VERTICAL_DP = 2
 
+private class GraphEdgeDrawCache(
+    val edgePath: Path = Path(),
+    val arrowPath: Path = Path(),
+    val dotPoints: ArrayList<Offset> = ArrayList(),
+    val dashEffect: PathEffect = PathEffect.dashPathEffect(floatArrayOf(EDGE_DASH_ON_PX, EDGE_DASH_OFF_PX), 0f),
+)
+
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 internal fun GraphEdgesCanvasLayer(
+    nodes: List<GraphNodeSpec>,
     edges: List<GraphEdgeSpec>,
-    edgeCenters: Map<String, Offset>,
+    nodePositions: Map<String, Offset>,
+    nodeSizes: Map<String, IntSize>,
     resolvedEdgeColors: Map<String, Color>,
     dotColor: Color,
-    zoom: Float,
-    panPx: Offset,
+    zoomProvider: () -> Float,
+    panProvider: () -> Offset,
+    density: Float,
 ) {
     val fallbackColor = ThemeTokens.colors.border.strong
+    val drawCache = remember { GraphEdgeDrawCache() }
+    val normalStroke = remember(density) { Stroke(width = EDGE_NORMAL_STROKE_DP * density, cap = StrokeCap.Round) }
+    val highlightStroke =
+        remember(density) { Stroke(width = EDGE_HIGHLIGHT_STROKE_DP * density, cap = StrokeCap.Round) }
+
     Canvas(modifier = Modifier.fillMaxSize()) {
-        drawSpatialDotGrid(dotColor = dotColor, zoom = zoom, panPx = panPx)
+        val zoom = zoomProvider()
+        val panPx = panProvider()
+        drawSpatialDotGrid(
+            dotColor = dotColor,
+            zoom = zoom,
+            panPx = panPx,
+            pointsBuffer = drawCache.dotPoints,
+        )
+        val edgeCenters =
+            resolveNodeScreenCenters(
+                nodes = nodes,
+                nodePositions = nodePositions,
+                nodeSizes = nodeSizes,
+                zoom = zoom,
+                panPx = panPx,
+                density = density,
+            )
         edges.forEach { edge ->
             val start = edgeCenters[edge.fromNodeId] ?: return@forEach
             val end = edgeCenters[edge.toNodeId] ?: return@forEach
             val strokeColor = resolvedEdgeColors[edge.edgeId] ?: fallbackColor
-            val strokePx = (if (edge.highlighted) EDGE_HIGHLIGHT_STROKE_DP else EDGE_NORMAL_STROKE_DP).dp.toPx()
+            val stroke = if (edge.highlighted) highlightStroke else normalStroke
             drawDirectedGraphEdge(
                 start = start,
                 end = end,
                 style = edge.style,
                 color = strokeColor,
-                strokePx = strokePx,
+                stroke = stroke,
+                cache = drawCache,
             )
         }
     }
@@ -101,46 +135,55 @@ private fun DrawScope.drawSpatialDotGrid(
     dotColor: Color,
     zoom: Float,
     panPx: Offset,
+    pointsBuffer: ArrayList<Offset>,
 ) {
     val stepPx = (GRID_DOT_STEP_DP * density * zoom).coerceAtLeast(GRID_DOT_MIN_STEP_PX)
     val startX = ((panPx.x % stepPx) + stepPx) % stepPx
     val startY = ((panPx.y % stepPx) + stepPx) % stepPx
-    val radius = GRID_DOT_RADIUS_DP.dp.toPx()
+    val diameter = GRID_DOT_RADIUS_DP.dp.toPx() * 2f
+    pointsBuffer.clear()
     var y = startY
     while (y <= size.height) {
         var x = startX
         while (x <= size.width) {
-            drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
+            pointsBuffer.add(Offset(x, y))
             x += stepPx
         }
         y += stepPx
     }
+    if (pointsBuffer.isNotEmpty()) {
+        drawPoints(
+            points = pointsBuffer,
+            pointMode = PointMode.Points,
+            color = dotColor,
+            strokeWidth = diameter,
+            cap = StrokeCap.Round,
+        )
+    }
 }
 
+@Suppress("LongParameterList")
 private fun DrawScope.drawDirectedGraphEdge(
     start: Offset,
     end: Offset,
     style: GraphEdgeStyle,
     color: Color,
-    strokePx: Float,
+    stroke: Stroke,
+    cache: GraphEdgeDrawCache,
 ) {
-    val dashEffect =
-        if (style == GraphEdgeStyle.DASHED) {
-            PathEffect.dashPathEffect(floatArrayOf(EDGE_DASH_ON_PX, EDGE_DASH_OFF_PX), 0f)
-        } else {
-            null
-        }
+    val dashEffect = if (style == GraphEdgeStyle.DASHED) cache.dashEffect else null
     when (style) {
         GraphEdgeStyle.BEZIER -> {
             val (cp1, cp2) = computeBezierControlPoints(start, end)
             val path =
-                Path().apply {
+                cache.edgePath.apply {
+                    rewind()
                     moveTo(start.x, start.y)
                     cubicTo(cp1.x, cp1.y, cp2.x, cp2.y, end.x, end.y)
                 }
-            drawPath(path = path, color = color, style = Stroke(width = strokePx, cap = StrokeCap.Round))
+            drawPath(path = path, color = color, style = stroke)
             val (tip, tangent) = evaluateBezierPointAndTangent(start, end, GRAPH_ARROW_CURVE_T)
-            drawArrowhead(tip = tip, direction = tangent, color = color, strokePx = strokePx)
+            drawArrowhead(tip = tip, direction = tangent, color = color, stroke = stroke, arrowPath = cache.arrowPath)
         }
 
         GraphEdgeStyle.STRAIGHT, GraphEdgeStyle.DASHED -> {
@@ -148,7 +191,7 @@ private fun DrawScope.drawDirectedGraphEdge(
                 color = color,
                 start = start,
                 end = end,
-                strokeWidth = strokePx,
+                strokeWidth = stroke.width,
                 cap = StrokeCap.Round,
                 pathEffect = dashEffect,
             )
@@ -157,7 +200,13 @@ private fun DrawScope.drawDirectedGraphEdge(
                     x = start.x + (end.x - start.x) * GRAPH_ARROW_CURVE_T,
                     y = start.y + (end.y - start.y) * GRAPH_ARROW_CURVE_T,
                 )
-            drawArrowhead(tip = tip, direction = end - start, color = color, strokePx = strokePx)
+            drawArrowhead(
+                tip = tip,
+                direction = end - start,
+                color = color,
+                stroke = stroke,
+                arrowPath = cache.arrowPath,
+            )
         }
     }
 }
@@ -166,17 +215,18 @@ private fun DrawScope.drawArrowhead(
     tip: Offset,
     direction: Offset,
     color: Color,
-    strokePx: Float,
+    stroke: Stroke,
+    arrowPath: Path,
 ) {
     if (direction == Offset.Zero) return
     val (leftWing, rightWing) = computeArrowheadWings(tip = tip, direction = direction)
-    val arrowPath =
-        Path().apply {
-            moveTo(leftWing.x, leftWing.y)
-            lineTo(tip.x, tip.y)
-            lineTo(rightWing.x, rightWing.y)
-        }
-    drawPath(path = arrowPath, color = color, style = Stroke(width = strokePx, cap = StrokeCap.Round))
+    arrowPath.apply {
+        rewind()
+        moveTo(leftWing.x, leftWing.y)
+        lineTo(tip.x, tip.y)
+        lineTo(rightWing.x, rightWing.y)
+    }
+    drawPath(path = arrowPath, color = color, style = stroke)
 }
 
 @Composable
@@ -184,7 +234,7 @@ private fun DrawScope.drawArrowhead(
 internal fun GraphEdgeLabelPill(
     edge: GraphEdgeSpec,
     labelText: String,
-    midpointPx: Offset,
+    midpointProvider: () -> Offset,
     accentColor: Color,
     onAction: (ActionRef) -> Unit,
 ) {
@@ -194,14 +244,17 @@ internal fun GraphEdgeLabelPill(
     val typography = ThemeTokens.typography
     val density = LocalDensity.current.density
     val shape = RoundedCornerShape(cornerRadius.full)
-    val offsetX = (midpointPx.x - EDGE_LABEL_OFFSET_X_DP * density).roundToInt()
-    val offsetY = (midpointPx.y - EDGE_LABEL_OFFSET_Y_DP * density).roundToInt()
 
     Box(
         modifier =
             Modifier
-                .offset { IntOffset(offsetX, offsetY) }
-                .clip(shape)
+                .offset {
+                    val midpointPx = midpointProvider()
+                    IntOffset(
+                        x = (midpointPx.x - EDGE_LABEL_OFFSET_X_DP * density).roundToInt(),
+                        y = (midpointPx.y - EDGE_LABEL_OFFSET_Y_DP * density).roundToInt(),
+                    )
+                }.clip(shape)
                 .background(colors.surface.elevated, shape)
                 .border(strokeWidth.thin, accentColor, shape)
                 .let { mod ->
@@ -222,8 +275,9 @@ internal fun GraphEdgeLabelPill(
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 internal fun GraphNodeCard(
     node: GraphNodeSpec,
-    screenTopLeft: Offset,
-    zoom: Float,
+    worldPosProvider: () -> Offset,
+    zoomProvider: () -> Float,
+    panProvider: () -> Offset,
     density: Float,
     canDrag: Boolean,
     onMeasured: (IntSize) -> Unit,
@@ -234,8 +288,9 @@ internal fun GraphNodeCard(
     val cardModifier =
         rememberGraphNodeModifier(
             node = node,
-            screenTopLeft = screenTopLeft,
-            zoom = zoom,
+            worldPosProvider = worldPosProvider,
+            zoomProvider = zoomProvider,
+            panProvider = panProvider,
             density = density,
             canDrag = canDrag,
             onMeasured = onMeasured,
@@ -250,8 +305,9 @@ internal fun GraphNodeCard(
 @Suppress("LongParameterList")
 private fun rememberGraphNodeModifier(
     node: GraphNodeSpec,
-    screenTopLeft: Offset,
-    zoom: Float,
+    worldPosProvider: () -> Offset,
+    zoomProvider: () -> Float,
+    panProvider: () -> Offset,
     density: Float,
     canDrag: Boolean,
     onMeasured: (IntSize) -> Unit,
@@ -269,21 +325,27 @@ private fun rememberGraphNodeModifier(
     val latestOnDragDelta by rememberUpdatedState(onDragDeltaDp)
     val latestOnDragFinished by rememberUpdatedState(onDragFinished)
     val latestOnAction by rememberUpdatedState(onAction)
-    val latestZoom by rememberUpdatedState(zoom)
+    val latestZoomProvider by rememberUpdatedState(zoomProvider)
+    val latestPanProvider by rememberUpdatedState(panProvider)
+    val latestWorldPosProvider by rememberUpdatedState(worldPosProvider)
 
     return Modifier
-        .offset { IntOffset(screenTopLeft.x.roundToInt(), screenTopLeft.y.roundToInt()) }
-        .onSizeChanged(onMeasured)
+        .offset {
+            val topLeft =
+                worldToViewportPx(latestWorldPosProvider(), latestZoomProvider(), latestPanProvider(), density)
+            IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt())
+        }.onSizeChanged(onMeasured)
         .applyNodeDragGesture(
             nodeId = node.nodeId,
             canDrag = canDrag,
             density = density,
-            zoomProvider = { latestZoom },
+            zoomProvider = { latestZoomProvider() },
             onDragDeltaDp = { latestOnDragDelta(it) },
             onDragFinished = { latestOnDragFinished() },
         ).graphicsLayer {
-            scaleX = zoom
-            scaleY = zoom
+            val currentZoom = latestZoomProvider()
+            scaleX = currentZoom
+            scaleY = currentZoom
             transformOrigin = TransformOrigin(0f, 0f)
         }.widthIn(min = NODE_MIN_WIDTH_DP.dp, max = NODE_MAX_WIDTH_DP.dp)
         .clip(shape)

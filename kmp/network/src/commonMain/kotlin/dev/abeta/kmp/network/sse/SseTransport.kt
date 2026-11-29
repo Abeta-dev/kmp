@@ -153,8 +153,10 @@ class SseLineParser(
 
             FIELD_DATA -> {
                 val lineBytes = fieldValue.encodeToByteArray().size + if (dataLines.isEmpty()) 0 else 1
-                check(bufferedDataBytes + lineBytes <= maxEventDataBytes) {
-                    "SSE event data payload exceeded maxEventDataBytes ($maxEventDataBytes)."
+                if (bufferedDataBytes + lineBytes > maxEventDataBytes) {
+                    throw SsePayloadLimitExceededException(
+                        "SSE event data payload exceeded maxEventDataBytes ($maxEventDataBytes).",
+                    )
                 }
                 bufferedDataBytes += lineBytes
                 dataLines.add(fieldValue)
@@ -215,6 +217,10 @@ class SseLineParser(
         private const val FIELD_RETRY: String = "retry"
     }
 }
+
+internal class SsePayloadLimitExceededException(
+    message: String,
+) : IllegalStateException(message)
 
 private fun parseNonNegativeAsciiLong(raw: String): Long? {
     val isDigits = raw.isNotEmpty() && raw.all { it in '0'..'9' }

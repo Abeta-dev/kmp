@@ -16,16 +16,22 @@ import platform.UIKit.currentTraitCollection
 actual fun currentPlatformCapabilities(): PlatformCapabilities {
     val info = currentPlatformInfo()
     val hasBiometrics = LAContext().canEvaluatePolicy(LAPolicyDeviceOwnerAuthenticationWithBiometrics, error = null)
-    val isDark =
-        UITraitCollection.currentTraitCollection.userInterfaceStyle ==
-            UIUserInterfaceStyle.UIUserInterfaceStyleDark
+    val uiSnapshot =
+        runOnAppleMainThreadSync {
+            Triple(
+                UIDevice.currentDevice.systemVersion,
+                UIAccessibilityIsReduceMotionEnabled(),
+                UITraitCollection.currentTraitCollection.userInterfaceStyle ==
+                    UIUserInterfaceStyle.UIUserInterfaceStyleDark,
+            )
+        }
     return PlatformCapabilities(
         platform = info,
-        osVersion = UIDevice.currentDevice.systemVersion,
+        osVersion = uiSnapshot.first,
         localeTag = currentLocaleTag(),
         timezoneId = NSTimeZone.localTimeZone.name,
-        isReducedMotionPreferred = UIAccessibilityIsReduceMotionEnabled(),
-        isDarkModePreferred = isDark,
+        isReducedMotionPreferred = uiSnapshot.second,
+        isDarkModePreferred = uiSnapshot.third,
         supportsHaptics = true,
         supportsBiometrics = hasBiometrics,
         supportsClipboard = true,

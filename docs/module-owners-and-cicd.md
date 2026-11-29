@@ -23,7 +23,7 @@ Every module in `abeta-dev/kmp` has a dedicated **Module Code Owner Agent** in [
 | **Layer 3** | `kmp/sample-app/**` | [`sample-app-owner.md`](../agents/owners/sample-app-owner.md) | Spotless, Detekt, `SampleWiringTest`, `--headless` & `--verticals` smoke checks across the 7-in-1 Super-App Showcase & core screens |
 | **Layer 3** | `kmp/platforms/**` | [`platforms-owner.md`](../agents/owners/platforms-owner.md) | Brand hygiene, native Android/Wear/Apple SwiftUI (`AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`)/Web `/impeccable` conformance |
 | **Platform** | `kmp-bom`, `dependencyManagement`, root Gradle | [`bom-catalog-owner.md`](../agents/owners/bom-catalog-owner.md) | Zero hardcoded versions, 4-way registration, `apiCheck` across all 11 publishable modules (`io.github.abeta-dev:*:0.7.0` = 13 Maven Central artifacts) |
-| **Go BFF** | `bff/**` | [`bff-owner.md`](../agents/owners/bff-owner.md) | `gofmt`, `go vet`, `go test -count=1 -race -cover ./...`, `arch_test.go`, `bff@v0.9.0` (8 `pkg/sdui/*` packages, 12 built-in screens), 11 golden fixtures |
+| **Go BFF** | `bff/**` | [`bff-owner.md`](../agents/owners/bff-owner.md) | `gofmt`, `go vet`, `go test -count=1 -race -cover ./...`, `arch_test.go`, `bff@v0.10.0` (8 `pkg/sdui/*` packages, 12 built-in screens), 11 golden fixtures |
 | **Governance** | `.github/**`, `scripts/**`, `agents/**`, `skills/**`, IDE configs | [`cicd-platform-owner.md`](../agents/owners/cicd-platform-owner.md) | Brand hygiene, `check_architecture_and_owners.sh`, full `./scripts/verify_all.sh` |
 
 ---

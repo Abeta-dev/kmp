@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import dev.abeta.kmp.atoms.modifiers.applyLayoutConfig
 import dev.abeta.kmp.atoms.modifiers.toPaddingValues
 import dev.abeta.kmp.contracts.LayoutConfig
@@ -66,7 +68,12 @@ private fun resolveCardSurfaceModifier(
     val indication = LocalIndication.current
     val clickableModifier: Modifier.() -> Modifier = {
         if (onClick != null && interactionSource != null) {
-            clickable(interactionSource = interactionSource, indication = indication, onClick = onClick)
+            minimumInteractiveComponentSize().clickable(
+                interactionSource = interactionSource,
+                indication = indication,
+                role = Role.Button,
+                onClick = onClick,
+            )
         } else {
             this
         }

@@ -2,13 +2,16 @@ package handler_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/abeta-dev/kmp/bff/internal/handler"
 	"github.com/abeta-dev/kmp/bff/internal/usecase"
@@ -334,4 +337,167 @@ func (s stubStreamProvider) Stream(_ context.Context, _ string, _ string) ([]ser
 		return nil, false, s.err
 	}
 	return s.events, true, nil
+}
+
+type deadlineTrackingResponseWriter struct {
+	header      http.Header
+	body        bytes.Buffer
+	status      int
+	mu          sync.Mutex
+	deadlines   []time.Time
+	flushCalls  int
+	failFlushAt int
+}
+
+func newDeadlineTrackingResponseWriter(failFlushAt int) *deadlineTrackingResponseWriter {
+	return &deadlineTrackingResponseWriter{
+		header:      make(http.Header),
+		failFlushAt: failFlushAt,
+	}
+}
+
+func (w *deadlineTrackingResponseWriter) Header() http.Header { return w.header }
+
+func (w *deadlineTrackingResponseWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+}
+
+func (w *deadlineTrackingResponseWriter) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.body.Write(p)
+}
+
+func (w *deadlineTrackingResponseWriter) SetWriteDeadline(d time.Time) error {
+	w.mu.Lock()
+	w.deadlines = append(w.deadlines, d)
+	w.mu.Unlock()
+	return nil
+}
+
+func (w *deadlineTrackingResponseWriter) Flush() {
+	_ = w.FlushError()
+}
+
+func (w *deadlineTrackingResponseWriter) FlushError() error {
+	w.mu.Lock()
+	w.flushCalls++
+	call := w.flushCalls
+	w.mu.Unlock()
+	if w.failFlushAt > 0 && call >= w.failFlushAt {
+		return errors.New("client socket stalled")
+	}
+	return nil
+}
+
+type blockingStreamProvider struct {
+	entered   chan struct{}
+	ctxErrOut chan error
+}
+
+func (p blockingStreamProvider) Stream(ctx context.Context, _ string, _ string) ([]server.StreamEvent, bool, error) {
+	close(p.entered)
+	<-ctx.Done()
+	p.ctxErrOut <- ctx.Err()
+	return nil, false, ctx.Err()
+}
+
+func TestStreamDeltas_PerFrameWriteDeadlinesAndFlushError(t *testing.T) {
+	var deadlinesAtProviderCall int
+	w := newDeadlineTrackingResponseWriter(0)
+
+	provider := funcStreamProvider(func(_ context.Context, _ string, _ string) ([]server.StreamEvent, bool, error) {
+		w.mu.Lock()
+		deadlinesAtProviderCall = len(w.deadlines)
+		w.mu.Unlock()
+		return []server.StreamEvent{
+			{ID: "1", Event: "delta", Patch: snippets.NewRemoveSnippetPatch("a")},
+			{ID: "2", Event: "delta", Patch: snippets.NewRemoveSnippetPatch("b").WithDone(true)},
+		}, true, nil
+	})
+
+	r := buildRouterWithOptions(func(cfg *handler.RouterConfig) {
+		cfg.StreamProvider = provider
+		cfg.SSEWriteTimeout = 2 * time.Second
+	})
+
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/streams/live", nil))
+	if w.status != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", w.status)
+	}
+	// 1. SetWriteDeadline(time.Time{}) MUST be called BEFORE provider.Stream.
+	if deadlinesAtProviderCall < 1 || !w.deadlines[0].IsZero() {
+		t.Fatalf("expected zero write deadline cleared BEFORE provider.Stream, count=%d deadlines=%v", deadlinesAtProviderCall, w.deadlines)
+	}
+	// 2. Bounded positive write deadline MUST be set before retry + each frame (1 clear + 1 retry + 2 frames = 4).
+	if len(w.deadlines) != 4 {
+		t.Fatalf("expected 4 SetWriteDeadline calls (clear + retry + 2 frames), got %d: %v", len(w.deadlines), w.deadlines)
+	}
+	for i := 1; i < len(w.deadlines); i++ {
+		if w.deadlines[i].IsZero() || time.Until(w.deadlines[i]) <= 0 {
+			t.Fatalf("deadline[%d] expected positive future write deadline, got %v", i, w.deadlines[i])
+		}
+	}
+	if len(parseSSEFrames(t, w.body.String())) != 2 {
+		t.Fatalf("expected 2 SSE frames, got %q", w.body.String())
+	}
+
+	// 3. FlushError on frame 1 stops streaming before frame 2 is written.
+	wFail := newDeadlineTrackingResponseWriter(2) // 1 = retry flush ok, 2 = frame 1 flush fails
+	rFail := buildRouterWithOptions(func(cfg *handler.RouterConfig) {
+		cfg.StreamProvider = stubStreamProvider{
+			events: []server.StreamEvent{
+				{ID: "1", Event: "delta", Patch: snippets.NewRemoveSnippetPatch("a")},
+				{ID: "2", Event: "delta", Patch: snippets.NewRemoveSnippetPatch("b").WithDone(true)},
+			},
+		}
+	})
+	rFail.ServeHTTP(wFail, httptest.NewRequest(http.MethodGet, "/api/v1/streams/live", nil))
+	frames := parseSSEFrames(t, wFail.body.String())
+	if len(frames) != 1 || frames[0].ID != "1" {
+		t.Fatalf("expected stream to abort after frame 1 flush failure, got %+v", frames)
+	}
+}
+
+func TestStreamDeltas_ShutdownCancelsBlockingProvider(t *testing.T) {
+	shutCtx, shutCancel := context.WithCancel(context.Background())
+	defer shutCancel()
+
+	prov := blockingStreamProvider{
+		entered:   make(chan struct{}),
+		ctxErrOut: make(chan error, 1),
+	}
+	r := buildRouterWithOptions(func(cfg *handler.RouterConfig) {
+		cfg.ShutdownContext = shutCtx
+		cfg.StreamProvider = prov
+	})
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/streams/live", nil))
+	}()
+
+	<-prov.entered
+	shutCancel()
+
+	select {
+	case err := <-prov.ctxErrOut:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected provider ctx canceled on ShutdownContext cancel, got %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("blocking StreamProvider did not receive shutdown cancellation")
+	}
+	<-done
+}
+
+type funcStreamProvider func(ctx context.Context, streamID, lastEventID string) ([]server.StreamEvent, bool, error)
+
+func (f funcStreamProvider) Stream(ctx context.Context, streamID, lastEventID string) ([]server.StreamEvent, bool, error) {
+	return f(ctx, streamID, lastEventID)
 }

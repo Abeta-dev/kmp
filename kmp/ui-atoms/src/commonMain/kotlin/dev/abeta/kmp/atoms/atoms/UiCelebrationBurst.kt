@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -231,16 +232,8 @@ private fun CelebrationBurstCanvas(visible: Boolean) {
         }
     }
 
-    val palette =
-        remember(colors) {
-            listOf(
-                colors.brand.primary,
-                colors.brand.accent,
-                colors.status.success,
-                colors.status.warning,
-                colors.brand.secondary,
-            )
-        }
+    val palette = rememberCelebrationPalette(colors)
+    val drawCache = rememberCelebrationDrawCache()
 
     Canvas(modifier = Modifier.size(BURST_CANVAS_SIZE_DP.dp)) {
         val maxRadius = size.minDimension / RADIUS_DIVISOR
@@ -249,12 +242,50 @@ private fun CelebrationBurstCanvas(visible: Boolean) {
                 progress = burstProgress.value,
                 palette = palette,
                 maxRadius = maxRadius,
+                haloStroke = drawCache.haloStroke,
             )
         }
         drawCheckBadge(
             checkScale = checkScale.value,
             colors = colors,
             maxRadius = maxRadius,
+            checkPath = drawCache.checkPath,
+            checkStroke = drawCache.checkStroke,
+        )
+    }
+}
+
+private class CelebrationDrawCache(
+    val checkPath: Path,
+    val haloStroke: Stroke,
+    val checkStroke: Stroke,
+)
+
+@Composable
+private fun rememberCelebrationPalette(colors: ColorTokens): List<Color> =
+    remember(colors) {
+        listOf(
+            colors.brand.primary,
+            colors.brand.accent,
+            colors.status.success,
+            colors.status.warning,
+            colors.brand.secondary,
+        )
+    }
+
+@Composable
+private fun rememberCelebrationDrawCache(): CelebrationDrawCache {
+    val density = LocalDensity.current
+    return remember(density) {
+        CelebrationDrawCache(
+            checkPath = Path(),
+            haloStroke = Stroke(width = with(density) { HALO_STROKE_DP.dp.toPx() }),
+            checkStroke =
+                Stroke(
+                    width = with(density) { CHECK_STROKE_DP.dp.toPx() },
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
         )
     }
 }
@@ -263,6 +294,7 @@ private fun DrawScope.drawBurstParticles(
     progress: Float,
     palette: List<Color>,
     maxRadius: Float,
+    haloStroke: Stroke,
 ) {
     val fadeAlpha = (1f - progress).coerceIn(0f, 1f)
     val haloRadius = maxRadius * (HALO_START_RATIO + HALO_SPAN_RATIO * progress)
@@ -270,7 +302,7 @@ private fun DrawScope.drawBurstParticles(
         color = palette.first().copy(alpha = fadeAlpha * HALO_ALPHA_MAX),
         radius = haloRadius,
         center = center,
-        style = Stroke(width = HALO_STROKE_DP.dp.toPx()),
+        style = haloStroke,
     )
 
     for (index in 0 until PARTICLE_COUNT) {
@@ -298,6 +330,8 @@ private fun DrawScope.drawCheckBadge(
     checkScale: Float,
     colors: ColorTokens,
     maxRadius: Float,
+    checkPath: Path,
+    checkStroke: Stroke,
 ) {
     val badgeRadius = (maxRadius * CHECK_BADGE_RATIO * checkScale).coerceAtLeast(0f)
     if (badgeRadius <= 0f) return
@@ -313,20 +347,15 @@ private fun DrawScope.drawCheckBadge(
         center = center,
     )
 
-    val checkPath =
-        Path().apply {
-            moveTo(center.x + badgeRadius * CHECK_START_X, center.y + badgeRadius * CHECK_START_Y)
-            lineTo(center.x + badgeRadius * CHECK_MID_X, center.y + badgeRadius * CHECK_MID_Y)
-            lineTo(center.x + badgeRadius * CHECK_END_X, center.y + badgeRadius * CHECK_END_Y)
-        }
+    checkPath.apply {
+        rewind()
+        moveTo(center.x + badgeRadius * CHECK_START_X, center.y + badgeRadius * CHECK_START_Y)
+        lineTo(center.x + badgeRadius * CHECK_MID_X, center.y + badgeRadius * CHECK_MID_Y)
+        lineTo(center.x + badgeRadius * CHECK_END_X, center.y + badgeRadius * CHECK_END_Y)
+    }
     drawPath(
         path = checkPath,
         color = colors.icon.inverse,
-        style =
-            Stroke(
-                width = CHECK_STROKE_DP.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
+        style = checkStroke,
     )
 }

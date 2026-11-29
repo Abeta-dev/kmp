@@ -484,3 +484,86 @@ func TestDefaultActionExecutor_PayTransferFollowUps(t *testing.T) {
 		t.Fatalf("unexpected navigate payload: %+v, err=%v", nav, err)
 	}
 }
+
+func TestDefaultActionExecutor_SaveStateSizeCapAndEviction(t *testing.T) {
+	ctx := context.Background()
+	exec := infra.NewDefaultActionExecutor()
+
+	// Oversized value (>16 KiB serialized) must be rejected cleanly with CodeBadRequest.
+	bigVal := strings.Repeat("x", (16<<10)+1)
+	if _, err := exec.Execute(ctx, domain.ActionExecutionInput{
+		Trigger: actions.NewSaveStateAction("save_big", actions.SaveStatePayload{
+			Key:   "oversize",
+			Value: bigVal,
+		}),
+	}); !apperror.Is(err, apperror.CodeBadRequest) {
+		t.Fatalf("expected CodeBadRequest for >16KiB save_state value, got %v", err)
+	}
+
+	// Within-limit value succeeds and bounded eviction (>512 keys) keeps state capped cleanly.
+	for i := range 600 {
+		key := fmt.Sprintf("k_%d", i)
+		if _, err := exec.Execute(ctx, domain.ActionExecutionInput{
+			Trigger: actions.NewSaveStateAction("save_ok", actions.SaveStatePayload{
+				Key:   key,
+				Value: "ok",
+			}),
+		}); err != nil {
+			t.Fatalf("save_state %s failed: %v", key, err)
+		}
+	}
+	if _, ok := exec.GetState("k_0"); ok {
+		t.Fatal("expected oldest key k_0 evicted after 600 inserts")
+	}
+	if v, ok := exec.GetState("k_599"); !ok || v != "ok" {
+		t.Fatalf("expected newest key k_599 retained, got %v (ok=%v)", v, ok)
+	}
+}
+
+func TestInMemoryScreenRepository_PreNormalizedAndManifestParityAndIsolation(t *testing.T) {
+	ctx := context.Background()
+	repo := infra.NewInMemoryScreenRepository()
+
+	manifest, err := repo.BuildManifest(ctx, "0.9.0")
+	if err != nil {
+		t.Fatalf("BuildManifest failed: %v", err)
+	}
+	if manifest.AppVersion != "0.9.0" || manifest.SduiSchemaVersion != snippets.DefaultSduiSchemaVersion || len(manifest.Screens) != 12 {
+		t.Fatalf("unexpected manifest: %+v", manifest)
+	}
+
+	// Every normalized screen matches manifest version + ETag 1:1.
+	for id, meta := range manifest.Screens {
+		norm, err := repo.GetNormalizedScreen(ctx, id)
+		if err != nil {
+			t.Fatalf("GetNormalizedScreen(%q): %v", id, err)
+		}
+		if norm.ETag == "" || norm.PageVersion == "" || norm.ETag != meta.ETag || norm.PageVersion != meta.Version {
+			t.Fatalf("screen %q normalized meta (%s, %s) != manifest (%s, %s)", id, norm.PageVersion, norm.ETag, meta.Version, meta.ETag)
+		}
+	}
+
+	// Mutating returned GetScreen/GetNormalizedScreen/BuildManifest must not leak into repo.
+	p1, _ := repo.GetNormalizedScreen(ctx, "store-home")
+	p1.Toolbar.Title.Text = "Corrupted"
+	p1.Tracking.Properties["page_id"] = "corrupted"
+	p2, _ := repo.GetNormalizedScreen(ctx, "store-home")
+	if p2.Toolbar.Title.Text == "Corrupted" || p2.Tracking.Properties["page_id"] == "corrupted" {
+		t.Fatal("InMemoryScreenRepository leaked caller mutations across calls")
+	}
+
+	manifest.Screens["home"] = snippets.ScreenVersionMeta{Version: "corrupted"}
+	manifest2, _ := repo.BuildManifest(ctx, "0.9.0")
+	if manifest2.Screens["home"].Version == "corrupted" {
+		t.Fatal("InMemoryScreenRepository.BuildManifest leaked caller mutations")
+	}
+
+	cancelledCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := repo.BuildManifest(cancelledCtx, "0.9.0"); !apperror.Is(err, apperror.CodeUnavailable) {
+		t.Fatalf("expected CodeUnavailable for cancelled BuildManifest, got %v", err)
+	}
+	if _, err := repo.GetNormalizedScreen(ctx, "unknown-screen"); !apperror.Is(err, apperror.CodeNotFound) {
+		t.Fatalf("expected CodeNotFound for unknown normalized screen, got %v", err)
+	}
+}

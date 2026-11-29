@@ -1,5 +1,6 @@
 package dev.abeta.kmp.state.sync
 
+import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
 import dev.abeta.kmp.core.error.OfflineError
 import dev.abeta.kmp.core.error.ValidationError
 import dev.abeta.kmp.core.identity.RandomUuidGenerator
@@ -8,6 +9,7 @@ import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.core.storage.KeyValueStore
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +65,7 @@ class OfflineMutationQueue(
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val storageKey: String = DEFAULT_STORAGE_KEY,
     private val json: Json = DefaultSyncJson,
+    private val ioDispatcher: CoroutineDispatcher = DefaultDispatcherProvider().io,
 ) {
     private val mutex = Mutex()
     private val flushMutex = Mutex()
@@ -104,8 +107,10 @@ class OfflineMutationQueue(
     /** Clears all pending mutations from memory and durable storage. */
     suspend fun clear() {
         mutex.withLock {
+            withContext(ioDispatcher) {
+                backingStore.remove(storageKey)
+            }
             _queue.value = emptyList()
-            backingStore.remove(storageKey)
             _status.value = OfflineQueueStatus(pendingCount = 0)
         }
     }
@@ -254,18 +259,14 @@ class OfflineMutationQueue(
         }
     }
 
-    private fun persistAndEmit(
+    private suspend fun persistAndEmit(
         updated: List<QueuedMutation>,
         isFlushing: Boolean = _status.value.isFlushing,
         lastFlushed: Long? = _status.value.lastFlushedEpochMillis,
         droppedIncrement: Int = 0,
     ) {
+        persistMutations(updated)
         _queue.value = updated
-        if (updated.isEmpty()) {
-            backingStore.remove(storageKey)
-        } else {
-            backingStore.putString(storageKey, json.encodeToString(updated))
-        }
         _status.value =
             _status.value.copy(
                 pendingCount = updated.size,
@@ -273,6 +274,16 @@ class OfflineMutationQueue(
                 lastFlushedEpochMillis = lastFlushed,
                 droppedDeadLetters = _status.value.droppedDeadLetters + droppedIncrement,
             )
+    }
+
+    private suspend fun persistMutations(updated: List<QueuedMutation>) {
+        withContext(ioDispatcher) {
+            if (updated.isEmpty()) {
+                backingStore.remove(storageKey)
+            } else {
+                backingStore.putString(storageKey, json.encodeToString(updated))
+            }
+        }
     }
 
     private fun loadPersisted(): List<QueuedMutation> {

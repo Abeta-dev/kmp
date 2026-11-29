@@ -94,9 +94,13 @@ fun ExtendedAtomTelemetryStory(onAction: (ActionRef) -> Unit) {
             onAction = onAction,
         )
         RollingCounterSpecimenCard()
+        val countdownJson =
+            remember(countdownAtom) {
+                SduiJson.encodeToString(CountdownAtom.serializer(), countdownAtom)
+            }
         JsonContractPreviewCard(
             title = "CountdownAtom Wire JSON",
-            jsonText = SduiJson.encodeToString(CountdownAtom.serializer(), countdownAtom),
+            jsonText = countdownJson,
         )
     }
 }

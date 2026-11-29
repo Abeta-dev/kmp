@@ -14,6 +14,8 @@ import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import okhttp3.CertificatePinner
 import okhttp3.Protocol
 import org.brotli.dec.BrotliInputStream
@@ -75,9 +77,11 @@ object BrotliContentEncoder : ContentEncoder {
                 if (source.isClosedForRead || !source.awaitContent()) {
                     return@writer
                 }
-                BrotliInputStream(source.toInputStream()).use { brotli ->
+                val writerContext = this.coroutineContext
+                BrotliInputStream(source.toInputStream(parent = writerContext[Job])).use { brotli ->
                     val buffer = ByteArray(BROTLI_BUFFER_SIZE)
                     while (true) {
+                        writerContext.ensureActive()
                         val bytesRead = brotli.read(buffer)
                         if (bytesRead < 0) break
                         if (bytesRead > 0) {

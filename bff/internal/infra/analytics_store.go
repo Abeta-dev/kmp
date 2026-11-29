@@ -61,7 +61,7 @@ func (s *InMemoryAnalyticsStore) RecordBatch(ctx context.Context, req analytics.
 	accepted := 0
 	dropped := 0
 	for _, ev := range req.Events {
-		if strings.TrimSpace(ev.EventName) == "" {
+		if !isEventWithinBounds(ev) {
 			dropped++
 			continue
 		}
@@ -121,6 +121,27 @@ func (s *InMemoryAnalyticsStore) GetSummary(ctx context.Context) (analytics.Summ
 		ByComponentID: cloneCounterMap(s.byComponentID),
 		RecentEvents:  recent,
 	}, nil
+}
+
+func isEventWithinBounds(ev analytics.Event) bool {
+	eventName := strings.TrimSpace(ev.EventName)
+	if eventName == "" || len(eventName) > analytics.MaxDimensionKeyBytes {
+		return false
+	}
+	if len(strings.TrimSpace(ev.PageID)) > analytics.MaxDimensionKeyBytes ||
+		len(strings.TrimSpace(ev.ComponentID)) > analytics.MaxDimensionKeyBytes ||
+		len(strings.TrimSpace(ev.Category)) > analytics.MaxDimensionKeyBytes {
+		return false
+	}
+	if len(ev.Properties) > analytics.MaxEventProperties {
+		return false
+	}
+	for k, v := range ev.Properties {
+		if len(k) > analytics.MaxPropertyBytes || len(v) > analytics.MaxPropertyBytes {
+			return false
+		}
+	}
+	return true
 }
 
 func cloneAnalyticsEvent(ev analytics.Event) analytics.Event {

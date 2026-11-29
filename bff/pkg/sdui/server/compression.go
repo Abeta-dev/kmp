@@ -14,7 +14,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const defaultBrotliLevel = 4
+const (
+	defaultBrotliLevel    = 4
+	brotliLGWin           = 18
+	maxBrotliLevel        = brotli.BestCompression
+	maxPooledBrotliBytes  = 256 << 10
+	maxPooledBufferCap    = 256 << 10
+	minCompressBufPreSize = 256
+)
 
 // CompressionConfig tunes response compression thresholds, level, and buffer limits.
 type CompressionConfig struct {
@@ -22,40 +29,98 @@ type CompressionConfig struct {
 	MinSizeBytes int
 	// MaxBufferBytes caps in-memory buffering before streaming uncompressed (default 8 MiB).
 	MaxBufferBytes int
-	// BrotliLevel configures Brotli compression quality (defaults to 4).
+	// BrotliLevel configures Brotli compression quality (defaults to 4, clamped to [0, 11]).
 	BrotliLevel int
 }
 
 var (
-	brotliLevel4Pool = sync.Pool{
-		New: func() any {
-			return brotli.NewWriterLevel(io.Discard, defaultBrotliLevel)
-		},
-	}
+	brotliPools    [maxBrotliLevel + 1]sync.Pool
 	gzipWriterPool = sync.Pool{
 		New: func() any {
 			return gzip.NewWriter(io.Discard)
 		},
 	}
+	compressBufPool = sync.Pool{
+		New: func() any {
+			return new(bytes.Buffer)
+		},
+	}
 )
+
+func init() {
+	for lvl := range len(brotliPools) {
+		quality := lvl
+		brotliPools[quality] = sync.Pool{
+			New: func() any {
+				return brotli.NewWriterOptions(io.Discard, brotli.WriterOptions{
+					Quality: quality,
+					LGWin:   brotliLGWin,
+				})
+			},
+		}
+	}
+}
+
+func getPooledBuffer(hint int) *bytes.Buffer {
+	buf := compressBufPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	if hint > 0 && hint <= maxPooledBufferCap && buf.Cap() < hint {
+		buf.Grow(hint)
+	}
+	return buf
+}
+
+func putPooledBuffer(buf *bytes.Buffer) {
+	if buf == nil {
+		return
+	}
+	if buf.Cap() > maxPooledBufferCap {
+		return
+	}
+	buf.Reset()
+	compressBufPool.Put(buf)
+}
 
 type bufferedResponseWriter struct {
 	gin.ResponseWriter
-	buf         bytes.Buffer
+	buf         *bytes.Buffer
 	status      int
 	wroteHeader bool
 	maxBytes    int
 	overflowed  bool
 	passthrough bool
 	totalSize   int
+	onFlush     func()
 }
 
 func newBufferedResponseWriter(w gin.ResponseWriter, maxBytes int) *bufferedResponseWriter {
 	return &bufferedResponseWriter{
 		ResponseWriter: w,
+		buf:            getPooledBuffer(0),
 		status:         http.StatusOK,
 		maxBytes:       maxBytes,
 	}
+}
+
+func (w *bufferedResponseWriter) release() {
+	if w.buf != nil {
+		putPooledBuffer(w.buf)
+		w.buf = nil
+	}
+}
+
+func (w *bufferedResponseWriter) bodyBytes() []byte {
+	if w.buf == nil {
+		return nil
+	}
+	return w.buf.Bytes()
+}
+
+func (w *bufferedResponseWriter) bufLen() int {
+	if w.buf == nil {
+		return 0
+	}
+	return w.buf.Len()
 }
 
 // Unwrap exposes the underlying http.ResponseWriter for http.NewResponseController.
@@ -70,7 +135,7 @@ func (w *bufferedResponseWriter) WriteHeader(code int) {
 	w.status = code
 	w.wroteHeader = true
 	if isEventStreamContentType(w.Header().Get("Content-Type")) {
-		w.flushToOrig()
+		_ = w.flushToOrig()
 	}
 }
 
@@ -89,12 +154,17 @@ func (w *bufferedResponseWriter) Write(data []byte) (int, error) {
 		w.totalSize += n
 		return n, err
 	}
-	if w.maxBytes > 0 && w.buf.Len()+len(data) > w.maxBytes {
+	if w.maxBytes > 0 && w.bufLen()+len(data) > w.maxBytes {
 		w.overflowed = true
-		w.flushToOrig()
+		if err := w.flushToOrig(); err != nil {
+			return 0, err
+		}
 		n, err := w.ResponseWriter.Write(data)
 		w.totalSize += n
 		return n, err
+	}
+	if w.buf == nil {
+		w.buf = getPooledBuffer(len(data))
 	}
 	n, err := w.buf.Write(data)
 	w.totalSize += n
@@ -110,12 +180,17 @@ func (w *bufferedResponseWriter) WriteString(s string) (int, error) {
 		w.totalSize += n
 		return n, err
 	}
-	if w.maxBytes > 0 && w.buf.Len()+len(s) > w.maxBytes {
+	if w.maxBytes > 0 && w.bufLen()+len(s) > w.maxBytes {
 		w.overflowed = true
-		w.flushToOrig()
+		if err := w.flushToOrig(); err != nil {
+			return 0, err
+		}
 		n, err := w.ResponseWriter.WriteString(s)
 		w.totalSize += n
 		return n, err
+	}
+	if w.buf == nil {
+		w.buf = getPooledBuffer(len(s))
 	}
 	n, err := w.buf.WriteString(s)
 	w.totalSize += n
@@ -124,23 +199,35 @@ func (w *bufferedResponseWriter) WriteString(s string) (int, error) {
 
 func (w *bufferedResponseWriter) Flush() {
 	if !w.passthrough && isEventStreamContentType(w.Header().Get("Content-Type")) {
-		w.flushToOrig()
+		_ = w.flushToOrig()
 	}
 	if w.passthrough || w.overflowed {
 		w.ResponseWriter.Flush()
 	}
 }
 
-func (w *bufferedResponseWriter) flushToOrig() {
+func (w *bufferedResponseWriter) flushToOrig() error {
 	if w.passthrough {
-		return
+		return nil
 	}
 	w.passthrough = true
-	w.ResponseWriter.WriteHeader(w.status)
-	if w.buf.Len() > 0 {
-		_, _ = w.ResponseWriter.Write(w.buf.Bytes())
-		w.buf.Reset()
+	if w.onFlush != nil {
+		fn := w.onFlush
+		w.onFlush = nil
+		fn()
 	}
+	w.ResponseWriter.WriteHeader(w.status)
+	var writeErr error
+	if w.buf != nil {
+		if w.buf.Len() > 0 {
+			_, writeErr = w.ResponseWriter.Write(w.buf.Bytes())
+		}
+		// Return <= 256 KiB buffers to pool and drop oversized buffers immediately
+		// so huge responses never pin multi-megabyte backing arrays.
+		putPooledBuffer(w.buf)
+		w.buf = nil
+	}
+	return writeErr
 }
 
 func (w *bufferedResponseWriter) Status() int {
@@ -155,7 +242,7 @@ func (w *bufferedResponseWriter) Written() bool {
 	return w.wroteHeader
 }
 
-// CompressionMiddleware negotiates pooled Brotli ("br", level 4) or gzip ("gzip")
+// CompressionMiddleware negotiates pooled Brotli ("br", level 4, LGWin 18) or gzip ("gzip")
 // compression with an 8 MiB buffer cap, skipping metrics, SSE streams, and HEAD requests.
 func CompressionMiddleware() gin.HandlerFunc {
 	return CompressionMiddlewareWithConfig(CompressionConfig{})
@@ -174,13 +261,15 @@ func CompressionMiddlewareWithConfig(cfg CompressionConfig) gin.HandlerFunc {
 	level := cfg.BrotliLevel
 	if level <= 0 {
 		level = defaultBrotliLevel
+	} else if level > maxBrotliLevel {
+		level = maxBrotliLevel
 	}
 
 	return func(c *gin.Context) {
 		if c.Request.URL.Path == "/metrics" ||
 			strings.HasPrefix(c.Request.URL.Path, "/api/v1/streams/") ||
 			c.Request.Method == http.MethodHead ||
-			strings.Contains(strings.ToLower(c.GetHeader("Accept")), "text/event-stream") {
+			isEventStreamContentType(c.GetHeader("Accept")) {
 			c.Next()
 			return
 		}
@@ -198,6 +287,7 @@ func CompressionMiddlewareWithConfig(cfg CompressionConfig) gin.HandlerFunc {
 		c.Writer = bw
 		completed := false
 		defer func() {
+			bw.release()
 			if !completed {
 				c.Writer = orig
 			}
@@ -212,7 +302,7 @@ func CompressionMiddlewareWithConfig(cfg CompressionConfig) gin.HandlerFunc {
 		}
 
 		status := bw.Status()
-		body := bw.buf.Bytes()
+		body := bw.bodyBytes()
 
 		if !bodyAllowedForStatus(status) ||
 			len(body) == 0 ||
@@ -231,8 +321,11 @@ func CompressionMiddlewareWithConfig(cfg CompressionConfig) gin.HandlerFunc {
 			return
 		}
 
-		compressed, err := compressBytes(enc, body, level)
-		if err != nil {
+		outHint := max(len(body)/3, minCompressBufPreSize)
+		out := getPooledBuffer(outHint)
+		defer putPooledBuffer(out)
+
+		if err := compressInto(out, enc, body, level); err != nil {
 			if bw.wroteHeader || len(body) > 0 {
 				orig.WriteHeader(status)
 			}
@@ -244,52 +337,59 @@ func CompressionMiddlewareWithConfig(cfg CompressionConfig) gin.HandlerFunc {
 		orig.Header().Del("Content-Length")
 		weakenETag(orig.Header())
 		orig.WriteHeader(status)
-		_, _ = orig.Write(compressed)
+		_, _ = orig.Write(out.Bytes())
 	}
 }
 
-func compressBytes(encoding string, raw []byte, brotliLevel int) ([]byte, error) {
-	var out bytes.Buffer
+func compressInto(dst *bytes.Buffer, encoding string, raw []byte, brotliLevel int) error {
 	switch encoding {
 	case "br":
-		if brotliLevel == defaultBrotliLevel {
-			bw := brotliLevel4Pool.Get().(*brotli.Writer)
-			bw.Reset(&out)
+		if brotliLevel < 0 {
+			brotliLevel = defaultBrotliLevel
+		} else if brotliLevel > maxBrotliLevel {
+			brotliLevel = maxBrotliLevel
+		}
+		if len(raw) <= maxPooledBrotliBytes {
+			bw := brotliPools[brotliLevel].Get().(*brotli.Writer)
+			bw.Reset(dst)
 			if _, err := bw.Write(raw); err != nil {
 				_ = bw.Close()
-				return nil, err
+				return err
 			}
 			if err := bw.Close(); err != nil {
-				return nil, err
+				return err
 			}
 			bw.Reset(io.Discard)
-			brotliLevel4Pool.Put(bw)
-			return out.Bytes(), nil
+			brotliPools[brotliLevel].Put(bw)
+			return nil
 		}
-		bw := brotli.NewWriterLevel(&out, brotliLevel)
+		// Never pool Brotli writers used on >256 KiB payloads so large internal
+		// buffers are reclaimed by GC instead of retained in sync.Pool.
+		bw := brotli.NewWriterOptions(dst, brotli.WriterOptions{
+			Quality: brotliLevel,
+			LGWin:   brotliLGWin,
+		})
 		if _, err := bw.Write(raw); err != nil {
 			_ = bw.Close()
-			return nil, err
+			return err
 		}
-		if err := bw.Close(); err != nil {
-			return nil, err
-		}
-		return out.Bytes(), nil
+		return bw.Close()
 	case "gzip":
 		gw := gzipWriterPool.Get().(*gzip.Writer)
-		gw.Reset(&out)
+		gw.Reset(dst)
 		if _, err := gw.Write(raw); err != nil {
 			_ = gw.Close()
-			return nil, err
+			return err
 		}
 		if err := gw.Close(); err != nil {
-			return nil, err
+			return err
 		}
 		gw.Reset(io.Discard)
 		gzipWriterPool.Put(gw)
-		return out.Bytes(), nil
+		return nil
 	default:
-		return raw, nil
+		_, err := dst.Write(raw)
+		return err
 	}
 }
 
@@ -317,10 +417,29 @@ func weakenETag(h http.Header) {
 }
 
 func appendVary(h http.Header, value string) {
+	vals := h.Values("Vary")
+	if len(vals) == 0 {
+		h.Set("Vary", value)
+		return
+	}
+	if len(vals) == 1 && !strings.Contains(vals[0], ",") {
+		trimmed := strings.TrimSpace(vals[0])
+		if trimmed == "" {
+			h.Set("Vary", value)
+			return
+		}
+		if strings.EqualFold(trimmed, value) {
+			return
+		}
+		h.Set("Vary", trimmed+", "+value)
+		return
+	}
 	existing := make([]string, 0, 4)
 	seen := make(map[string]struct{}, 4)
-	for _, raw := range h.Values("Vary") {
-		for _, tok := range strings.Split(raw, ",") {
+	for _, raw := range vals {
+		for raw != "" {
+			var tok string
+			tok, raw, _ = strings.Cut(raw, ",")
 			trimmed := strings.TrimSpace(tok)
 			if trimmed == "" {
 				continue
@@ -339,7 +458,8 @@ func appendVary(h http.Header, value string) {
 }
 
 func negotiateEncoding(acceptEncoding string) string {
-	if strings.TrimSpace(acceptEncoding) == "" {
+	rem := strings.TrimSpace(acceptEncoding)
+	if rem == "" {
 		return ""
 	}
 	brQ := -1.0
@@ -347,16 +467,20 @@ func negotiateEncoding(acceptEncoding string) string {
 	identityQ := -1.0
 	wildcardQ := -1.0
 
-	for _, part := range strings.Split(acceptEncoding, ",") {
+	for rem != "" {
+		var part string
+		part, rem, _ = strings.Cut(rem, ",")
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
 		}
-		segments := strings.Split(part, ";")
-		coding := strings.ToLower(strings.TrimSpace(segments[0]))
+		codingRaw, params, hasParams := strings.Cut(part, ";")
+		coding := strings.ToLower(strings.TrimSpace(codingRaw))
 		q := 1.0
 		valid := true
-		for _, param := range segments[1:] {
+		for hasParams && params != "" {
+			var param string
+			param, params, _ = strings.Cut(params, ";")
 			k, v, found := strings.Cut(param, "=")
 			if !found {
 				continue

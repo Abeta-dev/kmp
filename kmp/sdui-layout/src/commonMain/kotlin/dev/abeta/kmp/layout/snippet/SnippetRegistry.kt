@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -27,7 +28,7 @@ import kotlinx.serialization.serializer
  * to form snippet renderers without altering the [SnippetRenderer.Render] contract.
  */
 val LocalFormValidationErrors: ProvidableCompositionLocal<Map<String, String>> =
-    staticCompositionLocalOf { emptyMap() }
+    compositionLocalOf { emptyMap() }
 
 /**
  * [ProvidableCompositionLocal] supplying a callback invoked when an individual
@@ -35,13 +36,13 @@ val LocalFormValidationErrors: ProvidableCompositionLocal<Map<String, String>> =
  * without altering the [SnippetRenderer.Render] interface contract.
  */
 val LocalNodeImpressionHandler: ProvidableCompositionLocal<(String, TrackingContract) -> Unit> =
-    staticCompositionLocalOf { { _, _ -> } }
+    compositionLocalOf { { _, _ -> } }
 
 internal val LocalSnippetRegistry: ProvidableCompositionLocal<SnippetRegistry?> =
     staticCompositionLocalOf { null }
 
 internal val LocalMotionStaggerIndex: ProvidableCompositionLocal<Int> =
-    staticCompositionLocalOf { 0 }
+    compositionLocalOf { 0 }
 
 internal const val MAX_SNIPPET_NESTING_DEPTH = 6
 

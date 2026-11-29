@@ -5,20 +5,37 @@ import AbetaWatchKit
 
 // MARK: - Concurrency & Lifecycle Helpers
 
-private struct WatchUiStateBox: @unchecked Sendable {
-    let value: WatchUiState
+private struct WatchEquatableBox<Value: NSObject>: @unchecked Sendable, Equatable {
+    let value: Value
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.value === rhs.value || lhs.value.isEqual(rhs.value)
+    }
 }
 
 private final class WatchCancelHandle: @unchecked Sendable {
     private let lock = NSLock()
     private var onCancel: (() -> Void)?
+    private var isCancelled: Bool = false
 
-    init(_ onCancel: @escaping () -> Void) {
+    init(_ onCancel: (() -> Void)? = nil) {
         self.onCancel = onCancel
+    }
+
+    func set(_ onCancel: @escaping () -> Void) {
+        lock.lock()
+        if isCancelled {
+            lock.unlock()
+            onCancel()
+            return
+        }
+        self.onCancel = onCancel
+        lock.unlock()
     }
 
     func cancel() {
         lock.lock()
+        isCancelled = true
         let block = onCancel
         onCancel = nil
         lock.unlock()
@@ -28,34 +45,42 @@ private final class WatchCancelHandle: @unchecked Sendable {
 
 private final class WatchObservationLifecycle: @unchecked Sendable {
     let holder: WatchCompanionHostHolder
+    private let ownsHolder: Bool
     private let lock = NSLock()
     private var stateCancel: (() -> Void)?
     private var connectivityCancel: (() -> Void)?
+    private var isObserving: Bool = false
     private var isClosed: Bool = false
 
-    init(holder: WatchCompanionHostHolder) {
+    init(holder: WatchCompanionHostHolder, ownsHolder: Bool) {
         self.holder = holder
+        self.ownsHolder = ownsHolder
     }
 
-    func replaceHandles(
-        state: @escaping () -> Void,
-        connectivity: @escaping () -> Void
+    func startIfNeeded(
+        makeHandles: () -> (state: () -> Void, connectivity: () -> Void)
     ) {
         lock.lock()
-        let prevState = stateCancel
-        let prevConnectivity = connectivityCancel
-        if isClosed {
-            stateCancel = nil
-            connectivityCancel = nil
+        if isClosed || isObserving {
             lock.unlock()
-            prevState?()
-            prevConnectivity?()
-            state()
-            connectivity()
             return
         }
-        stateCancel = state
-        connectivityCancel = connectivity
+        isObserving = true
+        lock.unlock()
+
+        let handles = makeHandles()
+
+        lock.lock()
+        if isClosed || !isObserving {
+            lock.unlock()
+            handles.state()
+            handles.connectivity()
+            return
+        }
+        let prevState = stateCancel
+        let prevConnectivity = connectivityCancel
+        stateCancel = handles.state
+        connectivityCancel = handles.connectivity
         lock.unlock()
         prevState?()
         prevConnectivity?()
@@ -63,6 +88,7 @@ private final class WatchObservationLifecycle: @unchecked Sendable {
 
     func stop() {
         lock.lock()
+        isObserving = false
         let prevState = stateCancel
         let prevConnectivity = connectivityCancel
         stateCancel = nil
@@ -74,11 +100,12 @@ private final class WatchObservationLifecycle: @unchecked Sendable {
 
     func close() {
         lock.lock()
+        isObserving = false
         let prevState = stateCancel
         let prevConnectivity = connectivityCancel
         stateCancel = nil
         connectivityCancel = nil
-        let shouldClose = !isClosed
+        let shouldClose = ownsHolder && !isClosed
         isClosed = true
         lock.unlock()
         prevState?()
@@ -93,7 +120,7 @@ private final class WatchObservationLifecycle: @unchecked Sendable {
 
 /// Visual theme tokens allowing Apple Watch & companion SwiftUI hosts to customize
 /// `AbetaWatchSduiView`, `AbetaWatchMetricRow`, and `AbetaWatchActionCardView`.
-public struct AbetaWatchTheme: Sendable {
+public struct AbetaWatchTheme: Sendable, Equatable {
     public let accentColor: Color
     public let offlineTint: Color
     public let toastTint: Color
@@ -137,6 +164,7 @@ public struct AbetaWatchTheme: Sendable {
 @MainActor
 public final class AbetaWatchViewModel: ObservableObject {
     private let lifecycle: WatchObservationLifecycle
+    private var lastAppliedState: NSObject?
 
     private var holder: WatchCompanionHostHolder { lifecycle.holder }
 
@@ -156,17 +184,19 @@ public final class AbetaWatchViewModel: ObservableObject {
         initialScreenId: String = "watch-status"
     ) {
         let createdHolder = WatchAppleFactoryKt.createAppleWatchCompanionHost(bffBaseUrl: bffBaseUrl)
-        self.init(holder: createdHolder, initialScreenId: initialScreenId)
+        self.init(holder: createdHolder, ownsHolder: true, initialScreenId: initialScreenId)
     }
 
     /// Creates a watch view model from a pre-configured `WatchCompanionHostHolder` (for custom TLS pins or DI).
+    /// Set `ownsHolder` to `true` only when this view model should close `holder` upon deallocation.
     public init(
         holder: WatchCompanionHostHolder,
+        ownsHolder: Bool = false,
         initialScreenId: String = "watch-status"
     ) {
-        self.lifecycle = WatchObservationLifecycle(holder: holder)
+        self.lifecycle = WatchObservationLifecycle(holder: holder, ownsHolder: ownsHolder)
         self.activeScreenId = initialScreenId
-        startObservingState()
+        startObserving()
         holder.controller.loadScreen(screenId: initialScreenId)
     }
 
@@ -174,9 +204,32 @@ public final class AbetaWatchViewModel: ObservableObject {
         lifecycle.close()
     }
 
+    /// Starts (or restarts) reactive UI state and connectivity observations.
+    /// Safe to call repeatedly across `.onAppear` and foreground `scenePhase` transitions.
+    public func startObserving() {
+        lifecycle.startIfNeeded {
+            let stateCancel = holder.observeUiState { [weak self] _ in
+                DispatchQueue.main.async { [weak self] in
+                    MainActor.assumeIsolated {
+                        self?.syncFromControllerState()
+                    }
+                }
+            }
+            let connectivityCancel = holder.startConnectivityObservation()
+            return (state: stateCancel, connectivity: connectivityCancel)
+        }
+        syncFromControllerState()
+    }
+
+    /// Pauses active state and connectivity observations without closing the host holder.
+    /// Call `startObserving()` to resume when returning to the screen or foreground.
+    public func stopObserving() {
+        lifecycle.stop()
+    }
+
     /// Cancels active state and connectivity observations without closing the host holder.
     public func stop() {
-        lifecycle.stop()
+        stopObserving()
     }
 
     /// Loads another SDUI watch screen by identifier.
@@ -184,6 +237,7 @@ public final class AbetaWatchViewModel: ObservableObject {
         let trimmed = screenId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         activeScreenId = trimmed
+        lastAppliedState = nil
         isLoading = true
         errorMessage = nil
         holder.controller.loadScreen(screenId: trimmed)
@@ -193,16 +247,22 @@ public final class AbetaWatchViewModel: ObservableObject {
     /// Loads another SDUI watch screen and suspends until a settled `Ready` or `Error` state arrives.
     public func loadScreenAsync(_ screenId: String) async {
         let trimmed = screenId.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, !Task.isCancelled else { return }
         activeScreenId = trimmed
+        lastAppliedState = nil
         isLoading = true
         errorMessage = nil
-        let settled = await holder.loadScreenAndAwaitReady(trimmed)
-        apply(state: settled)
+        _ = await holder.loadScreenAndAwaitReady(trimmed)
+        guard !Task.isCancelled else {
+            isLoading = false
+            return
+        }
+        syncFromControllerState()
     }
 
     /// Reloads the currently active watch screen.
     public func refresh() {
+        lastAppliedState = nil
         isLoading = true
         errorMessage = nil
         holder.controller.refresh()
@@ -211,10 +271,16 @@ public final class AbetaWatchViewModel: ObservableObject {
 
     /// SwiftUI `.refreshable`-compatible `async`/`await` reload awaiting the next settled state.
     public func refreshAsync() async {
+        guard !Task.isCancelled else { return }
+        lastAppliedState = nil
         isLoading = true
         errorMessage = nil
-        let settled = await holder.refreshAndAwaitReady()
-        apply(state: settled)
+        _ = await holder.refreshAndAwaitReady()
+        guard !Task.isCancelled else {
+            isLoading = false
+            return
+        }
+        syncFromControllerState()
     }
 
     /// Dispatches a wearable `ActionRef` tap through `WatchCompanionController`.
@@ -228,6 +294,7 @@ public final class AbetaWatchViewModel: ObservableObject {
     public func dismissToast() {
         holder.controller.dismissToast()
         toastMessage = nil
+        lastAppliedState = holder.controller.uiState.value as? NSObject
     }
 
     /// Synchronously pulls the latest snapshot from `WatchCompanionController.uiState`.
@@ -236,6 +303,16 @@ public final class AbetaWatchViewModel: ObservableObject {
     }
 
     private func apply(state rawState: Any?) {
+        if let incoming = rawState as? NSObject {
+            if let previous = lastAppliedState,
+               incoming === previous || incoming.isEqual(previous) {
+                return
+            }
+            lastAppliedState = incoming
+        } else {
+            lastAppliedState = nil
+        }
+
         switch rawState {
         case is WatchUiStateIdle, is WatchUiStateLoading:
             isLoading = true
@@ -259,26 +336,17 @@ public final class AbetaWatchViewModel: ObservableObject {
             break
         }
     }
-
-    private func startObservingState() {
-        let stateCancel = holder.observeUiState { [weak self] state in
-            let boxed = WatchUiStateBox(value: state)
-            Task { @MainActor [weak self] in
-                self?.apply(state: boxed.value)
-            }
-        }
-        let connectivityCancel = holder.startConnectivityObservation()
-        lifecycle.replaceHandles(state: stateCancel, connectivity: connectivityCancel)
-    }
 }
 
 // MARK: - Root SwiftUI View
 
 /// Plug-and-play SwiftUI root view rendering SDUI watch screens powered by `AbetaWatchKit`.
 /// Supports metrics, 1-tap action cards, offline cache indicator, `.refreshable` pull-to-refresh,
-/// error retry state, and dismissible toast notifications.
+/// error retry state, scene-phase observation pausing, and dismissible toast notifications.
 public struct AbetaWatchSduiView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel: AbetaWatchViewModel
+    @State private var isViewVisible: Bool = false
     private let theme: AbetaWatchTheme
 
     @MainActor
@@ -306,10 +374,48 @@ public struct AbetaWatchSduiView: View {
     }
 
     public var body: some View {
-        navigationContainer {
-            contentBody
-                .navigationTitle(viewModel.titleText)
-                .navigationBarTitleDisplayMode(.inline)
+        observeScenePhase(
+            navigationContainer {
+                contentBody
+                    .navigationTitle(viewModel.titleText)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        )
+        .onAppear {
+            isViewVisible = true
+            if scenePhase != .background {
+                viewModel.startObserving()
+            }
+        }
+        .onDisappear {
+            isViewVisible = false
+            viewModel.stopObserving()
+        }
+    }
+
+    @ViewBuilder
+    private func observeScenePhase<Content: View>(_ content: Content) -> some View {
+        if #available(watchOS 10.0, *) {
+            content.onChange(of: scenePhase) { _, newPhase in
+                handleScenePhaseChange(newPhase)
+            }
+        } else {
+            content.onChange(of: scenePhase) { newPhase in
+                handleScenePhaseChange(newPhase)
+            }
+        }
+    }
+
+    private func handleScenePhaseChange(_ newPhase: ScenePhase) {
+        switch newPhase {
+        case .background:
+            viewModel.stopObserving()
+        case .active:
+            if isViewVisible {
+                viewModel.startObserving()
+            }
+        default:
+            break
         }
     }
 
@@ -344,7 +450,7 @@ public struct AbetaWatchSduiView: View {
 
     private var readyContentView: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: theme.itemSpacing) {
+            LazyVStack(alignment: .leading, spacing: theme.itemSpacing) {
                 if viewModel.isOffline {
                     Label("Offline · Cached", systemImage: "wifi.slash")
                         .font(.caption2)
@@ -371,12 +477,14 @@ public struct AbetaWatchSduiView: View {
                     AbetaWatchMetricRow(metric: metric, theme: theme) { action in
                         viewModel.trigger(action)
                     }
+                    .equatable()
                 }
 
                 ForEach(viewModel.cards, id: \.id) { card in
                     AbetaWatchActionCardView(card: card, theme: theme) { action in
                         viewModel.trigger(action)
                     }
+                    .equatable()
                 }
             }
             .padding(.horizontal, theme.contentHorizontalPadding)
@@ -407,22 +515,44 @@ public struct AbetaWatchSduiView: View {
 // MARK: - Reusable Building Blocks
 
 /// Reusable SwiftUI glance metric row rendering a `WatchMetricGlance` with optional linear progress.
-public struct AbetaWatchMetricRow: View {
-    public let metric: WatchMetricGlance
+public struct AbetaWatchMetricRow: View, Equatable {
+    private let metricBox: WatchEquatableBox<WatchMetricGlance>
     public let theme: AbetaWatchTheme
     public let onAction: (ActionRef?) -> Void
+
+    public var metric: WatchMetricGlance { metricBox.value }
 
     public init(
         metric: WatchMetricGlance,
         theme: AbetaWatchTheme = .default,
         onAction: @escaping (ActionRef?) -> Void = { _ in }
     ) {
-        self.metric = metric
+        self.metricBox = WatchEquatableBox(value: metric)
         self.theme = theme
         self.onAction = onAction
     }
 
+    public nonisolated static func == (lhs: AbetaWatchMetricRow, rhs: AbetaWatchMetricRow) -> Bool {
+        lhs.metricBox == rhs.metricBox && lhs.theme == rhs.theme
+    }
+
     public var body: some View {
+        if let action = metric.onClick {
+            Button {
+                onAction(action)
+            } label: {
+                metricContent
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+        } else {
+            metricContent
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var metricContent: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(metric.label)
                 .font(.caption2)
@@ -446,30 +576,29 @@ public struct AbetaWatchMetricRow: View {
             .quaternary,
             in: RoundedRectangle(cornerRadius: theme.cardCornerRadius, style: .continuous)
         )
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .onTapGesture {
-            if let action = metric.onClick {
-                onAction(action)
-            }
-        }
     }
 }
 
 /// Reusable SwiftUI action card rendering a `WatchActionCard` with optional badge, subtitle, and CTAs.
-public struct AbetaWatchActionCardView: View {
-    public let card: WatchActionCard
+public struct AbetaWatchActionCardView: View, Equatable {
+    private let cardBox: WatchEquatableBox<WatchActionCard>
     public let theme: AbetaWatchTheme
     public let onAction: (ActionRef?) -> Void
+
+    public var card: WatchActionCard { cardBox.value }
 
     public init(
         card: WatchActionCard,
         theme: AbetaWatchTheme = .default,
         onAction: @escaping (ActionRef?) -> Void = { _ in }
     ) {
-        self.card = card
+        self.cardBox = WatchEquatableBox(value: card)
         self.theme = theme
         self.onAction = onAction
+    }
+
+    public nonisolated static func == (lhs: AbetaWatchActionCardView, rhs: AbetaWatchActionCardView) -> Bool {
+        lhs.cardBox == rhs.cardBox && lhs.theme == rhs.theme
     }
 
     public var body: some View {
@@ -479,23 +608,18 @@ public struct AbetaWatchActionCardView: View {
             Button {
                 onAction(cardAction)
             } label: {
-                cardContent
+                cardContent(interactiveHeaderAction: nil)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isButton)
         } else {
-            cardContent
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if card.primaryActionLabel == nil, let cardAction = card.primaryAction {
-                        onAction(cardAction)
-                    }
-                }
+            let headerAction = card.primaryActionLabel == nil ? card.primaryAction : nil
+            cardContent(interactiveHeaderAction: headerAction)
         }
     }
 
-    private var cardContent: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private var headerContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Text(card.title)
                     .font(.headline)
@@ -512,6 +636,23 @@ public struct AbetaWatchActionCardView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cardContent(interactiveHeaderAction: ActionRef?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let headerAction = interactiveHeaderAction {
+                Button {
+                    onAction(headerAction)
+                } label: {
+                    headerContent
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+            } else {
+                headerContent
             }
             if let primaryLabel = card.primaryActionLabel {
                 Button {
@@ -551,43 +692,68 @@ public struct AbetaWatchActionCardView: View {
 // MARK: - Swift Concurrency Extensions
 
 public extension WatchCompanionHostHolder {
-    /// Emits `WatchUiState` updates as a reactive, cancellation-aware Swift `AsyncStream`
-    /// backed by `observeUiState` with zero polling overhead.
+    /// Emits `WatchUiState` updates as a reactive, conflated, cancellation-aware Swift `AsyncStream`
+    /// backed by `observeUiState(onChange:onComplete:)` with zero polling overhead.
     func uiStateStream() -> AsyncStream<WatchUiState> {
-        AsyncStream { continuation in
-            let cancelHandle = WatchCancelHandle(
-                self.observeUiState { state in
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let cancelBox = WatchCancelHandle()
+            continuation.onTermination = { _ in
+                cancelBox.cancel()
+            }
+            let cancel = self.observeUiState(
+                onChange: { state in
                     continuation.yield(state)
+                },
+                onComplete: {
+                    continuation.finish()
                 }
             )
-            continuation.onTermination = { _ in
-                cancelHandle.cancel()
-            }
+            cancelBox.set(cancel)
         }
     }
 
     /// Triggers `loadScreen(screenId:)` and suspends until a settled `Ready` or `Error` state arrives.
+    /// Cancelling the surrounding Swift task cancels the underlying Kotlin load job cleanly.
     func loadScreenAndAwaitReady(
         _ screenId: String = "watch-status"
     ) async -> WatchUiState {
-        controller.loadScreen(screenId: screenId)
-        for await state in uiStateStream() {
-            if state is WatchUiStateReady || state is WatchUiStateError {
-                return state
-            }
+        await awaitSettledLoad {
+            self.startLoadScreen(screenId: screenId)
         }
-        return (controller.uiState.value as? WatchUiState) ?? WatchUiStateIdle.shared
     }
 
     /// Triggers `refresh()` and suspends until the refreshed screen settles (`Ready` or `Error`).
+    /// Cancelling the surrounding Swift task cancels the underlying Kotlin refresh job cleanly.
     func refreshAndAwaitReady() async -> WatchUiState {
-        controller.refresh()
-        for await state in uiStateStream() {
-            if state is WatchUiStateReady || state is WatchUiStateError {
-                return state
-            }
+        await awaitSettledLoad {
+            self.startRefresh()
         }
-        return (controller.uiState.value as? WatchUiState) ?? WatchUiStateIdle.shared
+    }
+
+    private func awaitSettledLoad(
+        trigger: () -> () -> Void
+    ) async -> WatchUiState {
+        if Task.isCancelled {
+            return (controller.uiState.value as? WatchUiState) ?? WatchUiStateIdle.shared
+        }
+        let loadCancel = WatchCancelHandle()
+        return await withTaskCancellationHandler {
+            let cancel = trigger()
+            loadCancel.set(cancel)
+            if Task.isCancelled {
+                loadCancel.cancel()
+                return (controller.uiState.value as? WatchUiState) ?? WatchUiStateIdle.shared
+            }
+            for await state in uiStateStream() {
+                if Task.isCancelled { break }
+                if state is WatchUiStateReady || state is WatchUiStateError {
+                    return state
+                }
+            }
+            return (controller.uiState.value as? WatchUiState) ?? WatchUiStateIdle.shared
+        } onCancel: {
+            loadCancel.cancel()
+        }
     }
 }
 #endif

@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,7 +31,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,9 +89,9 @@ internal class GraphCanvasSnippetRenderer(
     ) {
         val spacing = ThemeTokens.spacing
         val initialZoom = clampGraphZoom(1f, model.minZoom, model.maxZoom)
-        var zoom by remember(envelope.snippetId, model.canvasId) { mutableFloatStateOf(initialZoom) }
-        var panPx by remember(envelope.snippetId, model.canvasId) { mutableStateOf(Offset.Zero) }
-        var viewportSize by remember(envelope.snippetId, model.canvasId) { mutableStateOf(IntSize.Zero) }
+        val zoomState = remember(envelope.snippetId, model.canvasId) { mutableFloatStateOf(initialZoom) }
+        val panState = remember(envelope.snippetId, model.canvasId) { mutableStateOf(Offset.Zero) }
+        val viewportSizeState = remember(envelope.snippetId, model.canvasId) { mutableStateOf(IntSize.Zero) }
         val nodePositions =
             remember(envelope.snippetId, model.canvasId) {
                 mutableStateMapOf<String, Offset>().apply {
@@ -101,16 +102,6 @@ internal class GraphCanvasSnippetRenderer(
         LaunchedEffect(envelope.snippetId, model.canvasId, model.nodes) {
             reconcileGraphNodeState(model.nodes, nodePositions, nodeSizes)
         }
-        val applyToolbarZoom: (Float) -> Unit = { stepDelta ->
-            val (nextZoom, nextPan) = computeToolbarZoom(model, zoom, panPx, viewportSize, stepDelta)
-            zoom = nextZoom
-            panPx = nextPan
-        }
-        val handleTransform: (Offset, Offset, Float) -> Unit = { centroid, panDelta, zoomFactor ->
-            val (nextZoom, nextPan) = applyViewportTransform(model, zoom, panPx, centroid, panDelta, zoomFactor)
-            zoom = nextZoom
-            panPx = nextPan
-        }
 
         UiSurfaceCard(modifier = Modifier.fillMaxWidth(), layout = model.layout) {
             Column(
@@ -120,12 +111,16 @@ internal class GraphCanvasSnippetRenderer(
                 if (hasGraphHeaderOrControls(model)) {
                     GraphCanvasHeaderBar(
                         model = model,
-                        zoom = zoom,
-                        onZoomOut = { applyToolbarZoom(-GRAPH_ZOOM_STEP) },
-                        onZoomIn = { applyToolbarZoom(GRAPH_ZOOM_STEP) },
+                        zoomProvider = { zoomState.floatValue },
+                        onZoomOut = {
+                            applyToolbarZoom(model, zoomState, panState, viewportSizeState.value, -GRAPH_ZOOM_STEP)
+                        },
+                        onZoomIn = {
+                            applyToolbarZoom(model, zoomState, panState, viewportSizeState.value, GRAPH_ZOOM_STEP)
+                        },
                         onReset = {
-                            zoom = clampGraphZoom(1f, model.minZoom, model.maxZoom)
-                            panPx = Offset.Zero
+                            zoomState.floatValue = clampGraphZoom(1f, model.minZoom, model.maxZoom)
+                            panState.value = Offset.Zero
                         },
                         onAction = onAction,
                     )
@@ -133,16 +128,57 @@ internal class GraphCanvasSnippetRenderer(
 
                 GraphCanvasViewport(
                     model = model,
-                    zoom = zoom,
-                    panPx = panPx,
+                    zoomProvider = { zoomState.floatValue },
+                    panProvider = { panState.value },
                     nodePositions = nodePositions,
                     nodeSizes = nodeSizes,
-                    onViewportSizeChanged = { viewportSize = it },
-                    onTransform = handleTransform,
+                    onViewportSizeChanged = { viewportSizeState.value = it },
+                    onTransform = { centroid, panDelta, zoomFactor ->
+                        applyGestureTransform(model, zoomState, panState, centroid, panDelta, zoomFactor)
+                    },
                     onAction = onAction,
                 )
             }
         }
+    }
+
+    private fun applyToolbarZoom(
+        model: GraphCanvasSnippetData,
+        zoomState: MutableFloatState,
+        panState: MutableState<Offset>,
+        viewportSize: IntSize,
+        stepDelta: Float,
+    ) {
+        val currentZoom = zoomState.floatValue
+        val newZoom = clampGraphZoom(currentZoom + stepDelta, model.minZoom, model.maxZoom)
+        if (newZoom == currentZoom) return
+        val pivot = Offset(viewportSize.width / 2f, viewportSize.height / 2f)
+        panState.value = computeZoomedPan(panState.value, pivot, currentZoom, newZoom)
+        zoomState.floatValue = newZoom
+    }
+
+    @Suppress("LongParameterList")
+    private fun applyGestureTransform(
+        model: GraphCanvasSnippetData,
+        zoomState: MutableFloatState,
+        panState: MutableState<Offset>,
+        centroid: Offset,
+        panDelta: Offset,
+        zoomFactor: Float,
+    ) {
+        val currentZoom = zoomState.floatValue
+        var nextPan = if (model.allowPan) panState.value + panDelta else panState.value
+        var nextZoom = currentZoom
+        val canZoom = model.allowZoom && zoomFactor.isFinite() && zoomFactor > 0f
+        if (canZoom && zoomFactor != 1f) {
+            val clamped = clampGraphZoom(currentZoom * zoomFactor, model.minZoom, model.maxZoom)
+            if (clamped != currentZoom) {
+                nextPan = computeZoomedPan(nextPan, centroid, currentZoom, clamped)
+                nextZoom = clamped
+            }
+        }
+        zoomState.floatValue = nextZoom
+        panState.value = nextPan
     }
 }
 
@@ -171,7 +207,7 @@ private fun reconcileGraphNodeState(
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 private fun GraphCanvasHeaderBar(
     model: GraphCanvasSnippetData,
-    zoom: Float,
+    zoomProvider: () -> Float,
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit,
     onReset: () -> Unit,
@@ -194,7 +230,7 @@ private fun GraphCanvasHeaderBar(
             GraphZoomToolbar(
                 canvasId = model.canvasId,
                 allowZoom = model.allowZoom,
-                zoom = zoom,
+                zoomProvider = zoomProvider,
                 onZoomOut = onZoomOut,
                 onZoomIn = onZoomIn,
                 onReset = onReset,
@@ -208,7 +244,7 @@ private fun GraphCanvasHeaderBar(
 private fun GraphZoomToolbar(
     canvasId: String,
     allowZoom: Boolean,
-    zoom: Float,
+    zoomProvider: () -> Float,
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit,
     onReset: () -> Unit,
@@ -216,7 +252,7 @@ private fun GraphZoomToolbar(
     val colors = ThemeTokens.colors
     val spacing = ThemeTokens.spacing
     val typography = ThemeTokens.typography
-    val zoomPercent = "${(zoom * ZOOM_PERCENT_SCALE).roundToInt()}%"
+    val zoomPercent = "${(zoomProvider() * ZOOM_PERCENT_SCALE).roundToInt()}%"
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -295,8 +331,8 @@ private fun GraphToolbarChip(
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 private fun GraphCanvasViewport(
     model: GraphCanvasSnippetData,
-    zoom: Float,
-    panPx: Offset,
+    zoomProvider: () -> Float,
+    panProvider: () -> Offset,
     nodePositions: MutableMap<String, Offset>,
     nodeSizes: MutableMap<String, IntSize>,
     onViewportSizeChanged: (IntSize) -> Unit,
@@ -310,15 +346,6 @@ private fun GraphCanvasViewport(
             val fallback = if (edge.highlighted) colors.brand.primary else colors.border.strong
             edge.edgeId to edge.color.resolve(fallback = fallback)
         }
-    val edgeCenters =
-        resolveNodeScreenCenters(
-            nodes = model.nodes,
-            nodePositions = nodePositions,
-            nodeSizes = nodeSizes,
-            zoom = zoom,
-            panPx = panPx,
-            density = density,
-        )
     val viewportModifier =
         rememberViewportModifier(
             model = model,
@@ -329,23 +356,30 @@ private fun GraphCanvasViewport(
 
     Box(modifier = viewportModifier) {
         GraphEdgesCanvasLayer(
+            nodes = model.nodes,
             edges = model.edges,
-            edgeCenters = edgeCenters,
+            nodePositions = nodePositions,
+            nodeSizes = nodeSizes,
             resolvedEdgeColors = resolvedEdgeColors,
             dotColor = colors.border.subtle.copy(alpha = GRID_DOT_ALPHA),
-            zoom = zoom,
-            panPx = panPx,
+            zoomProvider = zoomProvider,
+            panProvider = panProvider,
+            density = density,
         )
         GraphEdgeLabelsLayer(
             model = model,
-            edgeCenters = edgeCenters,
+            nodePositions = nodePositions,
+            nodeSizes = nodeSizes,
             resolvedEdgeColors = resolvedEdgeColors,
+            zoomProvider = zoomProvider,
+            panProvider = panProvider,
+            density = density,
             onAction = onAction,
         )
         GraphNodesLayer(
             model = model,
-            zoom = zoom,
-            panPx = panPx,
+            zoomProvider = zoomProvider,
+            panProvider = panProvider,
             density = density,
             nodePositions = nodePositions,
             nodeSizes = nodeSizes,
@@ -439,23 +473,34 @@ private suspend fun PointerInputScope.detectMultiTouchZoomOnly(onZoom: (centroid
 }
 
 @Composable
-@Suppress("ktlint:standard:function-naming", "FunctionName")
+@Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 private fun GraphEdgeLabelsLayer(
     model: GraphCanvasSnippetData,
-    edgeCenters: Map<String, Offset>,
+    nodePositions: Map<String, Offset>,
+    nodeSizes: Map<String, IntSize>,
     resolvedEdgeColors: Map<String, Color>,
+    zoomProvider: () -> Float,
+    panProvider: () -> Offset,
+    density: Float,
     onAction: (ActionRef) -> Unit,
 ) {
     val fallbackAccent = ThemeTokens.colors.border.strong
+    val nodeById = remember(model.nodes) { model.nodes.associateBy { it.nodeId } }
     model.edges.forEach { edge ->
         val labelText = edge.label?.takeIf { it.isNotBlank() } ?: return@forEach
-        val start = edgeCenters[edge.fromNodeId] ?: return@forEach
-        val end = edgeCenters[edge.toNodeId] ?: return@forEach
+        val fromNode = nodeById[edge.fromNodeId] ?: return@forEach
+        val toNode = nodeById[edge.toNodeId] ?: return@forEach
         key(edge.edgeId) {
             GraphEdgeLabelPill(
                 edge = edge,
                 labelText = labelText,
-                midpointPx = computeBezierMidpoint(start, end),
+                midpointProvider = {
+                    val zoom = zoomProvider()
+                    val panPx = panProvider()
+                    val start = resolveNodeScreenCenter(fromNode, nodePositions, nodeSizes, zoom, panPx, density)
+                    val end = resolveNodeScreenCenter(toNode, nodePositions, nodeSizes, zoom, panPx, density)
+                    computeBezierMidpoint(start, end)
+                },
                 accentColor = resolvedEdgeColors[edge.edgeId] ?: fallbackAccent,
                 onAction = onAction,
             )
@@ -467,8 +512,8 @@ private fun GraphEdgeLabelsLayer(
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
 private fun GraphNodesLayer(
     model: GraphCanvasSnippetData,
-    zoom: Float,
-    panPx: Offset,
+    zoomProvider: () -> Float,
+    panProvider: () -> Offset,
     density: Float,
     nodePositions: MutableMap<String, Offset>,
     nodeSizes: MutableMap<String, IntSize>,
@@ -477,11 +522,11 @@ private fun GraphNodesLayer(
     val latestOnAction by rememberUpdatedState(onAction)
     model.nodes.forEach { node ->
         key(node.nodeId) {
-            val worldPos = nodePositions[node.nodeId] ?: Offset(node.x, node.y)
             GraphNodeCard(
                 node = node,
-                screenTopLeft = worldToViewportPx(worldPos, zoom, panPx, density),
-                zoom = zoom,
+                worldPosProvider = { nodePositions[node.nodeId] ?: Offset(node.x, node.y) },
+                zoomProvider = zoomProvider,
+                panProvider = panProvider,
                 density = density,
                 canDrag = model.allowNodeDrag && node.draggable && !node.pinned,
                 onMeasured = { size -> nodeSizes[node.nodeId] = size },

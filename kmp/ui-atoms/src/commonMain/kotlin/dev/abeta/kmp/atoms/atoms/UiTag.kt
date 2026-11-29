@@ -8,16 +8,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import dev.abeta.kmp.atoms.modifiers.applyLayoutConfig
 import dev.abeta.kmp.atoms.modifiers.applyMotionSpec
 import dev.abeta.kmp.atoms.tokens.resolveColor
 import dev.abeta.kmp.atoms.tokens.resolveStrokeWidthDp
 import dev.abeta.kmp.contracts.ActionRef
+import dev.abeta.kmp.contracts.BorderSpec
 import dev.abeta.kmp.contracts.TagAtom
+import dev.abeta.kmp.tokens.ColorTokens
+import dev.abeta.kmp.tokens.StrokeWidthTokens
 import dev.abeta.kmp.tokens.ThemeTokens
 
 private const val DEFAULT_TAG_ICON_SIZE_DP = 14
@@ -54,21 +59,13 @@ fun UiTag(
             .applyLayoutConfig(atom.layout)
             .clip(pillShape)
             .background(resolved.background, pillShape)
-
-    atom.border?.let { borderSpec ->
-        val borderColor = resolveColor(borderSpec.color, colors, colors.border.default)
-        val borderWidth =
-            resolveStrokeWidthDp(
-                width = borderSpec.widthDp,
-                widthToken = borderSpec.widthToken,
-                tokens = strokeWidth,
-                fallback = strokeWidth.thin,
-            )
-        combinedModifier = combinedModifier.border(borderWidth, borderColor, pillShape)
-    }
+            .applyTagBorder(atom.border, colors, strokeWidth, pillShape)
 
     if (clickAction != null) {
-        combinedModifier = combinedModifier.clickable { onAction(clickAction) }
+        combinedModifier =
+            combinedModifier
+                .minimumInteractiveComponentSize()
+                .clickable(role = Role.Button) { onAction(clickAction) }
     }
     combinedModifier = combinedModifier.padding(horizontal = spacing.space8, vertical = spacing.space4)
 
@@ -94,4 +91,22 @@ fun UiTag(
             maxLines = 1,
         )
     }
+}
+
+private fun Modifier.applyTagBorder(
+    borderSpec: BorderSpec?,
+    colors: ColorTokens,
+    strokeWidth: StrokeWidthTokens,
+    pillShape: RoundedCornerShape,
+): Modifier {
+    if (borderSpec == null) return this
+    val borderColor = resolveColor(borderSpec.color, colors, colors.border.default)
+    val borderWidth =
+        resolveStrokeWidthDp(
+            width = borderSpec.widthDp,
+            widthToken = borderSpec.widthToken,
+            tokens = strokeWidth,
+            fallback = strokeWidth.thin,
+        )
+    return border(borderWidth, borderColor, pillShape)
 }

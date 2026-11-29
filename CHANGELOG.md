@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.0] / [bff/v0.10.0] - 2026-11-29
+
+### Performance, Concurrency & Memory-Leak Hardening
+
+- **Compose Stability, Recomposition Isolation & Rendering (`design-tokens`, `ui-atoms`, `sdui-layout`, `storybook`, `sample-app`)**:
+  - Added repository-wide `kmp/compose-stability.conf` wired into all 5 Compose modules (`design-tokens`, `ui-atoms`, `sdui-layout`, `storybook`, `sample-app`) and marked `DesignTokenBundle` `@Immutable` with memoized M3 `ColorScheme` and `Typography` conversions.
+  - Eliminated full-screen recomposition storms by switching `LocalUiHapticFeedback`, `LocalFormValidationErrors`, `LocalNodeImpressionHandler`, `LocalMotionStaggerIndex`, and `LocalCustomSlotRegistry` to `compositionLocalOf`, adding `HapticEngine.rememberUiHapticCallback()`, memoizing `rememberComposeHapticFallback()`, and adding structural `equals`/`hashCode` on `CustomSlotRegistry`.
+  - Hardened `KtorImageRenderer` & `KtorImageBytesFetcher`: streaming `prepareGet` + bounded `readBuffer(max = MAX_IMAGE_BYTES + 1)` (`10 MiB` cap), off-main `decodeDispatcher`, RGBA byte-budgeted LRU (`maxCacheBytes = 32 MiB`), Android two-pass `inSampleSize` downsampling (`<= 2048 px`), flicker-free `peekCachedBitmap()`, `clearCacheSync()`, and Koin `onClose` hooks.
+  - Removed composition-phase snapshot writes in `SearchAndChipSnippetRenderers`, fixed double window insets (`consumeWindowInsets(innerPadding)`), preserved scroll position via `rememberSaveable(..., saver = LazyListState.Saver)`, moved `GraphCanvas` pan/zoom/node reads into draw/layout phases with cached `Path`/`Stroke`/`drawPoints`, cached `UiQrCode` dark-module `Path` in `drawWithCache`, offloaded `FloatingCartDockHost` product-catalog extraction onto `defaultDispatcher` (skipped when `floatingCart == null`), gated `MarqueeStrip` on `Lifecycle.State.STARTED` (capped copies), and added dynamic `key(...)`/`contentType` across containers and `ComposedBlock`.
+  - Improved native accessibility across `ui-atoms` and `sdui-layout`: `minimumInteractiveComponentSize()`, explicit `Role.Button` / `.toggleable(..., Role.Switch/Checkbox)`, merged semantics on `UiRating`/`UiOtpInput`/`UiPrice`, and font-scale-safe `.toSp()` sizing in `UiIcon`/`UiAvatar`.
+- **KMP Coroutines, Threading, Resource Leaks & Apple Interop (`core`, `state`, `analytics`, `database`, `network`, `sdui-layout`, `watch-companion`, `platforms/*`)**:
+  - Fixed Apple Main-Thread Checker violations across `DesktopSystemPort.macos`, `HapticEngine.macos`, `LauncherAndShare.ios`, `ClipboardPort.{ios,macos}`, `PlatformCapabilities.ios`, `FilePickerPort.macos`, and `BiometricAuth.apple`.
+  - Fixed `AbetaAndroidContext` `Application`-only leak guard, `AndroidConnectivityMonitor` & `AndroidKeyStoreSecureStore` synchronization, `WeakReference<FragmentActivity>` bridges in `AndroidPlatformBridgeFactory`, `JvmAudioCapturePort` `AutoCloseable` + `16 MiB` capture cap + `ioDispatcher`, and cancellable EDT `JvmFilePickerPort`.
+  - Fixed lock-safe FIFO write signaling (`Channel.CONFLATED`) and external-scope cancellation wakeups (`!storeJob.isActive` + `close()`) in both `DataStoreKeyValueStore` and `DatabaseKeyValueStore`; offloaded `OfflineMutationQueue`, `CachedScreenRepository` (bounded LRU `maxCachedScreens = 64`), `RemoteWatchPageSource` (`maxCachedScreens = 32`), and `BufferedAnalyticsTracker` persistence onto `ioDispatcher`.
+  - Enforced `MIN_RECONNECT_DELAY_MS = 250L`, rapid-close loop capping, and non-retryable oversized frame `SerializationError` in `KtorSseTransport`; wired cooperative cancellation (`parent = Job` + `ensureActive()`) into `BrotliContentEncoder`.
+  - Eliminated multi-thread races and leaks in `LayoutController`, `LayoutStreamController`, `WatchCompanionController`, and `SduiKoinModule` / `WatchKoinModule` (`onClose` lifecycle hooks); added `SduiViewControllerHandle` + `createSduiViewControllerHandle(...)` on iOS so `AbetaSduiSwiftUI` updates screens and deep links in place without Skiko Metal teardown, and fixed `AbetaWatchSwiftUI` retain cycles, FIFO main-thread delivery, `ownsHolder`, `scenePhase` observation, `LazyVStack` + `Equatable` rows, and `withTaskCancellationHandler` cancellation.
+- **Go BFF Performance, Memory/Goroutine-Leak Fixes & Micro-Benchmarks (`bff@v0.10.0`)**:
+  - Replaced `LGWin=22` (~8–10 MiB/writer) Brotli pool with level-indexed `LGWin=18` (~512 KiB/writer) pools, skipping pooling above `256 KiB` and pooling `*bytes.Buffer`s without retaining oversized backing arrays.
+  - Hardened `UpstreamCachedScreenRepository` with bounded manifest LRU (`WithMaxManifestEntries`, default `256`), anti-poisoning `invalidationGen`/`structureGen` guards, `singleflight` manifest coalescing, zero-reflection recursive `snippets.ClonePage`, and `WithFetchTimeout` (`15s`) + panic recovery in `singleflight.DoChan`.
+  - Added per-frame SSE write deadlines, graceful shutdown context propagation, `ETagMiddleware` SSE bypass & overflow `Cache-Control` restoration, pooled `HTTPUpstreamFetcher` transport (`MaxIdleConnsPerHost: 64`) with single-pass decode, pre-normalized O(1) `InMemoryScreenRepository` + `ManifestProvider`, `MaxHeaderBytes: 64 KiB`, analytics/action payload byte caps, and `TrustedProxies`-aware rate limiting.
+- **Web Portal & WasmJS Cold-Start Optimization (`docs/site/`, `kmp/storybook/`)**:
+  - Generated 9 responsive RGB WebP showcase derivatives (`-82.1%` desktop / `-83.6%` mobile showcase image transfer; `-60.3%` Pages screenshot artifact), deduplicated 42 repeated inline SVGs into an SVG `<symbol>` sprite, added `content-visibility: auto`, reduced sticky-header blur, added theme-aware WasmJS Storybook loading shell + WasmGC check + `defer`, and deferred Storybook `HttpClient` initialization lazily.
+- **New Benchmark Suites (`bff/`, `kmp/sdui-layout/`)**:
+  - Added Go micro-benchmarks across `pkg/sdui/server`, `pkg/sdui/cache`, and `internal/handler` (e.g., manifest cache hit `~992 ns/op`, ETag 304 hit `~5.4 µs/op`, parallel Brotli throughput `~895 MB/s`).
+  - Added `ComposeRecompositionBenchmarkTest` (`runComposeUiTest` recomposition isolation, `KtorImageRenderer` byte-budget LRU + streaming limit verification, and KMP hot-path micro-benchmarks).
+
+---
+
 ## [0.8.0] - 2026-11-28
 
 > Go BFF remains at **`bff@v0.9.0`** (zero breaking wire changes).

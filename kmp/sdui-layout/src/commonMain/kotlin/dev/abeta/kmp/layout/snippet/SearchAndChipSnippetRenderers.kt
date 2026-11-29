@@ -21,7 +21,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -312,6 +314,7 @@ internal class SearchBarSnippetRenderer(
         Box(
             modifier =
                 Modifier
+                    .minimumInteractiveComponentSize()
                     .heightIn(min = SUBMIT_PILL_MIN_HEIGHT_DP.dp)
                     .clip(shape)
                     .background(colors.brand.primary, shape)
@@ -432,19 +435,33 @@ internal class ChipGroupSnippetRenderer(
                         .toSet()
                 }
             }
-        var lastServerSig by remember(snippetId) { mutableStateOf(serverSelectionSignature) }
-        var lastFormValue by remember(snippetId) { mutableStateOf(formValue) }
-        var preferServer by remember(snippetId) { mutableStateOf(formValue == null) }
-        if (serverSelectionSignature != lastServerSig) {
-            lastServerSig = serverSelectionSignature
-            preferServer = true
+        val tracker =
+            remember(snippetId) {
+                ChipSelectionSourceTracker(
+                    lastServerSig = serverSelectionSignature,
+                    lastFormValue = formValue,
+                    preferServer = formValue == null,
+                )
+            }
+        val nextPreferServer =
+            when {
+                formValue != tracker.lastFormValue -> formValue == null
+                serverSelectionSignature != tracker.lastServerSig -> true
+                else -> tracker.preferServer
+            }
+        SideEffect {
+            tracker.lastServerSig = serverSelectionSignature
+            tracker.lastFormValue = formValue
+            tracker.preferServer = nextPreferServer
         }
-        if (formValue != lastFormValue) {
-            lastFormValue = formValue
-            preferServer = formValue == null
-        }
-        return if (preferServer) serverSelectedIds else (formSelectedIds ?: serverSelectedIds)
+        return if (nextPreferServer) serverSelectedIds else (formSelectedIds ?: serverSelectedIds)
     }
+
+    private class ChipSelectionSourceTracker(
+        var lastServerSig: String,
+        var lastFormValue: String?,
+        var preferServer: Boolean,
+    )
 
     @Composable
     @Suppress("ktlint:standard:function-naming", "FunctionName")
@@ -465,6 +482,7 @@ internal class ChipGroupSnippetRenderer(
         Row(
             modifier =
                 Modifier
+                    .minimumInteractiveComponentSize()
                     .heightIn(min = CHIP_MIN_HEIGHT_DP.dp)
                     .clip(shape)
                     .background(containerColor, shape)

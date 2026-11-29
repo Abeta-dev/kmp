@@ -100,18 +100,20 @@ private fun renderMetricTemplate(onAction: (ActionRef) -> Unit): String {
     val delta = TagAtom(label = "+0.18% vs p7d", variant = TagVariant.SUCCESS)
     val progress = ProgressAtom(kind = ProgressKind.LINEAR, progress = SLO_RATIO, label = "30-day SLO target")
     val cta =
-        ButtonAtom(
-            label = "Refresh Metrics",
-            variant = ButtonVariant.OUTLINE,
-            size = ButtonSize.SMALL,
-            leadingIcon = IconAtom(name = "refresh"),
-            onClick =
-                ActionRef(
-                    id = "playground_refresh",
-                    type = ActionTypes.REFRESH_PAGE,
-                    payload = buildJsonObject { put("source", "storybook") },
-                ),
-        )
+        remember {
+            ButtonAtom(
+                label = "Refresh Metrics",
+                variant = ButtonVariant.OUTLINE,
+                size = ButtonSize.SMALL,
+                leadingIcon = IconAtom(name = "refresh"),
+                onClick =
+                    ActionRef(
+                        id = "playground_refresh",
+                        type = ActionTypes.REFRESH_PAGE,
+                        payload = buildJsonObject { put("source", "storybook") },
+                    ),
+            )
+        }
 
     UiSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -125,7 +127,7 @@ private fun renderMetricTemplate(onAction: (ActionRef) -> Unit): String {
         UiSpacer(SpacerAtom(heightDp = 12))
         UiButton(cta, onAction = onAction)
     }
-    return SduiJson.encodeToString(ButtonAtom.serializer(), cta)
+    return remember(cta) { SduiJson.encodeToString(ButtonAtom.serializer(), cta) }
 }
 
 @Composable
@@ -133,11 +135,13 @@ private fun renderAlertTemplate(onAction: (ActionRef) -> Unit): String {
     val tag = TagAtom(label = "H2 + BR ACTIVE", variant = TagVariant.INFO, icon = IconAtom(name = "info"))
     val title = TextAtom(text = "Zero-Release SDUI Ready", typography = TypographyTokenRef("title.large"))
     val body =
-        TextAtom(
-            text = "OkHttp ALPN HTTP/2 and RFC-7932 Brotli decompression reduce SDUI payload bytes cleanly.",
-            typography = TypographyTokenRef("body.medium"),
-            color = ColorTokenRef("text.secondary"),
-        )
+        remember {
+            TextAtom(
+                text = "OkHttp ALPN HTTP/2 and RFC-7932 Brotli decompression reduce SDUI payload bytes cleanly.",
+                typography = TypographyTokenRef("body.medium"),
+                color = ColorTokenRef("text.secondary"),
+            )
+        }
     val cta =
         ButtonAtom(
             label = "Inspect Payload",
@@ -159,7 +163,7 @@ private fun renderAlertTemplate(onAction: (ActionRef) -> Unit): String {
         UiSpacer(SpacerAtom(heightDp = 12))
         UiButton(cta, onAction = onAction)
     }
-    return SduiJson.encodeToString(TextAtom.serializer(), body)
+    return remember(body) { SduiJson.encodeToString(TextAtom.serializer(), body) }
 }
 
 @Composable
@@ -169,12 +173,14 @@ private fun renderQuickFormTemplate(
     onAction: (ActionRef) -> Unit,
 ): String {
     val field =
-        TextFieldAtom(
-            fieldId = "env_name",
-            label = "Target Environment",
-            helperText = "Enter cluster slug to dispatch action payload",
-            prefixIcon = IconAtom(name = "settings"),
-        )
+        remember {
+            TextFieldAtom(
+                fieldId = "env_name",
+                label = "Target Environment",
+                helperText = "Enter cluster slug to dispatch action payload",
+                prefixIcon = IconAtom(name = "settings"),
+            )
+        }
     val submit =
         ButtonAtom(
             label = "Dispatch Action",
@@ -193,5 +199,5 @@ private fun renderQuickFormTemplate(
         UiSpacer(SpacerAtom(heightDp = 12))
         UiButton(atom = submit, onAction = onAction)
     }
-    return SduiJson.encodeToString(TextFieldAtom.serializer(), field)
+    return remember(field) { SduiJson.encodeToString(TextFieldAtom.serializer(), field) }
 }

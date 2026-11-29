@@ -41,6 +41,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.koin.core.module.Module
@@ -72,7 +73,7 @@ fun createWatchCompanionModule(
     module {
         single<Clock> { SystemClock() }
         single<AppLogger> { logger }
-        single<CoroutineScope> { scope ?: CoroutineScope(SupervisorJob() + DefaultDispatcherProvider().default) }
+        registerWatchLifecycleSingletons(scope = scope, connectivityMonitor = connectivityMonitor)
         single<KeyValueStore> { keyValueStore ?: createPersistentKeyValueStore("abeta.watch.settings") }
         single<SecureKeyValueStore> {
             secureKeyValueStore ?: createSecureKeyValueStore("dev.abeta.kmp.watch.secure")
@@ -83,7 +84,6 @@ fun createWatchCompanionModule(
         single<HapticEngine> { hapticEngine ?: createPlatformHapticEngine() }
         single<ExternalLauncherPort> { externalLauncher ?: createPlatformExternalLauncher() }
         single<SharePort> { sharePort ?: createPlatformSharePort() }
-        single<ConnectivityMonitor> { connectivityMonitor ?: createPlatformConnectivityMonitor() }
 
         single<HttpClient> {
             HttpClientFactory.create(
@@ -116,6 +116,24 @@ fun createWatchCompanionModule(
             )
         }
     }
+
+private fun Module.registerWatchLifecycleSingletons(
+    scope: CoroutineScope?,
+    connectivityMonitor: ConnectivityMonitor?,
+) {
+    if (scope != null) {
+        single<CoroutineScope> { scope }
+    } else {
+        single<CoroutineScope> {
+            CoroutineScope(SupervisorJob() + DefaultDispatcherProvider().default)
+        } onClose { it?.cancel() }
+    }
+    if (connectivityMonitor != null) {
+        single<ConnectivityMonitor> { connectivityMonitor }
+    } else {
+        single<ConnectivityMonitor> { createPlatformConnectivityMonitor() } onClose { it?.stop() }
+    }
+}
 
 /**
  * Default no-network [ApiCallExecutor] used in offline Watch simulator previews when BFF URL is unset.

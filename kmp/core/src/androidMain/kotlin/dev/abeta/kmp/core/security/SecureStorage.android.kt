@@ -22,6 +22,7 @@ private class AndroidKeyStoreSecureStore(
     context: Context,
     serviceName: String,
 ) : SecureKeyValueStore {
+    private val lock = Any()
     private val sanitizedService = sanitizeAndroidSecureServiceName(serviceName)
     private val alias = "abeta_kmp_aes_gcm_$sanitizedService"
     private val prefs =
@@ -33,60 +34,70 @@ private class AndroidKeyStoreSecureStore(
     override val storageBackend: String = "AndroidKeyStoreAesGcm"
     override val isHardwareOrOsEncrypted: Boolean = true
 
-    override fun getString(key: String): String? {
-        val blob = prefs.getString(key, null) ?: return null
-        return decryptOrNull(blob)
-    }
+    override fun getString(key: String): String? =
+        synchronized(lock) {
+            val blob = prefs.getString(key, null) ?: return null
+            decryptOrNull(blob)
+        }
 
     override fun putString(
         key: String,
         value: String,
     ) {
-        val sealed =
-            runCatching { encrypt(value) }
-                .recoverCatching {
-                    resetInvalidatedKey()
-                    encrypt(value)
-                }.getOrNull() ?: return
-        prefs.edit().putString(key, sealed).apply()
+        synchronized(lock) {
+            val sealed =
+                runCatching { encrypt(value) }
+                    .recoverCatching {
+                        resetInvalidatedKey()
+                        encrypt(value)
+                    }.getOrNull() ?: return
+            prefs.edit().putString(key, sealed).apply()
+        }
     }
 
     override fun remove(key: String) {
-        prefs.edit().remove(key).apply()
+        synchronized(lock) {
+            prefs.edit().remove(key).apply()
+        }
     }
 
     override fun clear() {
-        prefs.edit().clear().apply()
+        synchronized(lock) {
+            prefs.edit().clear().apply()
+        }
     }
 
-    override fun contains(key: String): Boolean = prefs.contains(key)
+    override fun contains(key: String): Boolean = synchronized(lock) { prefs.contains(key) }
 
-    override fun keys(): Set<String> = prefs.all.keys.toSet()
+    override fun keys(): Set<String> = synchronized(lock) { prefs.all.keys.toSet() }
 
     private fun resetInvalidatedKey() {
-        runCatching {
-            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
-            if (keyStore.containsAlias(alias)) {
-                keyStore.deleteEntry(alias)
+        synchronized(lock) {
+            runCatching {
+                val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
+                if (keyStore.containsAlias(alias)) {
+                    keyStore.deleteEntry(alias)
+                }
             }
+            prefs.edit().clear().apply()
         }
-        prefs.edit().clear().apply()
     }
 
-    private fun secretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
-        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE_PROVIDER)
-        generator.init(
-            KeyGenParameterSpec
-                .Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(AES_KEY_SIZE_BITS)
-                .build(),
-        )
-        return generator.generateKey()
-    }
+    private fun secretKey(): SecretKey =
+        synchronized(lock) {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
+            (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE_PROVIDER)
+            generator.init(
+                KeyGenParameterSpec
+                    .Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(AES_KEY_SIZE_BITS)
+                    .build(),
+            )
+            generator.generateKey()
+        }
 
     private fun encrypt(plaintext: String): String {
         val cipher = Cipher.getInstance(AES_GCM_TRANSFORM).apply { init(Cipher.ENCRYPT_MODE, secretKey()) }

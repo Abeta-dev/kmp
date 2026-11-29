@@ -79,9 +79,13 @@ fun SnippetsStory(onAction: (ActionRef) -> Unit) {
 
             if (selectedType != null && visibleItems.size == 1) {
                 val selectedEnvelope = visibleItems.first().envelope
+                val envelopeJson =
+                    remember(selectedEnvelope) {
+                        SduiJson.encodeToString(SnippetEnvelope.serializer(), selectedEnvelope)
+                    }
                 JsonContractPreviewCard(
                     title = "SnippetEnvelope Wire JSON (${selectedEnvelope.snippetType})",
-                    jsonText = SduiJson.encodeToString(SnippetEnvelope.serializer(), selectedEnvelope),
+                    jsonText = envelopeJson,
                 )
             }
         }

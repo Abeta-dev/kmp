@@ -364,6 +364,7 @@ public final class dev/abeta/kmp/state/storage/DataStoreKeyValueStore : dev/abet
 	public synthetic fun <init> (Landroidx/datastore/core/DataStore;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun awaitSync (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun clear ()V
+	public final fun close ()V
 	public fun contains (Ljava/lang/String;)Z
 	public fun getString (Ljava/lang/String;)Ljava/lang/String;
 	public fun keys ()Ljava/util/Set;
@@ -434,8 +435,8 @@ public final class dev/abeta/kmp/state/sync/OfflineMutationQueue {
 	public static final field DEFAULT_MAX_QUEUE_SIZE I
 	public static final field DEFAULT_MAX_RETRIES I
 	public static final field DEFAULT_STORAGE_KEY Ljava/lang/String;
-	public fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/core/identity/UuidGenerator;IILjava/lang/String;Lkotlinx/serialization/json/Json;)V
-	public synthetic fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/core/identity/UuidGenerator;IILjava/lang/String;Lkotlinx/serialization/json/Json;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/core/identity/UuidGenerator;IILjava/lang/String;Lkotlinx/serialization/json/Json;Lkotlinx/coroutines/CoroutineDispatcher;)V
+	public synthetic fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/core/identity/UuidGenerator;IILjava/lang/String;Lkotlinx/serialization/json/Json;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun enqueue (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun enqueue$default (Ldev/abeta/kmp/state/sync/OfflineMutationQueue;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;

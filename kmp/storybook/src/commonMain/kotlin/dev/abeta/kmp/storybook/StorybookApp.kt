@@ -54,6 +54,8 @@ import dev.abeta.kmp.contracts.TagAtom
 import dev.abeta.kmp.contracts.TagVariant
 import dev.abeta.kmp.contracts.TextAtom
 import dev.abeta.kmp.contracts.TypographyTokenRef
+import dev.abeta.kmp.core.result.AppResult
+import dev.abeta.kmp.layout.media.ImageBytesFetcher
 import dev.abeta.kmp.layout.media.KtorImageBytesFetcher
 import dev.abeta.kmp.layout.media.KtorImageRenderer
 import dev.abeta.kmp.network.client.HttpClientFactory
@@ -99,6 +101,36 @@ private class ActionLogState {
 }
 
 /**
+ * Lazily constructs Storybook's Ktor [io.ktor.client.HttpClient] on the first remote image fetch
+ * so offline stories (including the default `SuperAppDemosStory` on WasmJS) skip HTTP client
+ * setup on first-frame mount, and closes the client on disposal only if it was initialized.
+ */
+private class LazyKtorImageBytesFetcher : ImageBytesFetcher {
+    private val httpClientLazy =
+        lazy {
+            HttpClientFactory.create(
+                config =
+                    NetworkConfig(
+                        baseUrl = DEFAULT_IMAGE_BASE_URL,
+                        retry = RetryPolicy(maxRetries = 0),
+                    ),
+            )
+        }
+
+    private val delegate: KtorImageBytesFetcher by lazy {
+        KtorImageBytesFetcher(httpClientLazy.value)
+    }
+
+    override suspend fun fetch(url: String): AppResult<ByteArray> = delegate.fetch(url)
+
+    fun closeIfInitialized() {
+        if (httpClientLazy.isInitialized()) {
+            httpClientLazy.value.close()
+        }
+    }
+}
+
+/**
  * Multiplatform root composable rendering the interactive Abeta KMP Storybook.
  */
 @Composable
@@ -117,21 +149,12 @@ fun StorybookApp(
     var fontScale by remember { mutableFloatStateOf(DEFAULT_FONT_SCALE) }
     val actionLogState = remember { ActionLogState() }
 
-    val imageHttpClient =
-        remember {
-            HttpClientFactory.create(
-                config =
-                    NetworkConfig(
-                        baseUrl = DEFAULT_IMAGE_BASE_URL,
-                        retry = RetryPolicy(maxRetries = 0),
-                    ),
-            )
-        }
-    DisposableEffect(imageHttpClient) { onDispose { imageHttpClient.close() } }
+    val imageFetcher = remember { LazyKtorImageBytesFetcher() }
+    DisposableEffect(imageFetcher) { onDispose { imageFetcher.closeIfInitialized() } }
     val imageRenderer =
-        remember(imageHttpClient) {
+        remember(imageFetcher) {
             StorybookDemoImageRenderer(
-                remoteFallback = KtorImageRenderer(KtorImageBytesFetcher(imageHttpClient)),
+                remoteFallback = KtorImageRenderer(imageFetcher),
             )
         }
     val recordAction: (ActionRef) -> Unit = remember(actionLogState) { { action -> actionLogState.record(action) } }

@@ -5,8 +5,10 @@ import dev.abeta.kmp.core.coroutines.ioDispatcher
 import dev.abeta.kmp.core.time.MutableClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -200,6 +202,30 @@ class DatabaseKeyValueStoreTest {
                 store.putString("after_close", "ignored")
                 store.awaitSync()
                 assertNull(localDb.getValue(DatabaseKeyValueStore.DEFAULT_NAMESPACE, "after_close"))
+            } finally {
+                localDb.close()
+            }
+        }
+
+    @Test
+    fun awaitSyncReturnsImmediatelyWhenExternalScopeCancelsWithoutClose() =
+        runTest {
+            val localDb = openInMemory()
+            val externalScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+            try {
+                val store = DatabaseKeyValueStore(database = localDb, namespace = "cancel_test", scope = externalScope)
+                store.putString("pending", "value")
+                externalScope.cancel()
+
+                withTimeout(5.seconds) {
+                    store.awaitSync()
+                }
+
+                // Subsequent writes after external scope cancellation must also never hang awaitSync.
+                store.putString("after_cancel", "ignored")
+                withTimeout(5.seconds) {
+                    store.awaitSync()
+                }
             } finally {
                 localDb.close()
             }

@@ -7,10 +7,10 @@ import android.net.NetworkCapabilities
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.atomic.AtomicBoolean
 
 private class AndroidConnectivityMonitor : ConnectivityMonitor {
-    private val registered = AtomicBoolean(false)
+    private val lock = Any()
+    private var registered = false
     private var registeredManager: ConnectivityManager? = null
     private val _status = MutableStateFlow(readCurrentStatus())
     override val status: StateFlow<ConnectivityStatus> = _status.asStateFlow()
@@ -35,23 +35,28 @@ private class AndroidConnectivityMonitor : ConnectivityMonitor {
 
     override fun start() {
         _status.value = readCurrentStatus()
-        val manager = resolveManager() ?: return
-        if (!registered.compareAndSet(false, true)) return
-        val succeeded =
-            runCatching {
-                manager.registerDefaultNetworkCallback(callback)
+        synchronized(lock) {
+            if (registered) return
+            val manager = resolveManager() ?: return
+            val succeeded =
+                runCatching {
+                    manager.registerDefaultNetworkCallback(callback)
+                }.isSuccess
+            if (succeeded) {
                 registeredManager = manager
-            }.isSuccess
-        if (!succeeded) {
-            registered.set(false)
+                registered = true
+            }
         }
     }
 
     override fun stop() {
-        if (!registered.compareAndSet(true, false)) return
-        val manager = registeredManager
-        registeredManager = null
-        runCatching { manager?.unregisterNetworkCallback(callback) }
+        synchronized(lock) {
+            if (!registered) return
+            registered = false
+            val manager = registeredManager
+            registeredManager = null
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
     }
 
     override fun refresh() {

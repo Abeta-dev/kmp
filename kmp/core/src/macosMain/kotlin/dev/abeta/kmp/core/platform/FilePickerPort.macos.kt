@@ -19,16 +19,16 @@ import kotlin.coroutines.resume
 
 private class MacOsFilePickerPort : FilePickerPort {
     override suspend fun pickFiles(request: FilePickerRequest): AppResult<List<PickedFile>> {
-        if (NSApp == null) {
-            return AppResult.Failure(
-                ForbiddenError(
-                    resource = "file_picker",
-                    message = "AppKit NSOpenPanel requires an active macOS application session.",
-                ),
-            )
+        if (!withAppleMainThread { NSApp != null }) {
+            return headlessFailure()
         }
         return suspendCancellableCoroutine { continuation ->
             dispatch_async(dispatch_get_main_queue()) {
+                if (!continuation.isActive) return@dispatch_async
+                if (NSApp == null) {
+                    continuation.resume(headlessFailure())
+                    return@dispatch_async
+                }
                 val panel =
                     NSOpenPanel.openPanel().apply {
                         canChooseFiles = true
@@ -55,6 +55,14 @@ private class MacOsFilePickerPort : FilePickerPort {
             }
         }
     }
+
+    private fun headlessFailure(): AppResult<List<PickedFile>> =
+        AppResult.Failure(
+            ForbiddenError(
+                resource = "file_picker",
+                message = "AppKit NSOpenPanel requires an active macOS application session.",
+            ),
+        )
 
     private fun toPickedFile(url: NSURL): PickedFile {
         val filePath = url.path

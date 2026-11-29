@@ -135,7 +135,7 @@ fun ExtendedAtomSelectionStory(onAction: (ActionRef) -> Unit) {
         SegmentedControlSpecimenCard(onAction = onAction)
         JsonContractPreviewCard(
             title = "OtpInputAtom Wire JSON",
-            jsonText = SduiJson.encodeToString(OtpInputAtom.serializer(), otpAtom),
+            jsonText = remember(otpAtom) { SduiJson.encodeToString(OtpInputAtom.serializer(), otpAtom) },
         )
     }
 }
