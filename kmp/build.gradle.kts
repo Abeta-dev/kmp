@@ -38,7 +38,10 @@ val publishVersionOverride: String? =
         ?.takeIf { it.isNotEmpty() }
 
 val isMacOsHost = System.getProperty("os.name").orEmpty().lowercase().contains("mac")
-val useNoSyncBuildDir = isMacOsHost && rootDir.absolutePath.contains("/Documents/")
+val useNoSyncBuildDir =
+    providers.gradleProperty("abeta.noSyncBuildDir")
+        .map(String::toBoolean)
+        .getOrElse(false)
 
 if (useNoSyncBuildDir) {
     layout.buildDirectory.set(rootDir.resolve(".build.nosync/root"))
