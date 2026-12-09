@@ -12,7 +12,7 @@ if [ -z "${ANDROID_HOME:-}" ]; then
       "${HOME}/Library/Android/sdk" \
       "${HOME}/Android/Sdk" \
       "/opt/homebrew/share/android-commandlinetools"; do
-      if [ -d "${candidate}/platforms/android-37.0" ] || [ -d "${candidate}/platforms/android-37" ]; then
+      if [ -d "${candidate}/platforms/android-37.2" ]; then
         ANDROID_HOME="${candidate}"
         break
       fi
@@ -37,8 +37,8 @@ ERROR: ANDROID_HOME is not set and no Android SDK was found in standard location
   ($HOME/Library/Android/sdk, $HOME/Android/Sdk, /opt/homebrew/share/android-commandlinetools).
 
 Action required:
-  1. Install the Android SDK with platform API 37 (`platforms;android-37.0`), e.g.:
-       sdkmanager "platforms;android-37.0"
+  1. Install the Android SDK with platform API 37.2 (`platforms;android-37.2`), e.g.:
+       sdkmanager "platforms;android-37.2"
   2. Export ANDROID_HOME before re-running ./scripts/verify_all.sh:
        export ANDROID_HOME="$HOME/Library/Android/sdk"   # macOS
        export ANDROID_HOME="$HOME/Android/Sdk"           # Linux
@@ -49,18 +49,18 @@ fi
 export ANDROID_HOME
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 
-if [ ! -d "${ANDROID_HOME}/platforms/android-37.0" ] && [ ! -d "${ANDROID_HOME}/platforms/android-37" ]; then
+if [ ! -d "${ANDROID_HOME}/platforms/android-37.2" ]; then
   cat >&2 <<EOF
-ERROR: Android SDK platform API 37 is missing at: ${ANDROID_HOME}/platforms/android-37.0
+ERROR: Android SDK platform API 37.2 is missing at: ${ANDROID_HOME}/platforms/android-37.2
 
 Action required:
-  Install API 37 via Android Studio SDK Manager or sdkmanager:
-    sdkmanager --sdk_root="${ANDROID_HOME}" "platforms;android-37.0"
+  Install API 37.2 via Android Studio SDK Manager or sdkmanager:
+    sdkmanager --sdk_root="${ANDROID_HOME}" "platforms;android-37.2"
 EOF
   exit 1
 fi
 
-echo "==> Using Android SDK: ${ANDROID_HOME} (platforms/android-37.0 verified)"
+echo "==> Using Android SDK: ${ANDROID_HOME} (platforms/android-37.2 verified)"
 
 echo "==> [1/5] Running brand & machine-path hygiene check..."
 "$ROOT_DIR/scripts/check_brand_hygiene.sh"
@@ -71,7 +71,7 @@ echo "==> [2/5] Running architecture, BOM, wire-parity, CodeGraph & module-owner
 echo "==> [3/5] Running KMP Gradle check & HMPP metadata jars..."
 (
   cd "$ROOT_DIR/kmp"
-  ./gradlew check allMetadataJar --no-daemon
+  ./gradlew check allMetadataJar bundleAndroidMainAar --no-daemon
 )
 
 echo "==> [4/5] Running Sample App headless smoke verification..."

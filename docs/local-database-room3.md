@@ -8,15 +8,15 @@ It provides offline-first structured storage across **Android, Wear OS, JVM Desk
 
 ## 1. Toolchain & Artifact Coordinates
 
-All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.toml`](../kmp/dependencyManagement/gradle/libs.versions.toml) and aligned via `io.github.abeta-dev:bom:0.10.0`:
+All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.toml`](../kmp/dependencyManagement/gradle/libs.versions.toml) and aligned via `io.github.abeta-dev:bom:0.10.1`:
 
 | Component | Maven Coordinate / Plugin | Version |
 | :--- | :--- | :--- |
-| **Abeta Database Module** | `io.github.abeta-dev:database` (incl. native `database-android` `.aar`) | `0.10.0` (aligned by `io.github.abeta-dev:bom:0.10.0`) |
+| **Abeta Database Module** | `io.github.abeta-dev:database` (incl. native `database-android` `.aar`) | `0.10.1` (aligned by `io.github.abeta-dev:bom:0.10.1`) |
 | **Room 3 Runtime** | `androidx.room3:room3-runtime` | `3.0.3` |
 | **Room 3 KSP Compiler** | `androidx.room3:room3-compiler` | `3.0.3` |
 | **Room 3 Gradle Plugin** | `androidx.room3` | `3.0.3` |
-| **Android KMP Library Plugin** | `com.android.kotlin.multiplatform.library` (`compileSdk = 37`, `minSdk = 24`) | `9.5.3` |
+| **Android KMP Library Plugin** | `com.android.kotlin.multiplatform.library` (`compileSdk = 37.2`, `minSdk = 24`) | `9.5.3` |
 | **SQLite Native / Android / JVM Driver** | `androidx.sqlite:sqlite-bundled` | `2.7.1` |
 | **SQLite Browser Driver (WasmJS)** | `androidx.sqlite:sqlite-web` | `2.7.1` |
 | **KSP Compiler Plugin** | `com.google.devtools.ksp` | `2.3.15` |
@@ -29,7 +29,7 @@ Every KMP target uses an explicit `SQLiteDriver` compiled or bundled for that OS
 
 | Platform / OS | KMP Target(s) | SQLite Driver Artifact | Runtime Driver / Storage Backend | Host Reference / Setup |
 | :--- | :--- | :--- | :--- | :--- |
-| **Android & Wear OS** | `android` (native `.aar`, `compileSdk = 37`, `minSdk = 24`) | `androidx.sqlite:sqlite-bundled:2.7.1` | Built-in `androidMain` factory (`BundledSQLiteDriver()` + `MIGRATION_1_2` backed by `AbetaAndroidContext.initialize(context)`) | `AbetaAndroidContext.initialize(applicationContext)` + optional [`kmp/platforms/android/AndroidDatabaseFactory.kt`](../kmp/platforms/android/AndroidDatabaseFactory.kt) |
+| **Android & Wear OS** | `android` (native `.aar`, `compileSdk = 37.2`, `minSdk = 24`) | `androidx.sqlite:sqlite-bundled:2.7.1` | Built-in `androidMain` factory (`BundledSQLiteDriver()` + `MIGRATION_1_2` backed by `AbetaAndroidContext.initialize(context)`) | `AbetaAndroidContext.initialize(applicationContext)` + optional [`kmp/platforms/android/AndroidDatabaseFactory.kt`](../kmp/platforms/android/AndroidDatabaseFactory.kt) |
 | **JVM Desktop (macOS, Windows, Linux)** | `jvm` (Java 21) | `androidx.sqlite:sqlite-bundled:2.7.1` | `BundledSQLiteDriver()` backed by file path or `:memory:` | Built-in `jvmMain` factory in `kmp/database` |
 | **iOS & iPadOS** | `iosArm64`, `iosSimulatorArm64` | `androidx.sqlite:sqlite-bundled:2.7.1` | `BundledSQLiteDriver()` in app `NSDocumentDirectory` / `NSLibraryDirectory` | Built-in `appleMain` factory in `kmp/database` |
 | **macOS Native** | `macosArm64` | `androidx.sqlite:sqlite-bundled:2.7.1` | `BundledSQLiteDriver()` in app support / local file path | Built-in `appleMain` factory in `kmp/database` |
@@ -140,7 +140,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("abetaLibs") {
-            from("io.github.abeta-dev:dependencies:0.10.0")
+            from("io.github.abeta-dev:dependencies:0.10.1")
         }
     }
 }
@@ -152,7 +152,7 @@ dependencyResolutionManagement {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.0"))
+            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1"))
             implementation("io.github.abeta-dev:core")
             implementation("io.github.abeta-dev:database")
             // Optional SDUI & networking modules aligned by the same BOM:
@@ -170,7 +170,7 @@ kotlin {
 
 ### A. Android & Wear OS (Native `androidMain` Driver + `AbetaAndroidContext`)
 
-`io.github.abeta-dev:database` ships a native `io.github.abeta-dev:database-android:0.10.0` `.aar` with a built-in `androidMain` Room 3 builder (`DatabaseFactory.android.kt`). Initialize `AbetaAndroidContext` once in `Application.onCreate()` (or early in your host `Activity`), then call the shared `createAbetaLocalDatabase(...)` directly from `commonMain`:
+`io.github.abeta-dev:database` ships a native `io.github.abeta-dev:database-android:0.10.1` `.aar` with a built-in `androidMain` Room 3 builder (`DatabaseFactory.android.kt`). Initialize `AbetaAndroidContext` once in `Application.onCreate()` (or early in your host `Activity`), then call the shared `createAbetaLocalDatabase(...)` directly from `commonMain`:
 
 ```kotlin
 // Application.onCreate() or host Activity.onCreate()

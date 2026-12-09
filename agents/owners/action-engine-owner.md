@@ -26,7 +26,7 @@ verification_command: "(cd kmp && ./gradlew :action-engine:spotlessCheck :action
 ## Ownership Scope
 - **Paths**: `kmp/action-engine/**`
 - **Maven Coordinate**: `io.github.abeta-dev:action-engine` (incl. native `action-engine-android` `.aar`; Kotlin package `dev.abeta.kmp.actions`)
-- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Targets**: native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: **18 built-in `ActionTypes`**, `ActionPayloadDecoder` / `ActionDecoderRegistry`, `ActionHandler` / `ActionRegistry`, `DefaultActionDispatcher`, `ActionValidator`, `ActionOutcome`, `ApiCallExecutor` port.
 
 ## Non-Negotiable Architecture & Review Gates

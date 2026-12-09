@@ -1,5 +1,5 @@
 // Reference Gradle build template demonstrating Google's official KMP Android Library plugin
-// (`com.android.kotlin.multiplatform.library`) alongside the Abeta KMP Kit BOM (`0.10.0`) and
+// (`com.android.kotlin.multiplatform.library`) alongside the Abeta KMP Kit BOM (`0.10.1`) and
 // official Google AndroidX KMP libraries (`androidx.lifecycle`, `androidx.savedstate`,
 // `androidx.datastore`, `androidx.sqlite`).
 //
@@ -22,7 +22,9 @@ kotlin {
     // Modern Google KMP Android Library target (AGP 9.5.3 `android { ... }`, replacing legacy `androidTarget()`).
     android {
         namespace = "dev.abeta.kmp.android"
-        compileSdk = 37
+        compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
         minSdk = 24
 
         withHostTestBuilder {}.configure {}
@@ -36,7 +38,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             // Abeta KMP Kit BOM aligns all `io.github.abeta-dev:*` library versions.
-            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.0"))
+            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1"))
             implementation("io.github.abeta-dev:core")
             implementation("io.github.abeta-dev:state")
             implementation("io.github.abeta-dev:database")

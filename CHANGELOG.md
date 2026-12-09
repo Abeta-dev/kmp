@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.10.1] - 2026-12-10
+
+> Go BFF remains at **`bff@v0.11.0`** (already published on `proxy.golang.org` and GitHub Releases; zero breaking wire changes).
+
+### Fixed
+
+- **Android Compose `1.13.0` AAR Metadata (`compileSdk = 37.2`) Across All 11 Publishable Modules**:
+  - Upgraded `compileSdk` from `37` (`37.0`) to **`37.2`** (`compileSdk { version = release(37) { minorApiLevel = 2 } }`) across all 11 publishable KMP library modules (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion`) and `kmp/platforms/android/build.gradle.template.kts` to satisfy `androidx.compose.*:1.13.0` AAR `minCompileSdk >= 37.1` metadata requirements.
+- **Permanent Android AAR Metadata CI Guardrail (`bundleAndroidMainAar`)**:
+  - Updated `scripts/verify_all.sh`, `.github/workflows/ci-quality-gate.yml`, `.github/workflows/kmp-ci.yml`, `.github/workflows/release.yml`, and all Android SDK provisioning steps to install `platforms;android-37.2` and execute `bundleAndroidMainAar` (enforcing `checkAndroidMainAarMetadata`) on every PR before merge.
+
+---
+
 ## [0.10.0] / [bff/v0.11.0] - 2026-12-10
 
 ### Toolchain & Dependency Upgrades

@@ -4,11 +4,11 @@ This guide codifies the Kotlin Multiplatform structural patterns required across
 
 ## 1. HMPP Hierarchy & 32-Bit vs 64-Bit Apple Bit-Width Safety
 
-`watchosArm64` uses Apple's **arm64_32** ABI where `NSInteger`, `NSUInteger`, and `CFIndex` are **32-bit (`Int`/`UInt`)**, whereas `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosSimulatorArm64`, and `watchosDeviceArm64` use **64-bit (`Long`/`ULong`)**. Placing C/ObjC interop referencing those types directly in `appleMain` breaks HMPP metadata compilation (`allMetadataJar`) and Dokka. Meanwhile, Android library targets use AGP's `com.android.kotlin.multiplatform.library` plugin (`android { namespace = ...; compileSdk = 37; minSdk = 24; withHostTestBuilder {} }`) with dedicated `androidMain` source sets (e.g., `kmp/network/src/androidMain/`).
+`watchosArm64` uses Apple's **arm64_32** ABI where `NSInteger`, `NSUInteger`, and `CFIndex` are **32-bit (`Int`/`UInt`)**, whereas `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosSimulatorArm64`, and `watchosDeviceArm64` use **64-bit (`Long`/`ULong`)**. Placing C/ObjC interop referencing those types directly in `appleMain` breaks HMPP metadata compilation (`allMetadataJar`) and Dokka. Meanwhile, Android library targets use AGP's `com.android.kotlin.multiplatform.library` plugin (`android { namespace = ...; compileSdk = 37.2; minSdk = 24; withHostTestBuilder {} }`) with dedicated `androidMain` source sets (e.g., `kmp/network/src/androidMain/`).
 
 ```mermaid
 flowchart TD
-    Common["commonMain"] --> Android["androidMain (AGP KMP Library, compileSdk 37 / minSdk 24)"]
+    Common["commonMain"] --> Android["androidMain (AGP KMP Library, compileSdk 37.2 / minSdk 24)"]
     Common --> JVM["jvmMain (Java 21 Desktop & Server)"]
     Common --> Wasm["wasmJsMain (Browser Runtime)"]
     Common --> Native["appleMain (bit-width-neutral Darwin APIs)"]

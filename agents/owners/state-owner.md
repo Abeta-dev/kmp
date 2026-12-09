@@ -23,7 +23,7 @@ verification_command: "(cd kmp && ./gradlew :state:spotlessCheck :state:detekt :
 ## Ownership Scope
 - **Paths**: `kmp/state/**`
 - **Maven Coordinate**: `io.github.abeta-dev:state` (incl. native `state-android` `.aar`; Kotlin package `dev.abeta.kmp.state`)
-- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Targets**: native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: Thread-safe `SessionStore` / `PersistentSessionStore` / `SessionLifecycleManager`, `DataStoreKeyValueStore` (`androidx.datastore:datastore-preferences-core:1.3.0`), `createDiskKeyValueStore`, native `androidMain` `SharedPreferences`/DataStore/file/`StateLock` actuals (wired via `AbetaAndroidContext`), reactive schema-versioned `PreferenceStore`, `createSecurePersistentKeyValueStore(namespace)`, `FeatureFlagProvider`, and `OfflineMutationQueue`.
 
 ## Non-Negotiable Architecture & Review Gates

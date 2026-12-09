@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `abeta-dev/kmp`
 
-You are working on **Abeta KMP Kit (`abeta-dev/kmp`)**, a monorepo combining a 4-layer Kotlin Multiplatform + Compose Multiplatform SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11** publishable modules incl. native `-android` `.aar` targets via AGP `9.5.3` + BOM + Version Catalog = **13** Maven Central artifacts at **`0.10.0`**) with a Go 1.26.0 Clean Architecture SDUI BFF (`bff/` — **`bff@v0.11.0`**).
+You are working on **Abeta KMP Kit (`abeta-dev/kmp`)**, a monorepo combining a 4-layer Kotlin Multiplatform + Compose Multiplatform SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11** publishable modules incl. native `-android` `.aar` targets via AGP `9.5.3` + BOM + Version Catalog = **13** Maven Central artifacts at **`0.10.1`**) with a Go 1.26.0 Clean Architecture SDUI BFF (`bff/` — **`bff@v0.11.0`**).
 
 Always follow [AGENTS.md](../AGENTS.md), the per-module Code Owner personas in `agents/owners/`, and the skills in `skills/`.
 
