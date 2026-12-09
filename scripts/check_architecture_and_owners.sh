@@ -491,6 +491,36 @@ if not missing_grounding_files:
         codegraph_status = "fresh (--check passed)"
 
 # ---------------------------------------------------------------------------
+# 5b. PR Docs, Storybook, llms*.txt & Version Freshness Guardrail
+# ---------------------------------------------------------------------------
+docs_guardrail_script = os.path.join(root, "scripts/check_docs_and_llms_freshness.py")
+docs_guardrail_status = "skipped (script missing)"
+if not os.path.isfile(docs_guardrail_script):
+    violations.append("[PRGuardrail] Missing scripts/check_docs_and_llms_freshness.py")
+else:
+    dg_proc = subprocess.run(
+        [sys.executable, docs_guardrail_script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if dg_proc.returncode != 0:
+        dg_err_lines = [
+            ln.strip().lstrip("- ").strip()
+            for ln in (dg_proc.stderr or dg_proc.stdout or "").splitlines()
+            if ln.strip() and not ln.strip().startswith("FAILED:")
+        ]
+        if not dg_err_lines:
+            dg_err_lines = [f"check_docs_and_llms_freshness.py exited with {dg_proc.returncode}"]
+        for dg_err in dg_err_lines[:20]:
+            violations.append(f"[Docs/Storybook/LLMs] {dg_err}")
+        if len(dg_err_lines) > 20:
+            violations.append(f"[Docs/Storybook/LLMs] ...and {len(dg_err_lines) - 20} more freshness violations")
+        docs_guardrail_status = f"failed ({len(dg_err_lines)} violation(s))"
+    else:
+        docs_guardrail_status = "passed (Storybook, Markdown, llms*.txt, portal & Impeccable sidecar synced)"
+
+# ---------------------------------------------------------------------------
 # 6. SOLID / KISS File-Size Hygiene Check (production source files)
 # ---------------------------------------------------------------------------
 MAX_PROD_LOC = 750
@@ -531,6 +561,7 @@ report_lines = [
     f"- **Wire Parity (`ComposedNodeKind`)**: {len(kmp_composed_kinds)} KMP / {len(go_composed_kinds)} Go BFF",
     f"- **Module Code Owner Agents Verified**: {len(seen_owners)} (`agents/owners/*` + `.github/CODEOWNERS`)",
     f"- **Mandatory Grounding & CodeGraph Gate**: {len(GROUNDING_REQUIRED_FILES) - len(missing_grounding_files)}/{len(GROUNDING_REQUIRED_FILES)} files present, CodeGraph {codegraph_status}",
+    f"- **Docs, Storybook, `llms*.txt` & Version Freshness Guardrail**: {docs_guardrail_status}",
     f"- **Hard Violations**: {len(violations)}",
     f"- **SOLID/KISS Advisories**: {len(warnings)}",
     "",
@@ -572,6 +603,22 @@ if pr_diff_base:
             if len(files) > 3:
                 sample += f" (+{len(files) - 3} more)"
             report_lines.append(f"| `{agent_rel}` | {sample} | `{cmd}` |")
+    report_lines.append("")
+
+    # Synchronized-Surface PR Guardrail Summary
+    surface_checks = [
+        ("Storybook (`kmp/storybook/`)", any(f.startswith("kmp/storybook/") for f in changed_files)),
+        ("Markdown & Wiki Docs (`README.md`, `docs/`, `wiki/`, `agents/`, `skills/`)", any(f.endswith((".md", ".mdc")) for f in changed_files)),
+        ("LLM Context (`llms.txt`, `llms-full.txt`)", any(f in ("llms.txt", "llms-full.txt") for f in changed_files)),
+        ("Portal & Impeccable (`docs/site/`, `PRODUCT.md`, `DESIGN.md`, `.impeccable/`)", any(f.startswith(("docs/site/", ".impeccable/")) or f in ("PRODUCT.md", "DESIGN.md") for f in changed_files)),
+        ("Release Notes (`CHANGELOG.md`)", "CHANGELOG.md" in changed_files),
+        ("CodeGraph (`docs/codegraph/`)", any(f.startswith("docs/codegraph/") for f in changed_files)),
+    ]
+    report_lines.append("### PR Synchronized-Surface Guardrail Summary")
+    report_lines.append("")
+    for label, touched in surface_checks:
+        badge = "Updated in PR" if touched else "No diff (verified fresh by automated gate)"
+        report_lines.append(f"- **{label}**: {badge}")
     report_lines.append("")
 
 if violations:

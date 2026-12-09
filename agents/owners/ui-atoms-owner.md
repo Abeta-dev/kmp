@@ -26,8 +26,8 @@ verification_command: "(cd kmp && ./gradlew :ui-atoms:spotlessCheck :ui-atoms:de
 
 ## Ownership Scope
 - **Paths**: `kmp/ui-atoms/**`
-- **Maven Coordinate**: `io.github.abeta-dev:ui-atoms` (Kotlin package `dev.abeta.kmp.atoms`)
-- **Targets**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`
+- **Maven Coordinate**: `io.github.abeta-dev:ui-atoms` (incl. native `ui-atoms-android` `.aar`; Kotlin package `dev.abeta.kmp.atoms`)
+- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`
 - **Core Responsibilities**: **31 stateless Compose Multiplatform atoms** (`UiText`, `UiIcon`, `UiTag`, `UiButton`, `UiImage`, `UiTextField`, `UiDivider`, `UiSpacer`, `UiProgress`, `UiSurfaceCard`, `UiSwitch`, `UiCheckbox`, `UiSlider`, `UiAvatar`, `UiSkeleton`, `UiStepper`, live urgency `UiCountdown`, odometer `UiRollingCounter`, `UiMediaPager`, plus 12 extended atoms: `UiRadioGroup`, `UiSelect`, `UiOtpInput`, `UiChip`, `UiSegmentedControl`, `UiRating`, `UiPrice`, `UiBadge`, `UiAlertBanner`, `UiStatTile`, `UiKeyValueRow`, real ISO/IEC 18004 `UiQrCode`), `UiCelebrationOverlay`, `UiHapticFeedback.kt`, `MotionModifier.kt` + `MotionLoopModifiers.kt` (`applyMotionSpec`, **7 Ambient `MotionLoopEffect`s**, `Modifier.pressBounce`, `Modifier.shakeOnError`), `LayoutConfigModifier`, `TokenResolvers`.
 
 ## Non-Negotiable Architecture & Review Gates
@@ -38,4 +38,4 @@ verification_command: "(cd kmp && ./gradlew :ui-atoms:spotlessCheck :ui-atoms:de
    - NEVER hardcode raw hex colors or fixed `px` typography — resolve every visual token from `ThemeTokens`.
    - Every animation (`applyMotionSpec`, all 7 ambient `MotionLoopEffect`s, `pressBounce`, `shakeOnError`, `UiStepper`, `UiCountdown`, `UiRollingCounter`, `UiButton`, `UiCelebrationOverlay`) MUST honor `ThemeTokens.motion.reducedMotion`.
 3. **Stateless & Composable (SRP/KISS)**: Keep atoms stateless (hoist values/overrides via parameters) and keep each atom in its own focused file.
-4. **Tests, Lint & ABI**: Cover semantic behavior in `UiAtomsComposeTest` and `ExtendedAtomsComposeTest` (`compose.uiTest`), pass Spotless, Detekt, and BCV `apiCheck` (`kmp/ui-atoms/api/ui-atoms.api`).
+4. **Tests, Lint & ABI**: Cover semantic behavior in `UiAtomsComposeTest` and `ExtendedAtomsComposeTest` (`compose.uiTest`), pass Spotless, Detekt, and BCV `apiCheck` (`kmp/ui-atoms/api/jvm/ui-atoms.api`).

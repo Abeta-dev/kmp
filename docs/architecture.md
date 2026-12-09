@@ -19,7 +19,7 @@ flowchart TB
 
     subgraph L2["Layer 2 — Engines & Infrastructure Adapters"]
         actions["action-engine\n(18 ActionTypes, ActionDecoderRegistry, ActionRegistry, DefaultActionDispatcher)"]
-        network["network\n(Ktor 3.6.1 HttpTransport: HTTP/2 ALPN, Brotli, 304, SSE, CSRF 403 Retry, Bearer Refresh, CertificatePinMatcher Android/JVM + Apple)"]
+        network["network\n(Ktor 3.6.2 HttpTransport: HTTP/2 ALPN, Brotli, 304, SSE, CSRF 403 Retry, Bearer Refresh, CertificatePinMatcher Android/JVM + Apple)"]
     end
 
     subgraph L1["Layer 1 — Pure Design System & Wire Contracts"]
@@ -90,7 +90,7 @@ flowchart TB
 
 ## Supported Multiplatform Targets & Reference Host Glue
 
-All **11 publishable KMP library modules** enable Google's modern Android KMP Library plugin (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37`, `minSdk = 24`) to ship native `-android` `.aar` artifacts (`io.github.abeta-dev:<module>-android:0.9.0`) alongside JVM, Apple, and WasmJS:
+All **11 publishable KMP library modules** enable Google's modern Android KMP Library plugin (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37`, `minSdk = 24`) to ship native `-android` `.aar` artifacts (`io.github.abeta-dev:<module>-android:0.10.0`) alongside JVM, Apple, and WasmJS:
 
 | Module Group | Modules | Native Targets |
 | :--- | :--- | :--- |
@@ -107,14 +107,14 @@ All **11 publishable KMP library modules** enable Google's modern Android KMP Li
   - Android & Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so built-in `androidMain` actuals in `core` (Clipboard, ExternalLauncher, Haptics, Connectivity, Share, `AndroidKeyStore` `SecureKeyValueStore`, LocaleFormatter), `state` (`SharedPreferences`, DataStore, file store), `database` (Room 3 + `BundledSQLiteDriver`), `network` (OkHttp SPKI pinning), and `sdui-layout` (`BitmapFactory` image decoding) activate automatically.
   - `kmp/platforms/android/{AndroidPlatformBridgeFactory,AbetaAndroidHostActivity,AndroidDatabaseFactory}.kt` — Android `ComponentActivity` / `FragmentActivity` host glue (`BiometricPrompt`, `ActivityResultContracts`, push token hook) and Room 3 helpers.
   - `kmp/platforms/wearos/{WearCompanionHostActivity,WearSduiRenderer}.kt` — Wear OS `ComponentActivity` hosting `:watch-companion`'s `WatchCompanionController` with Android-native bridges in Wear Compose Material.
-  - `kmp/platforms/apple/AbetaAppleHosts.swift` & `Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` — 4-product SwiftPM package (`Abeta-dev/kmp-spm` `0.9.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`), plus macOS Cocoa (`launchMacOsSduiWindow`).
+  - `kmp/platforms/apple/AbetaAppleHosts.swift` & `Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` — 4-product SwiftPM package (`Abeta-dev/kmp-spm` `0.10.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`), plus macOS Cocoa (`launchMacOsSduiWindow`).
   - `kmp/platforms/web/README.md` — Browser COOP/COEP headers for Room 3 `wasmJs` OPFS Web Worker SQLite persistence.
 
 ---
 
 ## Layer Breakdown & Package Boundaries
 
-All **11 publishable KMP library modules** (plus `bom` and `dependencies` = **13 Maven Central artifacts**) publish to Maven Central under `io.github.abeta-dev` (**`0.9.0`**, including native `*-android` `.aar` artifacts) while keeping the Kotlin package namespace `dev.abeta.kmp.<module>`.
+All **11 publishable KMP library modules** (plus `bom` and `dependencies` = **13 Maven Central artifacts**) publish to Maven Central under `io.github.abeta-dev` (**`0.10.0`**, including native `*-android` `.aar` artifacts) while keeping the Kotlin package namespace `dev.abeta.kmp.<module>`.
 
 ### Layer 0 — Core Primitives, OS Ports, Session, Analytics & Local Database
 
@@ -123,7 +123,7 @@ All **11 publishable KMP library modules** (plus `bom` and `dependencies` = **13
 | `core` | `dev.abeta.kmp.core` | None | `AppResult`, `AppError` (`ErrorCategory`, `isRetryable`, `NetworkError`, `OfflineError`, `TimeoutError`, `RateLimitError`, etc.), `DispatcherProvider`, `Clock`, `AppLogger` (`RedactingAppLogger`, `CompositeAppLogger`), `KeyValueStore`/`ObservableKeyValueStore`, `UuidGenerator`, `BackoffPolicy`, `SingleFlight`, `Debouncer`, `ClickBackpressureGuard`, `SensitiveDataRedactor`, `FieldValidators`, `AbetaAndroidContext`, `PlatformInfo`, `PlatformCapabilities`, native `androidMain` actuals, `HapticEngine`, `ClipboardPort`, `ExternalLauncherPort`, `SharePort`, `ConnectivityMonitor`, `PermissionPort`, `LocationPort` (real `wasmJs` `navigator.geolocation`), `FilePickerPort` (real `jvm` AWT `FileDialog`, `macos` AppKit `NSOpenPanel`, `wasmJs` `<input type="file">`), `PushNotificationPort`, `AudioCapturePort` (real `jvm` `javax.sound.sampled` 16 kHz PCM w/ live RMS telemetry), `SpeechToTextPort`, `DesktopSystemPort` (native `macosMain` AppKit `NSApp`/`NSWorkspace` & `jvm`), `LocaleFormatter`, `DeepLinkParser`, `SecureKeyValueStore` (`AndroidKeyStore`, `AppleKeychain` w/ `NSLock`, JVM `0600`/`0700` file-backed AES-256-GCM, WasmJS `sessionStorage`), `BiometricAuthenticator` (`LAContext`) |
 | `state` | `dev.abeta.kmp.state` | `core` | Thread-safe `SessionStore` (`InMemorySessionStore`, `PersistentSessionStore`, `SessionLifecycleManager`), `DataStoreKeyValueStore`, `createDiskKeyValueStore`, native `androidMain` `SharedPreferences`/DataStore/file actuals, reactive & schema-versioned `PreferenceStore` (`multiplatform-settings`), `createSecurePersistentKeyValueStore(namespace)`, `FeatureFlagProvider`, `OfflineMutationQueue` |
 | `analytics` | `dev.abeta.kmp.analytics` | `core` | `AnalyticsEvent`, `AnalyticsTracker`, `CompositeAnalyticsTracker`, `LoggerAnalyticsTracker`, `RecordingAnalyticsTracker`, `SanitizingAnalyticsTracker`, `DeduplicatingAnalyticsTracker`, `EnrichingAnalyticsTracker`, `BufferedAnalyticsTracker` |
-| `database` | `dev.abeta.kmp.database` | `core` | Room 3 (`3.0.3`) KMP local SQLite database (`AbetaDatabase` schema **v2** w/ `MIGRATION_1_2`, `AbetaLocalDatabase`, `DatabaseKeyValueStore` (`ObservableKeyValueStore` adapter enabling opt-in Room 3 backing for `CachedScreenRepository`, `OfflineMutationQueue`, and `PersistentSessionStore` while keeping `sdui-layout` Room-free by default), native `androidMain` Room 3 builder via `AbetaAndroidContext`, `cached_screens` incl. `pageVersion`/`appVersion`, `offline_mutations`, `key_value_records`, `sqlite-bundled:2.7.1`, `sqlite-web:2.7.1` OPFS Web Worker, KSP `2.3.14` schema exports `1.json` & `2.json` under `kmp/database/schemas/`; see [Local Database Guide](local-database-room3.md)) |
+| `database` | `dev.abeta.kmp.database` | `core` | Room 3 (`3.0.3`) KMP local SQLite database (`AbetaDatabase` schema **v2** w/ `MIGRATION_1_2`, `AbetaLocalDatabase`, `DatabaseKeyValueStore` (`ObservableKeyValueStore` adapter enabling opt-in Room 3 backing for `CachedScreenRepository`, `OfflineMutationQueue`, and `PersistentSessionStore` while keeping `sdui-layout` Room-free by default), native `androidMain` Room 3 builder via `AbetaAndroidContext`, `cached_screens` incl. `pageVersion`/`appVersion`, `offline_mutations`, `key_value_records`, `sqlite-bundled:2.7.1`, `sqlite-web:2.7.1` OPFS Web Worker, KSP `2.3.15` schema exports `1.json` & `2.json` under `kmp/database/schemas/`; see [Local Database Guide](local-database-room3.md)) |
 
 **Purpose**: Layer 0 defines cross-cutting core primitives and OS/Voice/Desktop capability ports (`core`), reactive session/DataStore/disk/preference/secure-store/feature-flag/sync state (`state`), pure outbound analytics ports & pipelines (`analytics`), and multiplatform Room 3 SQLite persistence (`database`). `state` intentionally does **not** hold design tokens—all design tokens live in `design-tokens`.
 
@@ -149,7 +149,7 @@ All **11 publishable KMP library modules** (plus `bom` and `dependencies` = **13
 
 **Purpose**:
 - `action-engine` decouples action validation, decoding, and execution using the Open/Closed Principle (**18 built-in `ActionTypes`**, `ActionPayloadDecoder`, `ActionDecoderRegistry`, `BuiltInActionDecoders`, `ActionHandler`, `ActionRegistry`, `BuiltInActionHandlers`, `ActionDispatcher`, depth & dispatch-budget guarded `DefaultActionDispatcher`, `ActionValidator`). For `call_api` actions, `action-engine` defines the narrow `ApiCallExecutor` port (`fun interface`) without importing Ktor or `network`.
-- `network` implements `HttpTransport` / `KtorHttpTransport` (`HttpClientFactory`, `NetworkConfig` w/ `appVersion` -> `X-Client-App-Version`, `NetworkPorts`) using Ktor `3.6.1` with HTTP/2 ALPN, Brotli (`br`) decompression, conditional `If-None-Match`/`304`, `SseTransport`/`KtorSseTransport` (`Last-Event-ID` reconnect), `CsrfTokenProvider` + single `403` retry, bearer token auth & refresh (`AuthTokenProvider`), and validated `sha256/` SPKI/certificate pinning via `CertificatePinMatcher` across JVM/OkHttp and Apple Darwin `NSURLSession` on iOS, macOS, and watchOS.
+- `network` implements `HttpTransport` / `KtorHttpTransport` (`HttpClientFactory`, `NetworkConfig` w/ `appVersion` -> `X-Client-App-Version`, `NetworkPorts`) using Ktor `3.6.2` with HTTP/2 ALPN, Brotli (`br`) decompression, conditional `If-None-Match`/`304`, `SseTransport`/`KtorSseTransport` (`Last-Event-ID` reconnect), `CsrfTokenProvider` + single `403` retry, bearer token auth & refresh (`AuthTokenProvider`), and validated `sha256/` SPKI/certificate pinning via `CertificatePinMatcher` across JVM/OkHttp and Apple Darwin `NSURLSession` on iOS, macOS, and watchOS.
 
 ### Layer 3 — SDUI Orchestration, Wearable Companion & Composition
 

@@ -20,8 +20,8 @@ verification_command: "(cd kmp && ./gradlew :analytics:spotlessCheck :analytics:
 
 ## Ownership Scope
 - **Paths**: `kmp/analytics/**`
-- **Maven Coordinate**: `io.github.abeta-dev:analytics` (Kotlin package `dev.abeta.kmp.analytics`)
-- **Targets**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Maven Coordinate**: `io.github.abeta-dev:analytics` (incl. native `analytics-android` `.aar`; Kotlin package `dev.abeta.kmp.analytics`)
+- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: `AnalyticsEvent`, `AnalyticsTracker`, `CompositeAnalyticsTracker`, `LoggerAnalyticsTracker`, `RecordingAnalyticsTracker`, `SanitizingAnalyticsTracker`, `DeduplicatingAnalyticsTracker`, `EnrichingAnalyticsTracker`, `BufferedAnalyticsTracker`.
 
 ## Non-Negotiable Architecture & Review Gates
@@ -29,4 +29,4 @@ verification_command: "(cd kmp && ./gradlew :analytics:spotlessCheck :analytics:
 2. **PII & Secret Protection**: `SanitizingAnalyticsTracker` MUST redact sensitive keys/values using `core`'s `SensitiveDataRedactor` before emission.
 3. **Decorator Composition (OCP)**: New pipeline behaviors (sampling, throttling, enrichment) MUST wrap `AnalyticsTracker` as composable decorators instead of bloating existing trackers.
 4. **Non-Blocking Emission**: Trackers MUST never crash the caller or block UI frames; handle downstream exceptions safely.
-5. **Lint & ABI**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/analytics/api/analytics.api`), and multiplatform tests.
+5. **Lint & ABI**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/analytics/api/jvm/analytics.api`), and multiplatform tests.

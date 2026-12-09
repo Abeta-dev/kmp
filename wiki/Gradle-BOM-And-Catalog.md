@@ -2,17 +2,18 @@
 
 `abeta-dev/kmp` uses two Gradle artifacts on Maven Central (Kotlin package namespace remains `dev.abeta.kmp.*`) to standardize versions across internal modules and external consumers:
 
-1. **`io.github.abeta-dev:bom:0.7.0`** (`kmp/kmp-bom/build.gradle.kts`) — Java Platform BOM (`allowDependencies()` enabled) constraining all **11 publishable `io.github.abeta-dev:*` library modules** (including Room 3 `database` schema v2) + `dependencies` (**13 Maven Central artifacts** total).
-2. **`io.github.abeta-dev:dependencies:0.7.0`** (`kmp/dependencyManagement/build.gradle.kts`) — Gradle Version Catalog generated from `kmp/dependencyManagement/gradle/libs.versions.toml`.
+1. **`io.github.abeta-dev:bom:0.10.0`** (`kmp/kmp-bom/build.gradle.kts`) — Java Platform BOM (`allowDependencies()` enabled) constraining all **11 publishable `io.github.abeta-dev:*` library modules** (including native `*-android` `.aar` targets via AGP `9.5.3` and Room 3 `database` schema v2) + `dependencies` (**13 Maven Central artifacts** total).
+2. **`io.github.abeta-dev:dependencies:0.10.0`** (`kmp/dependencyManagement/build.gradle.kts`) — Gradle Version Catalog generated from `kmp/dependencyManagement/gradle/libs.versions.toml` (Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Compose Material3 `1.13.0`, Gradle `9.9.3`, Ktor `3.6.2`, KSP `2.3.15`, Dokka `2.3.1`).
 
 ---
 
 ## Supported KMP Targets, Host Glue & Apple XCFrameworks
 
-- **Headless / Contract Publishable Modules** (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`):
-  - `jvm` (Java 21), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`.
-- **Compose UI Modules** (`design-tokens`, `ui-atoms`, `sdui-layout`) and **`:storybook`**:
-  - `jvm` (Java 21), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`.
+- **9-Target Headless / Contract Publishable Modules** (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`):
+  - native **`android` `.aar`** (`compileSdk = 37`, `minSdk = 24`), `jvm` (Java 21), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`.
+- **6-Target Compose UI Publishable Modules** (`design-tokens`, `ui-atoms`, `sdui-layout`):
+  - native **`android` `.aar`** (`compileSdk = 37`, `minSdk = 24`), `jvm` (Java 21), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`.
+- **`:storybook`**: `jvm` (Java 21), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`.
 - **`:sample-app`**: JVM Desktop & `--headless` CLI.
 - **Drop-in Platform Glue (`kmp/platforms/`)**: Android (`android/AndroidPlatformBridgeFactory.kt`, `android/AndroidDatabaseFactory.kt`), Wear OS (`wearos/WearCompanionHostActivity.kt`), Apple (`apple/AbetaAppleHosts.swift`, `apple/Package.template.swift`), and Web COOP/COEP (`web/README.md`), documented in `kmp/platforms/README.md`. Android & Wear OS Gradle templates require an Android app module with `ANDROID_HOME` / Android SDK configured.
 
@@ -29,7 +30,7 @@ cd kmp
 
 ## Consumer Setup (Zero Auth Required)
 
-Stable releases publish to **Maven Central** (`mavenCentral()`) and snapshots/mirrors publish to **Cloudsmith Open Source** (`dl.cloudsmith.io`) — completely free and open to download without consumer tokens. All **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`) and a generated `Package.swift` attach to GitHub Releases and mirror to `Abeta-dev/kmp-spm` (`from: "0.7.0"`); the Go BFF (`github.com/abeta-dev/kmp/bff@v0.10.0`) publishes automatically to `proxy.golang.org` on `bff/v*` tags. See `docs/publishing-and-hosting.md` and `docs/local-database-room3.md` in the repository for complete setup playbooks.
+Stable releases publish to **Maven Central** (`mavenCentral()`) and snapshots/mirrors publish to **Cloudsmith Open Source** (`dl.cloudsmith.io`) — completely free and open to download without consumer tokens. All **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`) and a generated `Package.swift` attach to GitHub Releases and mirror to `Abeta-dev/kmp-spm` (`from: "0.10.0"`); the Go BFF (`github.com/abeta-dev/kmp/bff@v0.11.0`) publishes automatically to `proxy.golang.org` on `bff/v*` tags. See `docs/publishing-and-hosting.md` and `docs/local-database-room3.md` in the repository for complete setup playbooks.
 
 ### `settings.gradle.kts`
 
@@ -43,7 +44,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("abetaLibs") {
-            from("io.github.abeta-dev:dependencies:0.7.0")
+            from("io.github.abeta-dev:dependencies:0.10.0")
         }
     }
 }
@@ -53,7 +54,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 commonMain.dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.7.0"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.0"))
     implementation("io.github.abeta-dev:database") // Optional Room 3 KMP SQLite local DB
     implementation("io.github.abeta-dev:design-tokens")
     implementation("io.github.abeta-dev:sdui-contracts")
@@ -89,8 +90,8 @@ cd kmp
 
 ## Binary Compatibility Validator & Dokka v2
 
-- **Binary Compatibility Validator (`0.18.2`)**: Applied to all **11 publishable KMP library modules** (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion`) with `.api` baselines under `kmp/<module>/api/<module>.api` (including `kmp/database/api/database.api` and `kmp/watch-companion/api/watch-companion.api`). Run `./gradlew apiCheck` to verify ABI compatibility (automatically part of `check`) or `./gradlew apiDump` after intentional public API updates.
-- **Dokka v2 HTML (`2.3.0`)**: Run `./gradlew :core:dokkaGenerateHtml` for a single module or `./gradlew dokkaGenerateHtml` across all KMP/JVM subprojects.
+- **Binary Compatibility Validator (`0.18.2`)**: Applied to all **11 publishable KMP library modules** (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion`) with `.api` baselines under `kmp/<module>/api/jvm/<module>.api` (including `kmp/database/api/jvm/database.api` and `kmp/watch-companion/api/jvm/watch-companion.api`). Run `./gradlew apiCheck` to verify ABI compatibility (automatically part of `check`) or `./gradlew apiDump` after intentional public API updates.
+- **Dokka v2 HTML (`2.3.1`)**: Run `./gradlew :core:dokkaGenerateHtml` for a single module or `./gradlew dokkaGenerateHtml` across all KMP/JVM subprojects.
 
 ---
 

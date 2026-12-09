@@ -17,7 +17,7 @@ Verify every `build.gradle.kts` dependency and Kotlin/Go import across supported
   - `core`: zero project dependencies (owns primitives + `AbetaAndroidContext` & native OS/Voice/Desktop bridges/ports).
   - `state` (`SessionStore`, `DataStoreKeyValueStore`, `createDiskKeyValueStore`, Android `SharedPreferences`/DataStore actuals, `PreferenceStore`, `createSecurePersistentKeyValueStore(namespace)`, `FeatureFlagProvider`, `OfflineMutationQueue`): depends only on `core` (no design tokens).
   - `analytics`: depends only on `core`.
-  - `database` (Room 3 `3.0.3` schema v2 w/ `MIGRATION_1_2`, `AbetaDatabase`, `AbetaLocalDatabase`, `DatabaseKeyValueStore` opt-in `ObservableKeyValueStore` adapter, native `androidMain` builder, `cached_screens`, `offline_mutations`, `key_value_records`, `sqlite-bundled:2.7.1`, `sqlite-web:2.7.1`, KSP `2.3.14` schema exports `1.json` & `2.json`): depends only on `core`.
+  - `database` (Room 3 `3.0.3` schema v2 w/ `MIGRATION_1_2`, `AbetaDatabase`, `AbetaLocalDatabase`, `DatabaseKeyValueStore` opt-in `ObservableKeyValueStore` adapter, native `androidMain` builder, `cached_screens`, `offline_mutations`, `key_value_records`, `sqlite-bundled:2.7.1`, `sqlite-web:2.7.1`, KSP `2.3.15` schema exports `1.json` & `2.json`): depends only on `core`.
 - **Layer 1**:
   - `design-tokens` (all tokens + `ResponsiveTokens.kt` exposed via `ThemeTokens.adaptiveMetrics`) & `sdui-contracts` (**29 Wire Atoms** incl. `MediaPagerAtom`, `CountdownAtom` w/ `expires_at_epoch_ms`, & 12 `ExtendedAtoms.kt` primitives, **23 `SnippetTypes`** incl. `swipe_deck`, `search_bar`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, `composed_block` w/ **36 `ComposedNodeKind`s**, `custom_slot`, & `graph_canvas`, **6 `SnippetDeltaOp`s**, `ScreenManifestResponse`, `AdaptiveContracts.kt`, `OsPermissionKind`, `ScreenLayoutMode`, `MotionContracts.kt` w/ **7 Ambient `MotionLoopEffect`s**, `FloatingCartSpec` free-delivery threshold nudges, `PaginationSpec`, `OverlayPresentation`, `TabItemSpec.title: String`): zero project dependencies (never import `core`).
   - `ui-atoms` (**31 stateless Compose atoms** incl. `UiMediaPager`, ISO/IEC 18004 `UiQrCode`, `UiStepper`, `UiCountdown`, `UiRollingCounter`, & 12 extended atoms, `UiCelebrationOverlay`, `UiHapticFeedback.kt`, `MotionModifier.kt` + `MotionLoopModifiers.kt` incl. **7 Ambient `MotionLoopEffect`s**, `Modifier.pressBounce`, `Modifier.shakeOnError` honoring `reducedMotion`, `compose.uiTest`): depends only on `design-tokens` and `sdui-contracts`. Never imports `core`, `action-engine`, `network`, or `sdui-layout`.
@@ -30,7 +30,7 @@ Verify every `build.gradle.kts` dependency and Kotlin/Go import across supported
   - `storybook`: **20 interactive stories across 5 categories** (8 `UI ATOMS` stories covering all **31** atoms, **All 23 Snippets**, **Live 7-in-1 Super-App Demos**, `ResponsiveAndBridgesStory` w/ `Voice & Desktop OS Bridges`, `DiscoveryAndSearchStory`, **Animation & Nudges Lab**, **Atomic Snippet Crafter**, **End-to-End App Journeys**, `LiveBffStory`, `launchStorybookMacOsWindow`, `AbetaStorybookKit.xcframework`, `StorybookComposeTest`).
   - `sample-app`: **7-in-1 Super-App Showcase Launcher** (**Abeta Fresh**, **Abeta Bites**, **Abeta Pulse**, **Abeta Mart**, **Abeta Spark**, **Abeta Trade**, **Abeta Pay**) + core reference screens + `watch-status`, `--headless`, `--verticals` & `--bff-url`.
   - `kmp/platforms/`: Drop-in host templates (`android/`, `wearos/`, `apple/`, `web/`, `README.md`; Android & Wear OS require an Android app module with `ANDROID_HOME` / Android SDK configured).
-- **Go BFF (`bff/` — `bff@v0.10.0`)**: `internal/handler` -> `internal/usecase` -> `internal/domain` <- `internal/infra` (**12 built-in screens**, **8 exportable `pkg/sdui/*` packages** incl. `cache` & `server`, **18 actions**; checked by `bff/internal/domain/arch_test.go`).
+- **Go BFF (`bff/` — `bff@v0.11.0`)**: `internal/handler` -> `internal/usecase` -> `internal/domain` <- `internal/infra` (**12 built-in screens**, **8 exportable `pkg/sdui/*` packages** incl. `cache` & `server`, **18 actions**; checked by `bff/internal/domain/arch_test.go`).
 
 ## 2. SOLID & Atomic/Action Separation Checklist
 
@@ -41,7 +41,7 @@ Verify every `build.gradle.kts` dependency and Kotlin/Go import across supported
 ## 3. Gradle BOM, Version Catalog, ABI & Docs Checklist
 
 - External versions live **only** in `kmp/dependencyManagement/gradle/libs.versions.toml`.
-- Internal `io.github.abeta-dev` versions (`0.9.0`; Kotlin package namespace `dev.abeta.kmp.*`) live **only** in `kmp/dependencyManagement/gradle/internal.versions.toml`.
+- Internal `io.github.abeta-dev` versions (`0.10.0`; Kotlin package namespace `dev.abeta.kmp.*`) live **only** in `kmp/dependencyManagement/gradle/internal.versions.toml`.
 - Any new publishable module must be registered in:
   1. `include(":<module>")` in `kmp/settings.gradle.kts`
   2. `moduleMappings` in `kmp/settings.gradle.kts` (`abeta.kmpLocalBuild` substitution)
@@ -54,5 +54,5 @@ Verify every `build.gradle.kts` dependency and Kotlin/Go import across supported
 ## 4. Hygiene, CodeGraph & Parity Gate
 
 - Run `./scripts/check_brand_hygiene.sh` and `./scripts/generate_codegraph.py --check`.
-- Confirm `kmp/sdui-contracts` / `kmp/action-engine` changes keep parity with `bff/pkg/sdui/*` (`bff@v0.10.0`) and all **11 golden fixtures** (`bff/testdata/golden/{home_screen,form_screen,action_batch,containers_screen,store_home,interactive_screen,nudges_and_composed_screen,extended_atoms_screen,express_molecules_and_analytics_screen,streaming_and_versioned_screen,spatial_custom_and_graph_screen}.json`).
+- Confirm `kmp/sdui-contracts` / `kmp/action-engine` changes keep parity with `bff/pkg/sdui/*` (`bff@v0.11.0`) and all **11 golden fixtures** (`bff/testdata/golden/{home_screen,form_screen,action_batch,containers_screen,store_home,interactive_screen,nudges_and_composed_screen,extended_atoms_screen,express_molecules_and_analytics_screen,streaming_and_versioned_screen,spatial_custom_and_graph_screen}.json`).
 - Run `./scripts/verify_all.sh` before approving.

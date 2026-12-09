@@ -13,7 +13,7 @@ Use this skill whenever configuring, extending, debugging, or executing CI/CD pi
 
 | Workflow | Trigger | Purpose |
 | :--- | :--- | :--- |
-| [kmp-ci.yml](../../.github/workflows/kmp-ci.yml) | PR / push (`kmp/**`, `scripts/**`) | Java 21 + **Android SDK 37** + Gradle 9.7.0 `./gradlew check --no-daemon --stacktrace` (Spotless, Detekt, BCV `apiCheck`, native `-android` `.aar` compile/tests, JVM tests, WasmJS compile) + **`macos-apple-verify`** job (compiles iOS/watchOS simulator frameworks, runs `macosArm64Test`, and executes Swift 5 & 6 `-typecheck` via `verify_spm_package.sh`) |
+| [kmp-ci.yml](../../.github/workflows/kmp-ci.yml) | PR / push (`kmp/**`, `scripts/**`) | Java 21 + **Android SDK 37** + Gradle 9.9.3 `./gradlew check --no-daemon --stacktrace` (Spotless, Detekt, BCV `apiCheck`, native `-android` `.aar` compile/tests, JVM tests, WasmJS compile) + **`macos-apple-verify`** job (compiles iOS/watchOS simulator frameworks, runs `macosArm64Test`, and executes Swift 5 & 6 `-typecheck` via `verify_spm_package.sh`) |
 | [bff-ci.yml](../../.github/workflows/bff-ci.yml) | PR / push (`bff/**`, `scripts/**`) | Go 1.26.0 `gofmt`, `go vet ./...`, `go test -race -coverprofile=coverage.out ./...` |
 | [quality-security.yml](../../.github/workflows/quality-security.yml) | PR / push | Brand & machine-path hygiene (`check_brand_hygiene.sh`), Architecture & Code Owner gate (`check_architecture_and_owners.sh`), CodeGraph freshness (`./scripts/generate_codegraph.py --check`), SHA-256-verified open-source `gitleaks` CLI secret scan (`.gitleaks.toml`), Spotless & Detekt (with Android SDK 37) |
 | [module-owner-architecture-review.yml](../../.github/workflows/module-owner-architecture-review.yml) | PR / manual dispatch | Deterministic Uncle Bob Dependency Rule, BOM/Catalog/ABI parity, 1:1 KMP<->BFF wire parity, CodeGraph `--check`, per-module Code Owner PR review comment, Spotless/Detekt/`apiCheck`/Go `arch_test`, and optional multi-model AI diff review (Claude / Gemini / OpenAI) |
@@ -70,18 +70,18 @@ What `check_architecture_and_owners.sh` enforces automatically:
   -Dkotlin.daemon.jvm.options="-Xmx6g")
 
 # 5. Package 4-product Apple XCFrameworks/SwiftUI + verify generated SwiftPM Package.swift locally
-./scripts/package_xcframeworks.sh --tag v0.9.0 --out-dir dist/xcframeworks
-./scripts/verify_spm_package.sh dist/xcframeworks/Package.swift --expected-tag v0.9.0
+./scripts/package_xcframeworks.sh --tag v0.10.0 --out-dir dist/xcframeworks
+./scripts/verify_spm_package.sh dist/xcframeworks/Package.swift --expected-tag v0.10.0
 
 # 6. Verify all 13 Maven artifacts locally (zero credentials required)
 (cd kmp && ./gradlew publishToMavenLocal -Pabeta.kmpLocalBuild=false --no-daemon)
 
 # 7. Cut SemVer releases (triggers .github/workflows/release.yml — ensure vars.ENABLE_MAVEN_CENTRAL=true; see docs/publishing-and-hosting.md)
-git tag -a v0.9.0 -m "Release v0.9.0"
-git push origin v0.9.0
+git tag -a v0.10.0 -m "Release v0.10.0"
+git push origin v0.10.0
 # For Go BFF module proxy (proxy.golang.org):
-git tag -a bff/v0.10.0 -m "Release Go BFF v0.9.0"
-git push origin bff/v0.10.0
+git tag -a bff/v0.11.0 -m "Release Go BFF v0.11.0"
+git push origin bff/v0.11.0
 ```
 
 ## 5. CI Troubleshooting Notes

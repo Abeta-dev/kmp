@@ -1,6 +1,6 @@
 # Multiplatform Local Database Guide (Room 3 + SQLite)
 
-`io.github.abeta-dev:database` (`kmp/database/`, Kotlin package `dev.abeta.kmp.database`) is a **Layer 0** Kotlin Multiplatform local persistence module backed by **AndroidX Room 3 (`androidx.room3:room3-runtime:3.0.3`)**, **SQLite Bundled (`androidx.sqlite:sqlite-bundled:2.7.1`)**, **SQLite Web (`androidx.sqlite:sqlite-web:2.7.1`)**, and **KSP (`2.3.14`)**.
+`io.github.abeta-dev:database` (`kmp/database/`, Kotlin package `dev.abeta.kmp.database`) is a **Layer 0** Kotlin Multiplatform local persistence module backed by **AndroidX Room 3 (`androidx.room3:room3-runtime:3.0.3`)**, **SQLite Bundled (`androidx.sqlite:sqlite-bundled:2.7.1`)**, **SQLite Web (`androidx.sqlite:sqlite-web:2.7.1`)**, and **KSP (`2.3.15`)**.
 
 It provides offline-first structured storage across **Android, Wear OS, JVM Desktop (macOS / Windows / Linux), iOS / iPadOS, macOS Native, watchOS, and Web (`wasmJs` OPFS Web Worker)** while preserving strict **Uncle Bob Layer 0 purity** (depends only on `:core` — zero Compose UI, Ktor, or Layer 1–3 dependencies).
 
@@ -8,18 +8,18 @@ It provides offline-first structured storage across **Android, Wear OS, JVM Desk
 
 ## 1. Toolchain & Artifact Coordinates
 
-All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.toml`](../kmp/dependencyManagement/gradle/libs.versions.toml) and aligned via `io.github.abeta-dev:bom:0.9.0`:
+All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.toml`](../kmp/dependencyManagement/gradle/libs.versions.toml) and aligned via `io.github.abeta-dev:bom:0.10.0`:
 
 | Component | Maven Coordinate / Plugin | Version |
 | :--- | :--- | :--- |
-| **Abeta Database Module** | `io.github.abeta-dev:database` (incl. native `database-android` `.aar`) | `0.9.0` (aligned by `io.github.abeta-dev:bom:0.9.0`) |
+| **Abeta Database Module** | `io.github.abeta-dev:database` (incl. native `database-android` `.aar`) | `0.10.0` (aligned by `io.github.abeta-dev:bom:0.10.0`) |
 | **Room 3 Runtime** | `androidx.room3:room3-runtime` | `3.0.3` |
 | **Room 3 KSP Compiler** | `androidx.room3:room3-compiler` | `3.0.3` |
 | **Room 3 Gradle Plugin** | `androidx.room3` | `3.0.3` |
 | **Android KMP Library Plugin** | `com.android.kotlin.multiplatform.library` (`compileSdk = 37`, `minSdk = 24`) | `9.5.3` |
 | **SQLite Native / Android / JVM Driver** | `androidx.sqlite:sqlite-bundled` | `2.7.1` |
 | **SQLite Browser Driver (WasmJS)** | `androidx.sqlite:sqlite-web` | `2.7.1` |
-| **KSP Compiler Plugin** | `com.google.devtools.ksp` | `2.3.14` |
+| **KSP Compiler Plugin** | `com.google.devtools.ksp` | `2.3.15` |
 
 ---
 
@@ -83,7 +83,7 @@ public expect object AbetaDatabaseConstructor : RoomDatabaseConstructor<AbetaDat
 }
 ```
 
-KSP (`2.3.14`) runs `androidx.room3:room3-compiler:3.0.3` across all **9 KMP compilation targets** (`kspAndroid`, `kspJvm`, `kspIosArm64`, `kspIosSimulatorArm64`, `kspMacosArm64`, `kspWatchosArm64`, `kspWatchosSimulatorArm64`, `kspWatchosDeviceArm64`, `kspWasmJs`) to generate every platform's `actual object AbetaDatabaseConstructor` and DAO implementations at compile time.
+KSP (`2.3.15`) runs `androidx.room3:room3-compiler:3.0.3` across all **9 KMP compilation targets** (`kspAndroid`, `kspJvm`, `kspIosArm64`, `kspIosSimulatorArm64`, `kspMacosArm64`, `kspWatchosArm64`, `kspWatchosSimulatorArm64`, `kspWatchosDeviceArm64`, `kspWasmJs`) to generate every platform's `actual object AbetaDatabaseConstructor` and DAO implementations at compile time.
 
 ### Opt-In `DatabaseKeyValueStore` Adapter (Keeping `sdui-layout` Room-Free by Default)
 
@@ -140,7 +140,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("abetaLibs") {
-            from("io.github.abeta-dev:dependencies:0.9.0")
+            from("io.github.abeta-dev:dependencies:0.10.0")
         }
     }
 }
@@ -152,7 +152,7 @@ dependencyResolutionManagement {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.9.0"))
+            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.0"))
             implementation("io.github.abeta-dev:core")
             implementation("io.github.abeta-dev:database")
             // Optional SDUI & networking modules aligned by the same BOM:
@@ -170,7 +170,7 @@ kotlin {
 
 ### A. Android & Wear OS (Native `androidMain` Driver + `AbetaAndroidContext`)
 
-`io.github.abeta-dev:database` ships a native `io.github.abeta-dev:database-android:0.9.0` `.aar` with a built-in `androidMain` Room 3 builder (`DatabaseFactory.android.kt`). Initialize `AbetaAndroidContext` once in `Application.onCreate()` (or early in your host `Activity`), then call the shared `createAbetaLocalDatabase(...)` directly from `commonMain`:
+`io.github.abeta-dev:database` ships a native `io.github.abeta-dev:database-android:0.10.0` `.aar` with a built-in `androidMain` Room 3 builder (`DatabaseFactory.android.kt`). Initialize `AbetaAndroidContext` once in `Application.onCreate()` (or early in your host `Activity`), then call the shared `createAbetaLocalDatabase(...)` directly from `commonMain`:
 
 ```kotlin
 // Application.onCreate() or host Activity.onCreate()

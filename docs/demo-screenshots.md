@@ -21,6 +21,9 @@ Seven distinct consumer, fintech, and B2B verticals (**Abeta Fresh**, **Abeta Bi
 | :---: | :---: | :---: |
 | ![Abeta Mart Phone](assets/screenshots/vertical-mart-phone.png) | ![Abeta Spark Phone](assets/screenshots/vertical-spark-phone.png) | ![Abeta Trade Phone](assets/screenshots/vertical-trade-phone.png) |
 
+### Abeta Pay — Fintech, Instant P2P Wallet & Smart Cards (`pay-home` · `412×915`)
+![Abeta Pay Phone](assets/screenshots/vertical-pay-phone.png)
+
 ---
 
 ## 2. Sample App — Core Kit & Adaptive SDUI (`kmp/sample-app`)

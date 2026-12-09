@@ -25,8 +25,8 @@ verification_command: "(cd kmp && ./gradlew :action-engine:spotlessCheck :action
 
 ## Ownership Scope
 - **Paths**: `kmp/action-engine/**`
-- **Maven Coordinate**: `io.github.abeta-dev:action-engine` (Kotlin package `dev.abeta.kmp.actions`)
-- **Targets**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Maven Coordinate**: `io.github.abeta-dev:action-engine` (incl. native `action-engine-android` `.aar`; Kotlin package `dev.abeta.kmp.actions`)
+- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: **18 built-in `ActionTypes`**, `ActionPayloadDecoder` / `ActionDecoderRegistry`, `ActionHandler` / `ActionRegistry`, `DefaultActionDispatcher`, `ActionValidator`, `ActionOutcome`, `ApiCallExecutor` port.
 
 ## Non-Negotiable Architecture & Review Gates
@@ -34,4 +34,4 @@ verification_command: "(cd kmp && ./gradlew :action-engine:spotlessCheck :action
 2. **Open/Closed Principle (OCP)**: Every new action MUST be added via a typed payload + `ActionPayloadDecoder` + `ActionHandler` registered in `ActionDecoderRegistry` / `ActionRegistry` — NEVER add monolithic `when (actionType)` switches inside UI or `DefaultActionDispatcher`.
 3. **Security Allowlisting**: Unknown or unregistered `actionType` strings MUST fail explicitly (`UnsupportedAction` / `AppError`) instead of silently executing arbitrary URLs or reflection.
 4. **1:1 Go BFF Parity**: Every constant in `ActionTypes` and payload field MUST match `bff/pkg/sdui/actions/actions.go` and `bff/internal/infra/action_executor.go`.
-5. **SOLID, KISS, Lint & ABI**: Keep handlers bifurcated by domain (`NavigationAndNetwork`, `UiAndState`, `OsBridge`), enforce Spotless, Detekt, BCV `apiCheck`, and `ActionsEngineTest`.
+5. **SOLID, KISS, Lint & ABI**: Keep handlers bifurcated by domain (`NavigationAndNetwork`, `UiAndState`, `OsBridge`), enforce Spotless, Detekt, BCV `apiCheck` (`kmp/action-engine/api/jvm/action-engine.api`), and `ActionsEngineTest`.
