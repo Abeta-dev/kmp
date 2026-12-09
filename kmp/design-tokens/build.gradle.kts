@@ -25,7 +25,9 @@ kotlin {
 
     android {
         namespace = "dev.abeta.kmp.tokens"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 24
         withHostTestBuilder {}
     }

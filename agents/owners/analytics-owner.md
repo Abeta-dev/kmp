@@ -21,7 +21,7 @@ verification_command: "(cd kmp && ./gradlew :analytics:spotlessCheck :analytics:
 ## Ownership Scope
 - **Paths**: `kmp/analytics/**`
 - **Maven Coordinate**: `io.github.abeta-dev:analytics` (incl. native `analytics-android` `.aar`; Kotlin package `dev.abeta.kmp.analytics`)
-- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Targets**: native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: `AnalyticsEvent`, `AnalyticsTracker`, `CompositeAnalyticsTracker`, `LoggerAnalyticsTracker`, `RecordingAnalyticsTracker`, `SanitizingAnalyticsTracker`, `DeduplicatingAnalyticsTracker`, `EnrichingAnalyticsTracker`, `BufferedAnalyticsTracker`.
 
 ## Non-Negotiable Architecture & Review Gates

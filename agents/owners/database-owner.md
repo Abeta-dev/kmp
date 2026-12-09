@@ -32,7 +32,7 @@ verification_command: "(cd kmp && ./gradlew :database:spotlessCheck :database:de
 ## Ownership Scope
 - **Paths**: `kmp/database/**`
 - **Maven Coordinate**: `io.github.abeta-dev:database` (incl. native `database-android` `.aar`; Kotlin package `dev.abeta.kmp.database`)
-- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm` (Desktop), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Targets**: native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm` (Desktop), `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: Room 3 (`androidx.room3:room3-runtime:3.0.3`, schema **v2** w/ `MIGRATION_1_2`) multiplatform local SQLite persistence engine (`AbetaDatabase`, `AbetaLocalDatabase`, `AbetaDatabaseConstructor`), `DatabaseKeyValueStore` (`ObservableKeyValueStore` adapter over `key_value_records` providing opt-in Room 3 backing for `CachedScreenRepository`, `OfflineMutationQueue`, and `PersistentSessionStore` while keeping `sdui-layout` Room-free by default), native `androidMain` Room 3 builder via `AbetaAndroidContext`, 3 built-in tables (`cached_screens` incl. `pageVersion`/`appVersion`, `offline_mutations`, `key_value_records`), platform SQLite drivers (`BundledSQLiteDriver` via `androidx.sqlite:sqlite-bundled:2.7.1` on Android/JVM/Apple; `WebWorkerSQLiteDriver` via `androidx.sqlite:sqlite-web:2.7.1` on WasmJS), KSP (`2.3.15` across 9 targets incl. `kspAndroid`) code generation, and versioned Room schema JSONs (`1.json`, `2.json`) under `kmp/database/schemas/`.
 
 ## Non-Negotiable Architecture & Review Gates

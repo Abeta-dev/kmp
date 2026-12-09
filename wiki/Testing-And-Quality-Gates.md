@@ -27,12 +27,12 @@ Every pull request and release in `abeta-dev/kmp` is guarded by automated format
 
 ## CI Workflows (`.github/workflows/`)
 
-- **`kmp-ci.yml`**: Provisions Java 21 + Android SDK 37 (`compileSdk = 37`) with Gradle 9.9.3 caching (`./gradlew check`) covering native `-android` `.aar` builds alongside JVM & WasmJS, plus the **`macos-apple-verify`** job compiling iOS/watchOS simulator frameworks, running `macosArm64Test`, and validating Swift 5 & 6 `-typecheck` via `scripts/verify_spm_package.sh`.
+- **`kmp-ci.yml`**: Provisions Java 21 + Android SDK 37.2 (`compileSdk = 37.2`) with Gradle 9.9.3 caching (`./gradlew check`) covering native `-android` `.aar` builds alongside JVM & WasmJS, plus the **`macos-apple-verify`** job compiling iOS/watchOS simulator frameworks, running `macosArm64Test`, and validating Swift 5 & 6 `-typecheck` via `scripts/verify_spm_package.sh`.
 - **`bff-ci.yml`**: Runs on Go 1.26.0 (`gofmt`, `go vet ./...`, and `go test -race -coverprofile=coverage.out ./...`).
-- **`quality-security.yml`**: Runs `./scripts/check_brand_hygiene.sh`, `./scripts/check_architecture_and_owners.sh`, `./scripts/generate_codegraph.py --check`, Spotless/Detekt verification (with Android SDK 37), and gitleaks secret scanning.
+- **`quality-security.yml`**: Runs `./scripts/check_brand_hygiene.sh`, `./scripts/check_architecture_and_owners.sh`, `./scripts/generate_codegraph.py --check`, Spotless/Detekt verification (with Android SDK 37.2), and gitleaks secret scanning.
 - **`module-owner-architecture-review.yml`**: Runs on PRs (`pull_request` / `workflow_dispatch`), validates Dependency Rule, BOM/ABI, KMP<->BFF wire parity, CodeGraph freshness (`--check`), Spotless/Detekt/`apiCheck`/Go `arch_test`, publishes a per-module Code Owner PR review checklist comment matching `.github/CODEOWNERS` + `agents/owners/*`, and supports optional Claude/Gemini/OpenAI diff review.
 - **`wiki-sync.yml`**: Publishes `wiki/` to the repository's GitHub Wiki on pushes to `main`.
-- **`release.yml`**: Validates full suite (with Android SDK 37) on `v*` / `bff/v*` SemVer tags and publishes `io.github.abeta-dev` Maven artifacts (**`0.10.0`** — 13 artifacts across 11 KMP libs incl. native `*-android` `.aar` targets + BOM + Catalog, gated by `vars.ENABLE_MAVEN_CENTRAL=true`), 4-product Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.10.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`), Go proxy warmup (`bff@v0.11.0`), & GitHub Release.
+- **`release.yml`**: Validates full suite (with Android SDK 37.2) on `v*` / `bff/v*` SemVer tags and publishes `io.github.abeta-dev` Maven artifacts (**`0.10.1`** — 13 artifacts across 11 KMP libs incl. native `*-android` `.aar` targets + BOM + Catalog, gated by `vars.ENABLE_MAVEN_CENTRAL=true`), 4-product Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.10.1`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`), Go proxy warmup (`bff@v0.11.0`), & GitHub Release.
 
 ---
 

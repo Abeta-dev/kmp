@@ -22,7 +22,7 @@ verification_command: "(cd kmp && ./gradlew :watch-companion:spotlessCheck :watc
 ## Ownership Scope
 - **Paths**: `kmp/watch-companion/**`
 - **Maven Coordinate**: `io.github.abeta-dev:watch-companion` (incl. native `watch-companion-android` `.aar`; Kotlin package `dev.abeta.kmp.watch`)
-- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64` (`AbetaWatchKit.xcframework`), `wasmJs`
+- **Targets**: native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64` (`AbetaWatchKit.xcframework`), `wasmJs`
 - **Core Responsibilities**: Headless wearable SDUI orchestration (`WatchGlanceModels.kt`, `WatchScreenMapper`, `RemoteWatchPageSource`, `WatchRemoteApiCallExecutor`, `WatchCompanionController`, `createWatchCompanionModule`, `createAppleWatchCompanionHost`).
 
 ## Non-Negotiable Architecture & Review Gates
