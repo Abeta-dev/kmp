@@ -67,10 +67,11 @@ sequenceDiagram
   - Non-2xx status codes map via `mapStatusError` (extracting `Retry-After` for `429 RateLimitError`).
   - `2xx` responses whose `Content-Type` does not start with `text/event-stream` fail with `NetworkError`.
 - **WHATWG Parsing (`SseLineParser` in `SseTransport.kt`)**:
-  - Reads lines incrementally with `channel.readLineStrict(limit = 65_536L, lineEnding = LineEnding.Lenient)` and enforces `maxEventDataBytes = 1_048_576` (1 MiB) per event.
+  - Reads lines incrementally with `channel.readLineStrict(limit = 65_536L, lineEnding = LineEnding.Lenient)` and enforces `maxEventDataBytes = 1_048_576` (1 MiB) per event (oversized frames surface as non-retryable `SerializationError`).
   - Strips a leading UTF-8 BOM on line 1, ignores `:comment` lines, strips at most one leading space after `:`, joins multi-line `data:` fields with `\n`, ignores `id:` containing U+0000, parses non-negative ASCII `retry:` delays, and dispatches on blank lines.
 - **Bounded Reconnect & Backoff Reset**:
-  - When a stream closes (`AttemptOutcome.StreamClosed`), if at least one event was delivered (`receivedEvents == true`), `reconnectAttempts` resets to `0`.
+  - Enforces a minimum reconnect floor (`MIN_RECONNECT_DELAY_MS = 250L`) and caps rapid-close loops so servers that immediately close connections cannot spin tight reconnect storms.
+  - When a stream closes (`AttemptOutcome.StreamClosed`) cleanly after delivering events (`receivedEvents == true`), `reconnectAttempts` resets to `0`.
   - Delay calculation (`computeReconnectDelayMillis`) prefers `Retry-After` → server `retry:` hint → exponential backoff (`initialDelayMillis * 2^attempt`, capped at `maxDelayMillis`, default 1s..30s, max 5 attempts).
 
 ### 3. Go BFF SSE Endpoint & Graceful Shutdown (`bff/internal/handler/stream.go`)
@@ -80,7 +81,7 @@ sequenceDiagram
 - Before writing frames, `streamDeltas`:
   1. Clears `http.Server.WriteTimeout` via `http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{})`.
   2. Sets `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`, and `Connection: keep-alive` **only when `c.Request.ProtoMajor == 1`** (avoiding HTTP/2 protocol violations).
-  3. Writes `retry: 2000\n\n` and flushes each `id`/`event`/`data` frame immediately.
+  3. Writes `retry: 2000\n\n` and flushes each `id`/`event`/`data` frame immediately under a per-frame write deadline so stalled sockets cannot leak goroutines.
   4. Checks `h.isStreamCancelled(ctx)` against both `c.Request.Context()` and `h.shutdownCtx` (`cmd/bff/main.go` wires `http.Server.BaseContext` and `RouterConfig.ShutdownContext` to `signal.NotifyContext(SIGINT, SIGTERM)`) so `srv.Shutdown` drains active SSE connections cleanly.
 
 ### 4. Deterministic Patch Reduction (`LayoutDeltaPatcher.kt` & `LayoutDeltaJsonHelpers.kt`)

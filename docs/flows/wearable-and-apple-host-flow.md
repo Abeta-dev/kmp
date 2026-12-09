@@ -75,9 +75,9 @@ sequenceDiagram
 
 ### 1. Apple iOS & iPadOS (`AbetaSduiKit.xcframework` + `AbetaSduiSwiftUI`)
 - **XCFramework**: `kmp/sdui-layout/build.gradle.kts` assembles static `AbetaSduiKit.xcframework` for `iosArm64` and `iosSimulatorArm64`.
-- **Kotlin Entrypoint**: `kmp/sdui-layout/src/iosMain/.../SduiViewController.kt` exposes a Swift-friendly 2-parameter overload `createSduiViewController(screenId: String, bffBaseUrl: String?)` alongside the 3-parameter `logger` overload, returning `ComposeUIViewController { SduiHostedRoot(...) }`.
+- **Kotlin Entrypoint**: `kmp/sdui-layout/src/iosMain/.../SduiViewController.kt` exposes both `createSduiViewControllerHandle(screenId: String, bffBaseUrl: String?)` (returning `SduiViewControllerHandle` with `viewController`, `navigate(screenId)`, and `handleDeepLink(url)` for in-place updates without Skiko Metal teardown) and legacy `createSduiViewController(...)` overloads, backed by `ComposeUIViewController { SduiHostedRoot(...) }`.
 - **SwiftUI Wrapper**: `kmp/platforms/apple/Sources/AbetaSduiSwiftUI/AbetaSduiSwiftUI.swift` (published in SwiftPM `Abeta-dev/kmp-spm`) exports:
-  - `AbetaIosSduiScreenView` (`UIViewControllerRepresentable`) calling `SduiViewControllerKt.createSduiViewController(screenId:bffBaseUrl:)`.
+  - `AbetaIosSduiScreenView` (`UIViewControllerRepresentable` with coordinator-retained `SduiViewControllerHandle`) calling `SduiViewControllerKt.createSduiViewControllerHandle(screenId:bffBaseUrl:)` and updating screens/deep links in place.
   - `AbetaIosRootAppView` wrapping `AbetaIosSduiScreenView` inside `NavigationStack` (iOS 16+) / `NavigationView` (iOS 15) with `.onOpenURL` deep-link resolution (`defaultResolveScreenId(from:)` supporting `abeta://screens/<id>`, `https://.../screens/<id>`, and `?screen=<id>`).
 - **macOS Native Cocoa**: `kmp/sdui-layout/src/macosMain/.../SduiMacOsWindow.kt` exposes `launchMacOsSduiWindow(...)`, rendering `SduiHostedRoot(platformLabel = "macOS")` inside a native Compose Cocoa `Window`.
 
@@ -98,7 +98,7 @@ sequenceDiagram
 - `kmp/platforms/android/AndroidPlatformBridgeFactory.kt` wires native Android implementations for all OS bridges (KeyStore AES-256-GCM `AndroidKeyStoreSecureStore`, `BiometricPrompt`, `ConnectivityManager`, `VibratorManager`, `ClipboardManager`, `Intent` launcher/share sheet, and `ContentResolver` file picker).
 
 ### 5. Shared Headless Wearable Pipeline (`:watch-companion`)
-- **`RemoteWatchPageSource`** (`WatchBffClient.kt`) fetches `GET /api/v1/screens/:screenId` with `If-None-Match` (`304 Not Modified`), caches `CachedWatchScreenRecord` in `KeyValueStore`, and falls back to the cached page on `OfflineError`, `TimeoutError`, or `NetworkError` (`statusCode == null || >= 500`).
+- **`RemoteWatchPageSource`** (`WatchBffClient.kt`) fetches `GET /api/v1/screens/:screenId` with `If-None-Match` (`304 Not Modified`), persists `CachedWatchScreenRecord` off-main (`ioDispatcher`) in `KeyValueStore` bounded by an LRU cap (`maxCachedScreens = 32`), and falls back to the cached page on `OfflineError`, `TimeoutError`, or `NetworkError` (`statusCode == null || >= 500`).
 - **`WatchScreenMapper`** (`WatchScreenMapper.kt`) normalizes full SDUI `PageResponse` trees (all **23** snippet types) into `WatchGlancePage(metrics, cards)` without Compose UI:
   - Recursively unpacks containers up to `MAX_TRAVERSAL_DEPTH = 6`: `carousel`, `grid`, `tabs`, `accordion`, and `custom_slot.fallback`.
   - Maps `metric_card` (and `composed_block` `stat_tile` nodes) to `WatchMetricGlance`.
@@ -109,7 +109,7 @@ sequenceDiagram
 
 | Platform Host | Artifact / Package | Primary Entrypoint Symbols | Source Path |
 | :--- | :--- | :--- | :--- |
-| iOS / iPadOS 15+ | `AbetaSduiKit.xcframework` + `AbetaSduiSwiftUI` | `AbetaIosRootAppView`, `AbetaIosSduiScreenView`, `createSduiViewController` | `kmp/platforms/apple/Sources/AbetaSduiSwiftUI/AbetaSduiSwiftUI.swift`, `kmp/sdui-layout/src/iosMain/.../SduiViewController.kt` |
+| iOS / iPadOS 15+ | `AbetaSduiKit.xcframework` + `AbetaSduiSwiftUI` | `AbetaIosRootAppView`, `AbetaIosSduiScreenView`, `SduiViewControllerHandle`, `createSduiViewControllerHandle` | `kmp/platforms/apple/Sources/AbetaSduiSwiftUI/AbetaSduiSwiftUI.swift`, `kmp/sdui-layout/src/iosMain/.../SduiViewController.kt` |
 | watchOS 9+ | `AbetaWatchKit.xcframework` + `AbetaWatchSwiftUI` | `AbetaWatchSduiView`, `AbetaWatchViewModel`, `WatchCompanionHostHolder`, `createAppleWatchCompanionHost` | `kmp/platforms/apple/Sources/AbetaWatchSwiftUI/AbetaWatchSwiftUI.swift`, `kmp/watch-companion/src/appleMain/.../WatchAppleFactory.kt` |
 | macOS (arm64) | `:sdui-layout` (`macosArm64`) | `launchMacOsSduiWindow`, `SduiHostedRoot` | `kmp/sdui-layout/src/macosMain/.../SduiMacOsWindow.kt` |
 | Android Phone / Tablet | `io.github.abeta-dev:sdui-layout` + drop-in glue | `AbetaAndroidHostActivity`, `AndroidPlatformBridgeFactory`, `AndroidDatabaseFactory` | `kmp/platforms/android/{AbetaAndroidHostActivity,AndroidPlatformBridgeFactory,AndroidDatabaseFactory}.kt` |

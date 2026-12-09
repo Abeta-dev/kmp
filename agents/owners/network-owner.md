@@ -25,8 +25,8 @@ verification_command: "(cd kmp && ./gradlew :network:spotlessCheck :network:dete
 
 ## Ownership Scope
 - **Paths**: `kmp/network/**`
-- **Maven Coordinate**: `io.github.abeta-dev:network` (Kotlin package `dev.abeta.kmp.network`)
-- **Targets**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
+- **Maven Coordinate**: `io.github.abeta-dev:network` (incl. native `network-android` `.aar`; Kotlin package `dev.abeta.kmp.network`)
+- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
 - **Core Responsibilities**: `HttpTransport`, `KtorHttpTransport`, `HttpClientFactory`, `NetworkConfig` (w/ `appVersion` -> `X-Client-App-Version` & validated `sha256/` pins), `NetworkPorts` (`AuthTokenProvider`, `CsrfTokenProvider` + single `403` retry, `RetryPolicy`), conditional `If-None-Match`/`304`, `SseTransport`/`KtorSseTransport` (`Last-Event-ID` reconnect), HTTP/2 ALPN, Brotli (`br`) decompression, bearer token refresh, and shared `CertificatePinMatcher` SPKI/cert pinning across JVM/OkHttp and Apple Darwin `NSURLSession`.
 
 ## Non-Negotiable Architecture & Review Gates
@@ -34,4 +34,4 @@ verification_command: "(cd kmp && ./gradlew :network:spotlessCheck :network:dete
 2. **Transport Security & Pinning**: Any change to TLS pinning MUST preserve parity between JVM/OkHttp (`PlatformHttpEngine.jvm.kt`) and Apple Darwin (`PlatformHttpEngine.apple.kt` + `apple64Main`/`watchosArm64Main` `ApplePinnedTrustBridge`) and keep `CertificatePinMatcherTest` green.
 3. **Apple HMPP 32/64-bit Safety**: Keep `NSURLSessionAuthChallenge*` and `SecTrust*` `NSInteger`/`CFIndex` bindings in `apple64Main` & `watchosArm64Main` so `:network:compileAppleMainKotlinMetadata`, `:network:compileApple64MainKotlinMetadata`, and `dokkaGenerateHtml` pass cleanly.
 4. **Resilience & DIP**: Honor `RetryPolicy` (`BackoffPolicy`), typed `AppError` mapping (`TimeoutError`, `RateLimitError`, `NetworkError`), and injectable `HttpClientEngine` for deterministic `MockEngine` tests.
-5. **Lint & ABI**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/network/api/network.api`), `OkHttpBrotliJvmTest`, and `HttpTransportTest`.
+5. **Lint & ABI**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/network/api/jvm/network.api`), `OkHttpBrotliJvmTest`, and `HttpTransportTest`.

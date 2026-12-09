@@ -103,14 +103,14 @@ flowchart TD
   2. `manifest.sduiSchemaVersion` matches `cached.sduiSchemaVersion`.
   3. `manifest.screens[cleanId]` matches `cached.pageVersion` and/or `cached.contentEtag`.
 - **`RemoteScreenRepository`** (`kmp/sdui-layout/.../repository/ScreenRepository.kt`) calls `HttpTransport.requestConditional` on `GET /api/v1/screens/:screenId` with `If-None-Match` (preferring `httpEtag` so weak `W/` compressed validators match) and `X-Client-App-Version`.
-- **`CachedScreenEntry`** stores `cachedAtEpochMillis`, `page`, `etag`, `pageVersion`, `appVersion`, `httpEtag`, `contentEtag`, `serverAppVersion`, `clientAppVersion`, and `sduiSchemaVersion` under key `"abeta_screen_cache:<cleanId>"`. Any `clientAppVersion` or `sduiSchemaVersion` mismatch immediately evicts the stale entry on read (`readValidEntry`).
+- **`CachedScreenEntry`** stores `cachedAtEpochMillis`, `page`, `etag`, `pageVersion`, `appVersion`, `httpEtag`, `contentEtag`, `serverAppVersion`, `clientAppVersion`, and `sduiSchemaVersion` off-main (`ioDispatcher`) under key `"abeta_screen_cache:<cleanId>"`, bounded by an LRU cap (`maxCachedScreens = 64`). Any `clientAppVersion` or `sduiSchemaVersion` mismatch immediately evicts the stale entry on read (`readValidEntry`).
 
 ### 3. Go BFF Caching, Manifest & ETag Pipeline
 - **`cache.UpstreamCachedScreenRepository`** (`bff/pkg/sdui/cache/cache.go`):
-  - Coalesces concurrent misses per `(scope, screenID)` via `golang.org/x/sync/singleflight.Group` using `context.WithoutCancel(ctx)` so one cancelled caller does not abort shared upstream work.
-  - Normalizes every fetched page via `snippets.EnsureComponentIDs`, `snippets.ComputePageETag`, and `snippets.DerivePageVersion`, guarding against mid-flight cache poisoning with `invalidationGen`.
+  - Coalesces concurrent misses per `(scope, screenID)` via `golang.org/x/sync/singleflight.Group.DoChan` bounded by `WithFetchTimeout` (default `15s`) + panic recovery so one slow or cancelled caller does not stall or abort shared upstream work.
+  - Normalizes every fetched page via `snippets.EnsureComponentIDs`, `snippets.ComputePageETag`, and `snippets.DerivePageVersion`, deep-clones returned pages via zero-reflection `snippets.ClonePage`, and guards against mid-flight cache poisoning with `invalidationGen`/`structureGen`.
   - Evicts by TTL (`DefaultTTL = 5m`) and bounded LRU (`DefaultMaxEntries = 256`), and supports `Invalidate`, `InvalidatePrefix`, `InvalidateTag`, and `InvalidateAll`, each bumping `manifestGen` and clearing cached manifest snapshots.
-  - Serves `BuildManifest` in **O(1)** once populated, cloning snapshots while `snap.generation == manifestGen` and `now < earliestExpiry`.
+  - Serves `BuildManifest` in **O(1)** from a bounded manifest LRU (`WithMaxManifestEntries`, default `256`) with `singleflight` miss coalescing while `snap.generation == manifestGen` and `now < earliestExpiry`.
 - **`handler.bffHandler.getScreen`** (`bff/internal/handler/router.go`) stamps `ETag` (`page.ETag`), `X-App-Version`, and `X-Page-Version` before returning `ginmw.RespondSuccess(c, page)`.
 - **`server.ETagMiddleware`** (`bff/pkg/sdui/server/etag.go`):
   - Honors handler-set `ETag` headers; otherwise hashes canonical JSON after stripping volatile keys (`generated_at_epoch_ms`, `request_id`).
@@ -120,7 +120,7 @@ flowchart TD
 
 ### 4. Local Persistence & Offline Fallback
 - **Zero-KSP Disk KV (`createDiskKeyValueStore`)**: Default in `createSduiKoinModule(useDiskCacheStore = true)` (`kmp/sdui-layout/.../di/SduiKoinModule.kt`). Uses `FileKeyValueStore` on JVM Desktop, `UserDefaultsKeyValueStore` on Apple (`iOS`/`macOS`/`watchOS`), and `WebStorageKeyValueStore` (`localStorage` w/ memory fallback) on WasmJS. Android hosts inject `AndroidSharedPreferencesKeyValueStore`.
-- **Room 3 SQLite (`AbetaLocalDatabase`)**: Optional relational store in `kmp/database` (`AbetaDatabase` schema v2 with `MIGRATION_1_2` adding `pageVersion` and `appVersion` to `cached_screens`, `offline_mutations`, and `key_value_records` across JVM, Android, Apple, and WasmJS OPFS).
+- **Room 3 SQLite (`AbetaLocalDatabase` + `DatabaseKeyValueStore`)**: Optional relational store in `kmp/database` (`AbetaDatabase` schema v2 with `MIGRATION_1_2` adding `pageVersion` and `appVersion` to `cached_screens`, `offline_mutations`, and `key_value_records` across Android, JVM, Apple, and WasmJS OPFS), exposing `DatabaseKeyValueStore` as a drop-in opt-in `ObservableKeyValueStore` while keeping `sdui-layout` Room-free by default.
 - **Render & Offline UX (`SduiScreen`)**: `LayoutUiState.Loading` renders `SkeletonScreenPlaceholder`; `LayoutUiState.Ready` renders `ReadyScreenContent` with `OfflineStatusBanner` whenever `state.isOffline` is true; `LayoutUiState.Error` renders `ErrorScreenContent` with a `Retry` button wired to `controller.retry()`. When offline, `CachedScreenRepository` returns the last valid cached page instead of failing the screen.
 
 ## Key Symbols & Source File Map

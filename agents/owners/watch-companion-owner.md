@@ -21,12 +21,12 @@ verification_command: "(cd kmp && ./gradlew :watch-companion:spotlessCheck :watc
 
 ## Ownership Scope
 - **Paths**: `kmp/watch-companion/**`
-- **Maven Coordinate**: `io.github.abeta-dev:watch-companion` (Kotlin package `dev.abeta.kmp.watch`)
-- **Targets**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64` (`AbetaWatchKit.xcframework`), `wasmJs`
+- **Maven Coordinate**: `io.github.abeta-dev:watch-companion` (incl. native `watch-companion-android` `.aar`; Kotlin package `dev.abeta.kmp.watch`)
+- **Targets**: native `android` `.aar` (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64` (`AbetaWatchKit.xcframework`), `wasmJs`
 - **Core Responsibilities**: Headless wearable SDUI orchestration (`WatchGlanceModels.kt`, `WatchScreenMapper`, `RemoteWatchPageSource`, `WatchRemoteApiCallExecutor`, `WatchCompanionController`, `createWatchCompanionModule`, `createAppleWatchCompanionHost`).
 
 ## Non-Negotiable Architecture & Review Gates
 1. **Strictly Headless (Zero Compose UI)**: `watch-companion` MUST NEVER depend on `design-tokens`, `ui-atoms`, `sdui-layout`, or Compose Multiplatform UI so it compiles cleanly on `watchosArm64` (`arm64_32`), `watchosDeviceArm64`, and `watchosSimulatorArm64` while keeping `AbetaWatchKit.xcframework` lean.
 2. **Glanceable UX**: `WatchScreenMapper` MUST project full SDUI pages (`watch-status` or any screen) into compact, high-signal `WatchMetricGlance` and `WatchActionCard` models suited for 40–49mm round/rectangular wrists.
 3. **Offline-First & Low-Power**: Provide deterministic `WatchOfflineStarterDefaults` fallback, connectivity awareness, and WatchKit/Wear haptic confirmation on actions.
-4. **Lint, ABI & XCFramework**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/watch-companion/api/watch-companion.api`), `WatchCompanionControllerTest`, and `assembleAbetaWatchKitXCFramework` on macOS.
+4. **Lint, ABI & XCFramework**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/watch-companion/api/jvm/watch-companion.api`), `WatchCompanionControllerTest`, and `assembleAbetaWatchKitXCFramework` on macOS.

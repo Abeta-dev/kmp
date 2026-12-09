@@ -273,10 +273,10 @@ No secrets, tokens, or account registration are needed for Go consumers:
 
 1. Tag the Go BFF module under its subdirectory tag prefix `bff/`:
    ```bash
-   git tag -a bff/v0.10.0 -m "Release Go SDUI BFF v0.9.0"
+   git tag -a bff/v0.10.0 -m "Release Go SDUI BFF v0.10.0"
    git push origin bff/v0.10.0
    ```
-2. [release.yml](../.github/workflows/release.yml) verifies `gofmt`, `go vet ./...`, and `go test -race -cover ./...`, creates the GitHub Release, and automatically warms `https://proxy.golang.org/github.com/abeta-dev/kmp/bff/@v/v0.9.0.info`.
+2. [release.yml](../.github/workflows/release.yml) verifies `gofmt`, `go vet ./...`, and `go test -race -cover ./...`, creates the GitHub Release, and automatically warms `https://proxy.golang.org/github.com/abeta-dev/kmp/bff/@v/v0.10.0.info`.
 3. Any Go developer worldwide can immediately install it with:
    ```bash
    go get github.com/abeta-dev/kmp/bff@v0.10.0
@@ -332,7 +332,7 @@ git tag -a v0.9.0 -m "Release v0.9.0"
 git push origin v0.9.0
 
 # 2. Cut a Go BFF module release (GitHub Release + automatic proxy.golang.org indexing)
-git tag -a bff/v0.10.0 -m "Release Go SDUI BFF v0.9.0"
+git tag -a bff/v0.10.0 -m "Release Go SDUI BFF v0.10.0"
 git push origin bff/v0.10.0
 ```
 

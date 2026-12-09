@@ -71,10 +71,10 @@ repo.RegisterScreen("catalog", "commerce")
 ```
 
 ### Cache Invalidation & O(1) Manifest Semantics
-- **Singleflight Coalescing**: `GetScreen` coalesces concurrent misses per `(scope, screenID)` with `context.WithoutCancel(ctx)` so one cancelled client never aborts shared upstream fetches, and checks `invalidationGen` before writing back so mid-flight invalidations cannot re-poison the cache.
+- **Singleflight Coalescing**: `GetScreen` coalesces concurrent misses per `(scope, screenID)` via `singleflight.DoChan` bounded by `WithFetchTimeout` (default `15s`) with panic recovery so one slow or cancelled client never stalls or aborts shared upstream fetches, and checks `invalidationGen`/`structureGen` before writing back so mid-flight invalidations cannot re-poison the cache. Returned pages are deep-cloned via zero-reflection recursive `snippets.ClonePage`.
 - **Normalization**: Every fetched page runs `snippets.EnsureComponentIDs(&page)`, `snippets.ComputePageETag(*page)`, and `snippets.DerivePageVersion(etag)` automatically.
 - **Targeted Eviction**: Call `repo.Invalidate(screenID)`, `repo.InvalidatePrefix("pay-")`, `repo.InvalidateTag("pricing")`, or `repo.InvalidateAll()` from webhook or pub/sub handlers. Every mutation clears cached manifest snapshots and atomically bumps `repo.ManifestGeneration()`.
-- **O(1) Manifests**: `repo.BuildManifest(ctx, appVersion)` returns a cloned `ScreenManifestResponse` in O(1) while `manifestGen` and `earliestExpiry` remain valid.
+- **O(1) Manifests**: `repo.BuildManifest(ctx, appVersion)` coalesces cold rebuilds via `singleflight` and returns a cloned `ScreenManifestResponse` in O(1) from a bounded manifest LRU (`WithMaxManifestEntries`, default `256`) while `manifestGen` and `earliestExpiry` remain valid.
 
 ## Step 3: Assemble the Hardened Gin Middleware Stack
 
@@ -85,7 +85,7 @@ Follow the exact middleware order used in `bff/internal/handler/router.go`:
    - Supports exact origins (`"https://app.abeta.dev"`), subdomain wildcards (`"https://*.abeta.dev"`), and `"*"`. Never emits `Access-Control-Allow-Credentials: true` when wildcard `"*"` is matched.
    - Default allowed headers include `If-None-Match`, `Last-Event-ID`, `X-CSRF-Token`, `X-Request-ID`, and `X-Client-App-Version`; default exposed headers include `ETag`, `X-App-Version`, and `X-Page-Version`.
 2. **Pooled Compression (`server.CompressionMiddleware` / `CompressionMiddlewareWithConfig`)**:
-   - Uses `sync.Pool` for Brotli level 4 (`br`) and `gzip`, capped at `DefaultMaxBufferBytes = 8 MiB` (streams uncompressed on overflow).
+   - Uses level-indexed `sync.Pool`s with `LGWin=18` (~512 KiB/writer vs ~8–10 MiB at default `LGWin=22`) for Brotli level 4 (`br`) and `gzip`, skips pooling oversized writers/buffers above `256 KiB`, and streams uncompressed above `DefaultMaxBufferBytes = 8 MiB`.
    - Automatically skips `/metrics`, `/api/v1/streams/*`, `HEAD`, and `Accept: text/event-stream`.
    - Weakens strong `ETag` headers to `W/"..."` when compressing and on `304 Not Modified`.
 3. **Version-Aware ETag (`server.ETagMiddleware`)**:
@@ -113,7 +113,7 @@ func (LiveStreamProvider) Stream(
 }
 ```
 
-- Always clear the server write deadline inside SSE handlers (`http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{})`), set `Connection: keep-alive` only for HTTP/1.1 (`c.Request.ProtoMajor == 1`), and bind `http.Server.BaseContext` + `RouterConfig.ShutdownContext` to `signal.NotifyContext(SIGINT, SIGTERM)` as in `bff/cmd/bff/main.go`.
+- Always clear the initial server write deadline inside SSE handlers (`http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{})`), enforce per-frame write deadlines while flushing chunks, set `Connection: keep-alive` only for HTTP/1.1 (`c.Request.ProtoMajor == 1`), and bind `http.Server.BaseContext` + `RouterConfig.ShutdownContext` to `signal.NotifyContext(SIGINT, SIGTERM)` as in `bff/cmd/bff/main.go`.
 
 ## Step 5: Obey Clean Architecture Boundaries (`arch_test.go`)
 
