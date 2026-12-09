@@ -2,7 +2,8 @@ package dev.abeta.kmp.storybook
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import dev.abeta.kmp.tokens.ThemeTokens
 /**
  * Foundations overview story summarizing layers, target platforms, and usage principles.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun IntroductionStory() {
@@ -44,10 +46,12 @@ fun IntroductionStory() {
                     color = ColorTokenRef("text.secondary"),
                 ),
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.padding(top = spacing.space8),
                 horizontalArrangement = Arrangement.spacedBy(spacing.space8),
+                verticalArrangement = Arrangement.spacedBy(spacing.space8),
             ) {
+                UiTag(TagAtom(label = "v0.10.0", variant = TagVariant.BRAND))
                 UiTag(TagAtom(label = "Kotlin 2.5.0", variant = TagVariant.BRAND))
                 UiTag(TagAtom(label = "Compose 1.13.0", variant = TagVariant.SUCCESS))
                 UiTag(TagAtom(label = "Desktop + Wasm + Mobile", variant = TagVariant.INFO))

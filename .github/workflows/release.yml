@@ -53,9 +53,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Brand hygiene & architecture/owner gates
+      - name: Brand hygiene, docs/llms freshness & architecture/owner gates
         run: |
-          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_architecture_and_owners.sh
+          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_architecture_and_owners.sh ./scripts/check_docs_and_llms_freshness.py
           ./scripts/check_brand_hygiene.sh
           ./scripts/check_architecture_and_owners.sh
 
@@ -435,6 +435,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.plan-and-verify.outputs.release_tag }}
         run: |
+          NOTES_ARGS=(--generate-notes)
+          if python3 ./scripts/extract_release_notes.py --tag "${RELEASE_TAG}" --out release-notes.md; then
+            NOTES_ARGS=(--notes-file release-notes.md)
+          fi
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" \
               dist/xcframeworks/*.xcframework.zip \
@@ -442,6 +446,9 @@ jobs:
               dist/xcframeworks/SHA256SUMS.txt \
               dist/xcframeworks/Package.swift \
               --clobber
+            if [ -f release-notes.md ]; then
+              gh release edit "${RELEASE_TAG}" --notes-file release-notes.md
+            fi
           else
             gh release create "${RELEASE_TAG}" \
               dist/xcframeworks/*.xcframework.zip \
@@ -449,7 +456,7 @@ jobs:
               dist/xcframeworks/SHA256SUMS.txt \
               dist/xcframeworks/Package.swift \
               --title "Abeta KMP Kit ${RELEASE_TAG}" \
-              --generate-notes
+              "${NOTES_ARGS[@]}"
           fi
 
       - name: Warn if SwiftPM mirror sync token is not configured
@@ -470,10 +477,18 @@ jobs:
           RELEASE_TAG: ${{ needs.plan-and-verify.outputs.release_tag }}
         run: |
           BFF_VER="${RELEASE_TAG#bff/}"
-          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+          NOTES_ARGS=(--generate-notes)
+          if python3 ./scripts/extract_release_notes.py --tag "${RELEASE_TAG}" --out bff-release-notes.md; then
+            NOTES_ARGS=(--notes-file bff-release-notes.md)
+          fi
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            if [ -f bff-release-notes.md ]; then
+              gh release edit "${RELEASE_TAG}" --notes-file bff-release-notes.md
+            fi
+          else
             gh release create "${RELEASE_TAG}" \
               --title "Abeta SDUI Go BFF ${BFF_VER}" \
-              --generate-notes
+              "${NOTES_ARGS[@]}"
           fi
           curl -fsSL "https://proxy.golang.org/github.com/abeta-dev/kmp/bff/@v/${BFF_VER}.info" || true
 

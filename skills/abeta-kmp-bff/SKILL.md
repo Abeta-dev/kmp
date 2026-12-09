@@ -16,7 +16,7 @@ bff/
 ├── internal/usecase/    # ScreenService, ActionService, CatalogService, AnalyticsService, stream delta builders
 ├── internal/handler/    # Gin router (router.go), SSE stream handler (stream.go), pkg/sdui/server middleware wiring, OpenAPI 3.1/Scalar (openapi.go)
 ├── internal/infra/      # InMemoryScreenRepository (12 built-in screens), DefaultActionExecutor (18 actions), StaticTokenCatalogProvider, InMemoryAnalyticsStore, 11 golden tests
-├── pkg/sdui/            # bff@v0.10.0 (8 exportable packages): actions (18 types), analytics, atoms (29 wire atoms incl. MediaPagerAtom & CountdownAtom.ExpiresAtEpochMs + 7 loops), cache (UpstreamCachedScreenRepository w/ singleflight & O(1) BuildManifest), molecules, server (fail-closed CORSMiddleware, private/no-cache ETagMiddleware, pooled CompressionMiddleware, per-router JWTAuthMiddleware, HTTPUpstreamFetcher, StreamProvider), snippets (23 types incl. composed_block w/ 36 ComposedNodeKinds, custom_slot, graph_canvas, 6 SnippetDeltaOps), theming
+├── pkg/sdui/            # bff@v0.11.0 (8 exportable packages): actions (18 types), analytics, atoms (29 wire atoms incl. MediaPagerAtom & CountdownAtom.ExpiresAtEpochMs + 7 loops), cache (UpstreamCachedScreenRepository w/ singleflight & O(1) BuildManifest), molecules, server (fail-closed CORSMiddleware, private/no-cache ETagMiddleware, pooled CompressionMiddleware, per-router JWTAuthMiddleware, HTTPUpstreamFetcher, StreamProvider), snippets (23 types incl. composed_block w/ 36 ComposedNodeKinds, custom_slot, graph_canvas, 6 SnippetDeltaOps), theming
 └── testdata/golden/     # 11 fixtures: home_screen.json, form_screen.json, action_batch.json, containers_screen.json, store_home.json, interactive_screen.json, nudges_and_composed_screen.json, extended_atoms_screen.json, express_molecules_and_analytics_screen.json, streaming_and_versioned_screen.json, spatial_custom_and_graph_screen.json
 ```
 
@@ -33,7 +33,7 @@ bff/
 
 ## SDUI Authoring Rules
 
-1. Use `pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming}` (`bff@v0.10.0`) typed constructors—never raw `map[string]any` for standard contracts:
+1. Use `pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming}` (`bff@v0.11.0`) typed constructors—never raw `map[string]any` for standard contracts:
    - **29 Wire Atoms** incl. `StepperAtom`, `CountdownAtom` (`ExpiresAtEpochMs`), `MediaPagerAtom`, & 12 `extended_atoms.go` primitives + `MotionSpec` (**7 Ambient `MotionLoopEffect`s**).
    - **23 Canonical Snippets** (incl. `product_card`, `swipe_deck`, `search_bar`, `chip_group`, `nudge_bar`, `marquee_strip`, `order_tracker`, **`composed_block`** with **36 `ComposedNodeKind`s**, `custom_slot`, & `graph_canvas`), **6 `SnippetDeltaOp`s**, `AdaptivePageSpec`, `FloatingCartSpec` (with free-delivery threshold nudges), `PaginationSpec`, `PageResponse.PullToRefresh`, and **18 Action Types**.
 2. Keep `snake_case` JSON tags 1:1 with `kmp/sdui-contracts` and `kmp/action-engine` (and serialize string-only values in `tracking.properties`).

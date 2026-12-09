@@ -16,6 +16,8 @@ on:
       - "kmp/action-engine/**"
       - "kmp/network/**"
       - "kmp/watch-companion/**"
+      - "kmp/gradle.properties"
+      - "kmp/dependencyManagement/**"
       - "docs/site/**"
       - "docs/assets/screenshots/**"
       - "llms.txt"

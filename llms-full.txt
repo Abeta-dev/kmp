@@ -24,17 +24,17 @@ AGENTS.md → Architecture Docs (docs/architecture.md) → Flow Docs (docs/flows
 The Abeta Server-Driven UI (SDUI) Platform spans three coordinated open-source repositories sharing one canonical `v1` JSON wire protocol:
 
 1. **`Abeta-dev/kmp` (this repository — Client Kit & Canonical `v1` Wire Contracts)**:
-   - 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11 publishable library modules** with native Android `.aar` targets via AGP `9.5.3` + `bom` + `dependencies` = **13 Maven Central artifacts** at **`v0.9.0`**).
-   - Reference **Go 1.26.0** SDUI BFF & **8 exportable Go packages** (`bff/`, published as `github.com/abeta-dev/kmp/bff@v0.10.0` via `pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming}`).
+   - 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11 publishable library modules** with native Android `.aar` targets via AGP `9.5.3` + `bom` + `dependencies` = **13 Maven Central artifacts** at **`v0.10.0`**).
+   - Reference **Go 1.26.0** SDUI BFF & **8 exportable Go packages** (`bff/`, published as `github.com/abeta-dev/kmp/bff@v0.11.0` via `pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming}`).
    - Runnable **7-in-1 Super-App Showcase Launcher** (`kmp/sample-app`) and **20-story End-to-End Interactive Storybook** (`kmp/storybook`, featuring all **31** stateless UI atoms across 8 dedicated UI Atom stories, **All 23 Snippets**, Voice & Desktop OS Bridges, and all 7 Super-App verticals — Fresh, Bites, Pulse, Mart, Spark, Trade, Pay + Watch — playable live in WasmJS browser with multi-step workflows).
 2. **`Abeta-dev/layout-engine`** (`https://raw.githubusercontent.com/Abeta-dev/layout-engine/main/llms.txt`):
-   - Companion SDUI layout & composition engine in the Abeta SDUI Platform aligned with the same `v1` wire semantics (`bff@v0.10.0`).
+   - Companion SDUI layout & composition engine in the Abeta SDUI Platform aligned with the same `v1` wire semantics (`bff@v0.11.0`).
 3. **`Abeta-dev/sdui-bff`** (`https://raw.githubusercontent.com/Abeta-dev/sdui-bff/main/llms.txt`):
-   - Multi-tenant production Go SDUI BFF importing `github.com/abeta-dev/kmp/bff@v0.10.0` to serve live vertical screens and interactive mutations for all 7 Super-App verticals (`abeta-fresh`, `abeta-bites`, `abeta-pulse`, `abeta-mart`, `abeta-spark`, `abeta-trade`, `abeta-pay`).
+   - Multi-tenant production Go SDUI BFF importing `github.com/abeta-dev/kmp/bff@v0.11.0` to serve live vertical screens and interactive mutations for all 7 Super-App verticals (`abeta-fresh`, `abeta-bites`, `abeta-pulse`, `abeta-mart`, `abeta-spark`, `abeta-trade`, `abeta-pay`).
 
 ### Core Toolchain Versions (`kmp/dependencyManagement/gradle/libs.versions.toml` & `bff/go.mod`)
 - **Kotlin**: `2.5.0` | **Compose Multiplatform**: `1.13.0` (Material 3 `1.13.0`) | **AGP (`com.android.kotlin.multiplatform.library`)**: `9.5.3` (`compileSdk = 37`, `minSdk = 24`) | **Gradle**: `9.9.3` (JDK 21)
-- **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.9.0`, Immutable Collections `0.5.2`
+- **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.8.0`, Immutable Collections `0.5.2`
 - **Networking / DI / Settings**: Ktor `3.6.2`, `org.brotli:dec:0.1.2`, Koin `4.2.2`, Kermit `2.2.1`, `multiplatform-settings:1.3.0`
 - **Local Database**: AndroidX Room 3 `3.0.3`, SQLite Bundled `2.7.1`, SQLite Web `2.7.1`, KSP `2.3.15`
 - **Quality & Publishing**: Spotless `8.12.0`, Detekt `2.0.0-alpha.7`, Dokka `2.3.1`, Binary Compatibility Validator `0.18.2`, Vanniktech Maven Publish `0.37.0`
@@ -54,15 +54,15 @@ Dependencies strictly point **inward** (`Layer 3 -> Layer 2 -> Layer 1 -> Layer 
 - **`storybook`**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`.
 - **`sample-app`**: JVM Desktop & `--headless` CLI.
 - **Native Android `.aar` Artifacts & Reference Host Glue (`kmp/platforms/`)**:
-  - Published Maven Central artifacts (`io.github.abeta-dev:*:0.9.0`) ship native `io.github.abeta-dev:<module>-android:0.9.0` `.aar` binaries alongside `jvm`, `ios*`, `macosArm64`, `watchos*`, and `wasmJs`. Android/Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately.
+  - Published Maven Central artifacts (`io.github.abeta-dev:*:0.10.0`) ship native `io.github.abeta-dev:<module>-android:0.10.0` `.aar` binaries alongside `jvm`, `ios*`, `macosArm64`, `watchos*`, and `wasmJs`. Android/Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately.
   - `android/{AndroidPlatformBridgeFactory,AbetaAndroidHostActivity,AndroidDatabaseFactory}.kt` (Android `ComponentActivity`/`FragmentActivity` host templates + Room 3 helpers).
   - `wearos/{WearCompanionHostActivity,WearSduiRenderer}.kt` (Wear OS Compose Material & Glance/Tile renderer wiring `:watch-companion` with Android-native bridges).
-  - `apple/AbetaAppleHosts.swift` & `apple/Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` (4-product SwiftPM `Abeta-dev/kmp-spm` `0.9.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`, plus macOS Cocoa `launchMacOsSduiWindow`).
+  - `apple/AbetaAppleHosts.swift` & `apple/Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` (4-product SwiftPM `Abeta-dev/kmp-spm` `0.10.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`, plus macOS Cocoa `launchMacOsSduiWindow`).
   - `web/README.md` (COOP/COEP headers for Room 3 `wasmJs` OPFS Web Worker SQLite persistence).
 
 ### All 11 Publishable KMP Modules + BOM + Catalog (`io.github.abeta-dev`; Kotlin package `dev.abeta.kmp.*`)
 
-| Layer | Module | Coordinate (`0.9.0`) | Allowed Internal Deps | Key Responsibilities |
+| Layer | Module | Coordinate (`0.10.0`) | Allowed Internal Deps | Key Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
 | **Catalog** | `dependencyManagement` | `io.github.abeta-dev:dependencies` | *(catalog)* | External (`libs.versions.toml`) & internal (`internal.versions.toml`) Gradle Version Catalogs |
 | **BOM** | `kmp-bom` | `io.github.abeta-dev:bom` | *(platform)* | Java Platform BOM aligning all 11 publishable `io.github.abeta-dev:*` modules (incl. native `-android` `.aar` targets) + `dependencies` (13 Maven Central artifacts total) |
@@ -246,7 +246,7 @@ Companion utilities in `ui-atoms`: `UiCelebrationOverlay`, `UiHapticFeedback` (`
 ]
 ```
 
-### 3.6 Go SDUI BFF HTTP Endpoints (`bff/internal/handler/router.go` — `bff@v0.10.0`)
+### 3.6 Go SDUI BFF HTTP Endpoints (`bff/internal/handler/router.go` — `bff@v0.11.0`)
 - `GET /api/v1/screens` (ETag `304`) — lists the **12 built-in screens** (`home`, `catalog`, `containers`, `profile`, `form-demo`, `fresh-home`, `store-home`, `watch-status`, `pay-home`, `pay-transfer`, `pay-cards`, `pay-receipt`)
 - `GET /api/v1/manifest` & `GET /api/v1/screens/manifest` (ETag `304`) — returns `ScreenManifestResponse` (SHA-256 screen versions, `app_version`, `sdui_schema_version`)
 - `GET /api/v1/screens/:screenId` (ETag `304`) — returns `ginmw.Envelope<PageResponse>`
@@ -257,7 +257,7 @@ Companion utilities in `ui-atoms`: `UiCelebrationOverlay`, `UiHapticFeedback` (`
 - `GET /api/v1/catalog/tokens` (ETag `304`) — exports design token catalog metadata
 - `POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary` — batched SDUI client analytics ingestion & telemetry summary
 - Observability & Docs: `GET /healthz`, `GET /readyz`, `GET /metrics`, `GET /openapi.json` (OpenAPI 3.1), `GET /docs` (Scalar UI)
-- Reusable `pkg/sdui/{cache,server,snippets}` & Middleware (`bff@v0.10.0`): `pkg/sdui/cache` (`UpstreamCachedScreenRepository` w/ `singleflight.DoChan` + `WithFetchTimeout(15s)` + panic recovery, bounded manifest LRU `WithMaxManifestEntries(256)` + `singleflight` manifest coalescing, anti-poisoning `invalidationGen`/`structureGen`, prefix/tag/all invalidation, zero-reflection `snippets.ClonePage`, O(1) `BuildManifest`), `pkg/sdui/server` (fail-closed `CORSMiddleware`, `private, no-cache` `ETagMiddleware` w/ SSE bypass & overflow `Cache-Control` restoration honoring `page.ETag` & `X-App-Version`/`X-Page-Version`/`X-Client-App-Version`, level-indexed `LGWin=18` pooled `CompressionMiddleware` `br`/`gzip` skipping pooling above `256 KiB`, per-router `JWTAuthMiddleware`, pooled `HTTPUpstreamFetcher` `MaxIdleConnsPerHost: 64`, `StreamProvider` w/ per-frame write deadlines), pre-normalized O(1) `InMemoryScreenRepository` + `ManifestProvider`, `MaxHeaderBytes: 64 KiB`, plus `go-libs@v0.7.0/ginmw` and `http.Server.Protocols` (`HTTP/1.1` + `h2c` + TLS 1.2+ HTTP/2).
+- Reusable `pkg/sdui/{cache,server,snippets}` & Middleware (`bff@v0.11.0`): `pkg/sdui/cache` (`UpstreamCachedScreenRepository` w/ `singleflight.DoChan` + `WithFetchTimeout(15s)` + panic recovery, bounded manifest LRU `WithMaxManifestEntries(256)` + `singleflight` manifest coalescing, anti-poisoning `invalidationGen`/`structureGen`, prefix/tag/all invalidation, zero-reflection `snippets.ClonePage`, O(1) `BuildManifest`), `pkg/sdui/server` (fail-closed `CORSMiddleware`, `private, no-cache` `ETagMiddleware` w/ SSE bypass & overflow `Cache-Control` restoration honoring `page.ETag` & `X-App-Version`/`X-Page-Version`/`X-Client-App-Version`, level-indexed `LGWin=18` pooled `CompressionMiddleware` `br`/`gzip` skipping pooling above `256 KiB`, per-router `JWTAuthMiddleware`, pooled `HTTPUpstreamFetcher` `MaxIdleConnsPerHost: 64`, `StreamProvider` w/ per-frame write deadlines), pre-normalized O(1) `InMemoryScreenRepository` + `ManifestProvider`, `MaxHeaderBytes: 64 KiB`, plus `go-libs@v0.7.0/ginmw` and `http.Server.Protocols` (`HTTP/1.1` + `h2c` + TLS 1.2+ HTTP/2).
 
 ### 3.7 All 18 Built-In `ActionTypes` (`ActionPayloads.kt` & `pkg/sdui/actions`)
 `ActionRef` / `ActionTrigger` envelope: `id`, `type`, `payload`, `validations` (`[{ field_id, rule, value?, message }]`), `secondary_actions` (`ActionRef[]`).
@@ -298,13 +298,13 @@ dependencyResolutionManagement {
         google()
     }
     versionCatalogs {
-        create("abetaKmp") { from("io.github.abeta-dev:dependencies:0.9.0") }
+        create("abetaKmp") { from("io.github.abeta-dev:dependencies:0.10.0") }
     }
 }
 
 // build.gradle.kts (commonMain)
 dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.9.0"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.0"))
     implementation("io.github.abeta-dev:core")
     implementation("io.github.abeta-dev:database")        // Optional Room 3 KMP local SQLite DB + DatabaseKeyValueStore
     implementation("io.github.abeta-dev:design-tokens")
@@ -323,7 +323,7 @@ repositories {
     maven("https://dl.cloudsmith.io/public/abeta-dev/kmp/maven/")
 }
 dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.9.0-SNAPSHOT"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.0-SNAPSHOT"))
     implementation("io.github.abeta-dev:sdui-layout")
 }
 ```
@@ -333,7 +333,7 @@ Inside this monorepo, `abeta.kmpLocalBuild=true` substitutes `io.github.abeta-de
 ```swift
 // Package.swift — or Xcode -> File -> Add Package Dependencies...
 dependencies: [
-    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.9.0"),
+    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.10.0"),
 ]
 // 4 Products:
 // - iOS/iPadOS 15+: import AbetaSduiSwiftUI (SwiftUI wrapper) or import AbetaSduiKit (binary XCFramework)
@@ -342,7 +342,7 @@ dependencies: [
 
 ### Go Module Proxy (`proxy.golang.org` — 8 Exportable `pkg/sdui/*` Packages)
 ```bash
-go get github.com/abeta-dev/kmp/bff@v0.10.0
+go get github.com/abeta-dev/kmp/bff@v0.11.0
 ```
 ```go
 import (

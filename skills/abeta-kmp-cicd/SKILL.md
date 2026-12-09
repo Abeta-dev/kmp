@@ -70,18 +70,18 @@ What `check_architecture_and_owners.sh` enforces automatically:
   -Dkotlin.daemon.jvm.options="-Xmx6g")
 
 # 5. Package 4-product Apple XCFrameworks/SwiftUI + verify generated SwiftPM Package.swift locally
-./scripts/package_xcframeworks.sh --tag v0.9.0 --out-dir dist/xcframeworks
-./scripts/verify_spm_package.sh dist/xcframeworks/Package.swift --expected-tag v0.9.0
+./scripts/package_xcframeworks.sh --tag v0.10.0 --out-dir dist/xcframeworks
+./scripts/verify_spm_package.sh dist/xcframeworks/Package.swift --expected-tag v0.10.0
 
 # 6. Verify all 13 Maven artifacts locally (zero credentials required)
 (cd kmp && ./gradlew publishToMavenLocal -Pabeta.kmpLocalBuild=false --no-daemon)
 
 # 7. Cut SemVer releases (triggers .github/workflows/release.yml — ensure vars.ENABLE_MAVEN_CENTRAL=true; see docs/publishing-and-hosting.md)
-git tag -a v0.9.0 -m "Release v0.9.0"
-git push origin v0.9.0
+git tag -a v0.10.0 -m "Release v0.10.0"
+git push origin v0.10.0
 # For Go BFF module proxy (proxy.golang.org):
-git tag -a bff/v0.10.0 -m "Release Go BFF v0.10.0"
-git push origin bff/v0.10.0
+git tag -a bff/v0.11.0 -m "Release Go BFF v0.11.0"
+git push origin bff/v0.11.0
 ```
 
 ## 5. CI Troubleshooting Notes

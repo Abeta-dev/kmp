@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.10.0] / [bff/v0.11.0] - 2026-12-10
+
+### Toolchain & Dependency Upgrades
+
+- **KMP, Compose Multiplatform & Gradle (`kmp/`)**:
+  - Upgraded Gradle Wrapper from `9.7.0` to **`9.9.3`** (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`, `gradle-wrapper.properties`).
+  - Upgraded Kotlin `2.4.21` → **`2.5.0`**, Compose Multiplatform `1.12.2` → **`1.13.0`**, and Compose Material3 `1.12.0-alpha03` → **`1.13.0`** (stable).
+  - Upgraded Ktor `3.6.1` → **`3.6.2`**, Kermit `2.2.0` → **`2.2.1`**, Spotless `8.11.0` → **`8.12.0`**, Detekt `2.0.0-alpha.6` → **`2.0.0-alpha.7`**, Dokka `2.3.0` → **`2.3.1`**, and KSP `2.3.14` → **`2.3.15`**.
+  - Configured `kmp/detekt.yml` (`style.StringShouldBeRawString.active: false`) for Detekt `2.0.0-alpha.7` to keep explicit `\n` / `\r\n` / `\"` JSON and SSE wire test literals readable.
+- **Go BFF (`bff/` — `bff@v0.11.0`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.4.0` → **`v0.7.0`**, `github.com/golang-jwt/jwt/v5` `v5.3.1` → **`v5.4.0`**, and `golang.org/x/sync` `v0.24.0` → **`v0.25.0`** (with tidied indirects `pgx v5.13.0`, `otel v1.48.0`, `validator/v10 v10.30.6`).
+  - Updated `DefaultAppVersion` (`bff/internal/usecase/services.go`) and `bff/.env.example` to **`0.10.0`**.
+- **GitHub Actions (`.github/workflows/*.yml`)**:
+  - Upgraded workflow actions across all CI/CD pipelines: `actions/checkout@v7`, `actions/setup-java@v6`, `actions/setup-go@v7`, `gradle/actions/setup-gradle@v6`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`, `actions/configure-pages@v6`, `actions/deploy-pages@v5`, `actions/upload-pages-artifact@v5`, and `actions/github-script@v9`.
+
+### Local-Path Agnostic Build, Hygiene & Permanent PR Guardrails
+
+- **Local-Path Agnosticism (`kmp/build.gradle.kts`, `scripts/check_brand_hygiene.sh`, `docs/codegraph/README.md`)**:
+  - Replaced hardcoded `/Documents/` iCloud build-directory heuristics with opt-in `-Pabeta.noSyncBuildDir=true` (`ABETA_NOSYNC_BUILD_DIR=true`).
+  - Extended `scripts/check_brand_hygiene.sh` to block user-local Documents/Downloads references alongside machine-specific absolute home paths, and documented the strictly relative POSIX path invariant for `docs/codegraph/`.
+- **Automated PR Freshness Guardrails & Release Automation (`scripts/check_docs_and_llms_freshness.py`, `scripts/extract_release_notes.py`, `.github/PULL_REQUEST_TEMPLATE.md`)**:
+  - Added deterministic `scripts/check_docs_and_llms_freshness.py` wired into `scripts/check_architecture_and_owners.sh` (enforced on every PR, push, and release) to verify lockstep versions across `kmp/gradle.properties`, `internal.versions.toml`, `bff/internal/usecase/services.go`, `bff/.env.example`, `CHANGELOG.md`, Storybook (`IntroductionStory.kt`, `AtomStories.kt`), `llms.txt`, `llms-full.txt`, `PRODUCT.md`, `.impeccable/design.json`, `docs/site/index.html` (incl. screenshot asset existence), platform templates, and all tracked `.md`/`.mdc` documentation.
+  - Added `.github/PULL_REQUEST_TEMPLATE.md` and automated PR synchronized-surface summaries in `module-owner-architecture-review.yml`.
+  - Wired `scripts/extract_release_notes.py` into `.github/workflows/release.yml` so `v*` and `bff/v*` GitHub Releases automatically publish structured release notes from `CHANGELOG.md` with zero-auth install snippets.
+
+### Storybook, Portal, Docs, `llms.txt` / `llms-full.txt` & `/impeccable` Sync
+
+- Updated `kmp/storybook` (`IntroductionStory.kt` responsive `FlowRow` with `v0.10.0`, `Kotlin 2.5.0`, `Compose 1.13.0`; `AtomStories.kt` `v0.10.0 BOM`), `docs/site/index.html`, `PRODUCT.md`, `.impeccable/design.json`, `llms.txt`, `llms-full.txt`, `docs/demo-screenshots.md` (added `vertical-pay-phone.png`), all `agents/owners/*-owner.md` files, flow/pattern docs, and wiki pages (`impeccable doctor`: `0` findings; `impeccable detect`: `0` findings; `8/8` Foundations; `1,395` verified CodeGraph symbols).
+
+---
+
 ## [0.9.0] / [bff/v0.10.0] - 2026-11-29
 
 ### Performance, Concurrency & Memory-Leak Hardening

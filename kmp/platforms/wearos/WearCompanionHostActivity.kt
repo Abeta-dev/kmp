@@ -43,7 +43,7 @@ import org.koin.dsl.koinApplication
  * `java.util.prefs.Preferences.userRoot()` fallbacks.
  *
  * All 11 Abeta KMP Kit libraries (including `io.github.abeta-dev:watch-companion`) now ship native
- * `-android` `.aar` artifacts via `io.github.abeta-dev:bom:0.9.0`. Calls [AbetaAndroidContext.initialize]
+ * `-android` `.aar` artifacts via `io.github.abeta-dev:bom:0.10.0`. Calls [AbetaAndroidContext.initialize]
  * in [onCreate] so Android-native KMP platform defaults are initialized across the Wear OS host.
  *
  * Copy alongside `platforms/android/AndroidPlatformBridgeFactory.kt` into a Wear OS Gradle

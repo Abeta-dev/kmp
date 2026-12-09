@@ -62,9 +62,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run brand hygiene & architecture/wire-parity gates
+      - name: Run brand hygiene, docs/Storybook/llms freshness & architecture/wire-parity gates
         run: |
-          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_architecture_and_owners.sh
+          chmod +x ./scripts/check_brand_hygiene.sh ./scripts/check_architecture_and_owners.sh ./scripts/check_docs_and_llms_freshness.py
           ./scripts/check_brand_hygiene.sh
           ./scripts/check_architecture_and_owners.sh
 

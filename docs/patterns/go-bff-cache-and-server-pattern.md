@@ -1,6 +1,6 @@
 # Pattern: Go BFF Caching, Middleware & Downstream Server Composition
 
-Downstream Go services (such as Aegis) import the public `github.com/abeta-dev/kmp/bff/pkg/sdui/*` packages (`bff@v0.10.0`, Go 1.26.0) to assemble an SDUI BFF or edge caching proxy without reimplementing wire contracts, singleflight caching, CORS/ETag/Brotli safety, or SSE streaming.
+Downstream Go services (such as Aegis) import the public `github.com/abeta-dev/kmp/bff/pkg/sdui/*` packages (`bff@v0.11.0`, Go 1.26.0) to assemble an SDUI BFF or edge caching proxy without reimplementing wire contracts, singleflight caching, CORS/ETag/Brotli safety, or SSE streaming.
 
 ## Recommended Package & Middleware Stack
 
