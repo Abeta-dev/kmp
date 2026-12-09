@@ -25,7 +25,7 @@ CodeGraph powers **Step 5** of the repository's Mandatory Grounding Order so hum
 | `docs/codegraph/INDEX.md` | Human- & agent-readable module/package dependency graph, symbol counts, and key entry points | Auto-generated |
 | `docs/codegraph/symbols.json` | Compact, sorted, machine-queryable symbol & dependency index (`schema_version: "1.0"`) | Auto-generated |
 
-> Never hand-edit `INDEX.md` or `symbols.json`. Regenerate both deterministically via `./scripts/generate_codegraph.py`.
+> Never hand-edit `INDEX.md` or `symbols.json`. Regenerate both deterministically via `./scripts/generate_codegraph.py`. Every indexed file path in `docs/codegraph/` is strictly repository-relative POSIX (local-path agnostic — zero machine-specific or home-directory paths).
 
 ---
 
