@@ -13,10 +13,11 @@ FORBIDDEN_BRAND_REGEX="$(printf '%s|%s|%s|%s|%s|%s' \
   'jum''bo' \
   'bl_''form')"
 
-FORBIDDEN_PATH_REGEX="$(printf '%s|%s|%s' \
+FORBIDDEN_PATH_REGEX="$(printf '%s|%s|%s|%s' \
   '/User''s/' \
   '/hom''e/[A-Za-z0-9._-]+/' \
-  'C:\\\\User''s\\\\')"
+  'C:\\\\User''s\\\\' \
+  '~/(Docu''ments|Down''loads)/')"
 
 echo "==> Checking brand & machine-path hygiene across abeta-dev/kmp..."
 
