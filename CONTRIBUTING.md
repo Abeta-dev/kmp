@@ -13,7 +13,7 @@ This project adheres to the [Code of Conduct](CODE_OF_CONDUCT.md). By participat
 ## Development Environment
 
 - **JDK**: Java 21
-- **Gradle**: 9.7.0 (via `kmp/gradlew`)
+- **Gradle**: 9.9.3 (via `kmp/gradlew`)
 - **Go**: 1.26.0 (for `bff/`)
 - **KMP Targets**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` across all **11** publishable library modules and `storybook`, plus `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64` on headless/contract modules (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`) and drop-in host templates in `kmp/platforms/` (`ANDROID_HOME` required for Android/Wear OS app modules)
 - **OS**: macOS, Linux, or Windows (WSL2 recommended for shell scripts)

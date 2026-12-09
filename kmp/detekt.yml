@@ -1,4 +1,4 @@
-# Detekt 2.0.0-alpha.6 configuration for Abeta KMP Kit.
+# Detekt 2.0.0-alpha.7 configuration for Abeta KMP Kit.
 # Layered on top of Detekt's built-in defaults (`buildUponDefaultConfig = true` in kmp/build.gradle.kts).
 
 config:
@@ -48,3 +48,5 @@ style:
     excludePackageStatements: true
     excludeImportStatements: true
     excludeRawStrings: true
+  StringShouldBeRawString:
+    active: false

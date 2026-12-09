@@ -96,10 +96,10 @@ kotlin {
 Inside `kmp/dependencyManagement/gradle/`:
 
 1. **`libs.versions.toml`** (published as `io.github.abeta-dev:dependencies`):
-   - Core Toolchain: Kotlin `2.4.21`, AGP `9.5.3` (`com.android.kotlin.multiplatform.library`), Compose Multiplatform `1.12.2`, Compose Material3 `1.12.0-alpha03`, Compose Lifecycle `2.11.0`, Compose Navigation `2.10.0`
+   - Core Toolchain: Kotlin `2.5.0`, AGP `9.5.3` (`com.android.kotlin.multiplatform.library`), Compose Multiplatform `1.13.0`, Compose Material3 `1.13.0`, Compose Lifecycle `2.11.0`, Compose Navigation `2.10.0`
    - KotlinX: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.9.0`, Collections Immutable `0.5.2`
-   - Networking, DI, Compression & Persistence: Ktor `3.6.1` (`ktor-bom`, `ktor-common` bundle, `ktor-client-auth`, `ktor-client-encoding`, `ktor-client-okhttp`, `ktor-client-darwin`, `ktor-client-js`, `ktor-client-mock`), Brotli `0.1.2` (`org.brotli:dec`), Koin `4.2.2` (`koin-core`), Kermit `2.2.0`, Multiplatform Settings `1.3.0`, Turbine `1.2.1`, `compose.ui.test`, Room 3 `3.0.3` (`androidx.room3:room3-runtime`, `room3-compiler`), SQLite `2.7.1` (`androidx.sqlite:sqlite-bundled`, `sqlite-web`), KSP `2.3.14`
-   - Quality, Docs & Publishing Plugins: Spotless `8.11.0`, Detekt `2.0.0-alpha.6`, Dokka `2.3.0`, Vanniktech Maven Publish `0.37.0`, Binary Compatibility Validator `0.18.2`, `androidx.room3` `3.0.3`, `com.google.devtools.ksp` `2.3.14`
+   - Networking, DI, Compression & Persistence: Ktor `3.6.2` (`ktor-bom`, `ktor-common` bundle, `ktor-client-auth`, `ktor-client-encoding`, `ktor-client-okhttp`, `ktor-client-darwin`, `ktor-client-js`, `ktor-client-mock`), Brotli `0.1.2` (`org.brotli:dec`), Koin `4.2.2` (`koin-core`), Kermit `2.2.1`, Multiplatform Settings `1.3.0`, Turbine `1.2.1`, `compose.ui.test`, Room 3 `3.0.3` (`androidx.room3:room3-runtime`, `room3-compiler`), SQLite `2.7.1` (`androidx.sqlite:sqlite-bundled`, `sqlite-web`), KSP `2.3.15`
+   - Quality, Docs & Publishing Plugins: Spotless `8.12.0`, Detekt `2.0.0-alpha.7`, Dokka `2.3.1`, Vanniktech Maven Publish `0.37.0`, Binary Compatibility Validator `0.18.2`, `androidx.room3` `3.0.3`, `com.google.devtools.ksp` `2.3.15`
 2. **`internal.versions.toml`** (used internally by `:kmp-bom` and inter-module references):
    - Defines `kmpBom`, `kmpDependencies`, and per-module version refs (`0.9.0`) across all **11 publishable library modules** (`core`, `state`, `analytics`, `database`, `designTokens`, `sduiContracts`, `uiAtoms`, `actionEngine`, `network`, `sduiLayout`, `watchCompanion`) under the `internal` catalog alias.
 

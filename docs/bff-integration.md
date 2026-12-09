@@ -1,6 +1,6 @@
 # Go BFF Integration Guide (`bff/`)
 
-The `bff/` directory houses the **Go 1.26.0** SDUI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`). It produces `v1` JSON payloads and SSE delta streams consumed directly by KMP `sdui-layout` (`RemoteScreenRepository`, `CachedScreenRepository`, `RemoteApiCallExecutor`, `RemoteBffAnalyticsTracker`), `watch-companion` (`RemoteWatchPageSource`, `WatchRemoteApiCallExecutor`), and `network` (`KtorHttpTransport`, `KtorSseTransport`), built on **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.4.0`**.
+The `bff/` directory houses the **Go 1.26.0** SDUI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`). It produces `v1` JSON payloads and SSE delta streams consumed directly by KMP `sdui-layout` (`RemoteScreenRepository`, `CachedScreenRepository`, `RemoteApiCallExecutor`, `RemoteBffAnalyticsTracker`), `watch-companion` (`RemoteWatchPageSource`, `WatchRemoteApiCallExecutor`), and `network` (`KtorHttpTransport`, `KtorSseTransport`), built on **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.7.0`**.
 
 ---
 
@@ -44,11 +44,11 @@ flowchart LR
 - `internal/domain` depends on **nothing** HTTP- or framework-related (enforced by `bff/internal/domain/arch_test.go`).
 - `internal/usecase` orchestrates validation, manifest versioning, analytics aggregation, SSE stream patches, and business rules over `internal/domain` ports.
 - `internal/infra` provides concrete adapters: `InMemoryScreenRepository` serving **12 built-in screens** (`home`, `catalog`, `containers`, `profile`, `form-demo`, `fresh-home`, `store-home`, `watch-status`, `pay-home`, `pay-transfer`, `pay-cards`, `pay-receipt`) — while the full 7-in-1 Super-App vertical demos (`bites-home`, `pulse-home`, `mart-home`, `spark-deck`, `trade-home`) live in `kmp/sample-app`, `kmp/storybook`, and sibling `Abeta-dev/sdui-bff` importing `bff@v0.10.0`; `DefaultActionExecutor` supporting all **18 action types** plus `POST /api/v1/orders/express` and `POST /api/v1/pay/transfer`; `StaticTokenCatalogProvider`; and `InMemoryAnalyticsStore`.
-- `internal/handler` wires Gin (`router.go`) with **`pkg/sdui/server`** and **`github.com/abeta-dev/go-libs@v0.4.0`** middlewares, SSE delta streaming (`stream.go`), and OpenAPI 3.1 / Scalar UI (`openapi.go`).
+- `internal/handler` wires Gin (`router.go`) with **`pkg/sdui/server`** and **`github.com/abeta-dev/go-libs@v0.7.0`** middlewares, SSE delta streaming (`stream.go`), and OpenAPI 3.1 / Scalar UI (`openapi.go`).
 
 ---
 
-## Production Transport, Reusable `pkg/sdui/{cache,server}` & `go-libs@v0.4.0`
+## Production Transport, Reusable `pkg/sdui/{cache,server}` & `go-libs@v0.7.0`
 
 From `bff/cmd/bff/main.go`, `bff/pkg/sdui/cache`, and `bff/pkg/sdui/server`:
 

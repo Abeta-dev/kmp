@@ -1,6 +1,6 @@
 # Go BFF Guide
 
-The `bff/` service is a **Go 1.26.0** Server-Driven UI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`, `./cmd/bff`) built with **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.4.0`**.
+The `bff/` service is a **Go 1.26.0** Server-Driven UI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`, `./cmd/bff`) built with **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.7.0`**.
 
 ---
 

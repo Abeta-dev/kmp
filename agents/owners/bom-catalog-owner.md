@@ -27,7 +27,7 @@ verification_command: "./scripts/check_architecture_and_owners.sh && (cd kmp && 
 - **Maven Coordinates**: `io.github.abeta-dev:bom:0.7.0`, `io.github.abeta-dev:dependencies:0.7.0` (Kotlin package namespace `dev.abeta.kmp.*`; **13 Maven Central artifacts**)
 
 ## Non-Negotiable Architecture & Review Gates
-1. **Single Version Source of Truth**: Every external library & plugin version (including Room 3 `3.0.3`, SQLite `2.7.1`, and KSP `2.3.14`) lives in `kmp/dependencyManagement/gradle/libs.versions.toml`; every internal module coordinate lives in `kmp/dependencyManagement/gradle/internal.versions.toml`. Zero hardcoded versions in module build scripts.
+1. **Single Version Source of Truth**: Every external library & plugin version (including Room 3 `3.0.3`, SQLite `2.7.1`, and KSP `2.3.15`) lives in `kmp/dependencyManagement/gradle/libs.versions.toml`; every internal module coordinate lives in `kmp/dependencyManagement/gradle/internal.versions.toml`. Zero hardcoded versions in module build scripts.
 2. **4-Way Registration Invariant (11 Publishable KMP Library Modules + BOM + Catalog = 13 Gradle Modules)**: Every publishable KMP library module (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion`) MUST be registered identically in:
    1. `kmp/dependencyManagement/gradle/internal.versions.toml`
    2. `kmp/kmp-bom/build.gradle.kts`

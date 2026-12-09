@@ -11,7 +11,7 @@ Use this skill when onboarding to `abeta-dev/kmp`, consuming `io.github.abeta-de
 
 ## 1. Prerequisites & First 5 Minutes
 
-- **JDK 21** + **Gradle 9.7.0** (bundled via `kmp/gradlew`)
+- **JDK 21** + **Gradle 9.9.3** (bundled via `kmp/gradlew`)
 - **Android SDK 37 (`ANDROID_HOME`, `compileSdk = 37`, `minSdk = 24`)** for building native `-android` `.aar` targets across all 11 publishable KMP modules
 - **Go 1.26.0** (for `bff/`)
 - **Xcode** (optional, macOS only for iOS/macOS/watchOS XCFrameworks)

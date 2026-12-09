@@ -1,6 +1,6 @@
 # Multiplatform Local Database Guide (Room 3 + SQLite)
 
-`io.github.abeta-dev:database` (`kmp/database/`, Kotlin package `dev.abeta.kmp.database`) is a **Layer 0** Kotlin Multiplatform local persistence module backed by **AndroidX Room 3 (`androidx.room3:room3-runtime:3.0.3`)**, **SQLite Bundled (`androidx.sqlite:sqlite-bundled:2.7.1`)**, **SQLite Web (`androidx.sqlite:sqlite-web:2.7.1`)**, and **KSP (`2.3.14`)**.
+`io.github.abeta-dev:database` (`kmp/database/`, Kotlin package `dev.abeta.kmp.database`) is a **Layer 0** Kotlin Multiplatform local persistence module backed by **AndroidX Room 3 (`androidx.room3:room3-runtime:3.0.3`)**, **SQLite Bundled (`androidx.sqlite:sqlite-bundled:2.7.1`)**, **SQLite Web (`androidx.sqlite:sqlite-web:2.7.1`)**, and **KSP (`2.3.15`)**.
 
 It provides offline-first structured storage across **Android, Wear OS, JVM Desktop (macOS / Windows / Linux), iOS / iPadOS, macOS Native, watchOS, and Web (`wasmJs` OPFS Web Worker)** while preserving strict **Uncle Bob Layer 0 purity** (depends only on `:core` — zero Compose UI, Ktor, or Layer 1–3 dependencies).
 
@@ -19,7 +19,7 @@ All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.
 | **Android KMP Library Plugin** | `com.android.kotlin.multiplatform.library` (`compileSdk = 37`, `minSdk = 24`) | `9.5.3` |
 | **SQLite Native / Android / JVM Driver** | `androidx.sqlite:sqlite-bundled` | `2.7.1` |
 | **SQLite Browser Driver (WasmJS)** | `androidx.sqlite:sqlite-web` | `2.7.1` |
-| **KSP Compiler Plugin** | `com.google.devtools.ksp` | `2.3.14` |
+| **KSP Compiler Plugin** | `com.google.devtools.ksp` | `2.3.15` |
 
 ---
 
@@ -83,7 +83,7 @@ public expect object AbetaDatabaseConstructor : RoomDatabaseConstructor<AbetaDat
 }
 ```
 
-KSP (`2.3.14`) runs `androidx.room3:room3-compiler:3.0.3` across all **9 KMP compilation targets** (`kspAndroid`, `kspJvm`, `kspIosArm64`, `kspIosSimulatorArm64`, `kspMacosArm64`, `kspWatchosArm64`, `kspWatchosSimulatorArm64`, `kspWatchosDeviceArm64`, `kspWasmJs`) to generate every platform's `actual object AbetaDatabaseConstructor` and DAO implementations at compile time.
+KSP (`2.3.15`) runs `androidx.room3:room3-compiler:3.0.3` across all **9 KMP compilation targets** (`kspAndroid`, `kspJvm`, `kspIosArm64`, `kspIosSimulatorArm64`, `kspMacosArm64`, `kspWatchosArm64`, `kspWatchosSimulatorArm64`, `kspWatchosDeviceArm64`, `kspWasmJs`) to generate every platform's `actual object AbetaDatabaseConstructor` and DAO implementations at compile time.
 
 ### Opt-In `DatabaseKeyValueStore` Adapter (Keeping `sdui-layout` Room-Free by Default)
 

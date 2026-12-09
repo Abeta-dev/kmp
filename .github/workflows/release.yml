@@ -51,7 +51,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Brand hygiene & architecture/owner gates
         run: |
@@ -128,7 +128,7 @@ jobs:
           echo "Release plan: kind=${RELEASE_KIND} tag=${RELEASE_TAG} version=${PUBLISH_VERSION} target=${INPUT_TARGET} (mavenCentral=${MC_OK}, cloudsmith=${CS_OK}, customMaven=${CUSTOM_OK}, spmMirror=${SPM_MIRROR_OK})"
 
       - name: Set up Go 1.26.0
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: "1.26.0"
           cache-dependency-path: bff/go.sum
@@ -146,14 +146,14 @@ jobs:
 
       - name: Set up JDK 21
         if: steps.plan.outputs.release_kind == 'kmp'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
         if: steps.plan.outputs.release_kind == 'kmp'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure Android SDK platform 37
         if: steps.plan.outputs.release_kind == 'kmp'
@@ -190,16 +190,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure Android SDK platform 37
         run: |
@@ -253,7 +253,7 @@ jobs:
             --watch-framework "${WATCH_SIM_DIR}"
 
       - name: Upload XCFramework & SwiftPM release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: abeta-xcframeworks
           path: dist/xcframeworks/
@@ -291,16 +291,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure Android SDK platform 37
         run: |
@@ -420,11 +420,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download Apple XCFramework & SwiftPM artifacts
         if: needs.plan-and-verify.outputs.release_kind == 'kmp'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: abeta-xcframeworks
           path: dist/xcframeworks
@@ -490,7 +490,7 @@ jobs:
 
     steps:
       - name: Download Apple XCFramework & SwiftPM artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: abeta-xcframeworks
           path: dist/xcframeworks

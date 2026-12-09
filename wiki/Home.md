@@ -2,11 +2,11 @@
 
 **Abeta KMP Kit (`dev.abeta.kmp`)** is an open-source Server-Driven UI (SDUI) monorepo combining:
 
-- **`kmp/`**: A 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI UI, Wearable & Local Database Kit (**11 publishable library modules** including Room 3 `database` & native `-android` `.aar` targets via AGP `9.5.3`, plus `kmp-bom` and `dependencyManagement`, `Kotlin 2.4.21`, `Compose Multiplatform 1.12.2`, `Ktor 3.6.1`, `Koin 4.2.2`, `Gradle 9.7.0`, `JDK 21`):
+- **`kmp/`**: A 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI UI, Wearable & Local Database Kit (**11 publishable library modules** including Room 3 `database` & native `-android` `.aar` targets via AGP `9.5.3`, plus `kmp-bom` and `dependencyManagement`, `Kotlin 2.5.0`, `Compose Multiplatform 1.13.0`, `Ktor 3.6.2`, `Koin 4.2.2`, `Gradle 9.9.3`, `JDK 21`):
   - Headless/contract publishable modules (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`) target native **`android` `.aar`** (`compileSdk = 37`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, and `wasmJs`.
   - Compose UI publishable modules (`design-tokens`, `ui-atoms`, `sdui-layout`) target native **`android` `.aar`**, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, and `wasmJs`; `storybook` targets `jvm`, `ios*`, `macosArm64`, and `wasmJs`.
   - Android & Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately; optional host templates live in `kmp/platforms/` (`android/`, `wearos/`, `apple/`, `web/`).
-- **`bff/`**: A **Go 1.26.0** Clean Architecture SDUI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`, `./cmd/bff`) exporting **8 `pkg/sdui/*` packages** (`actions`, `analytics`, `atoms`, `cache`, `molecules`, `server`, `snippets`, `theming`), powered by **Gin `v1.12.0`** and **`github.com/abeta-dev/go-libs@v0.4.0`**, with pooled Brotli/gzip compression, version-aware `private, no-cache` ETag/304 caching, fail-closed CORS, per-router JWT auth, SSE delta streams, `h2c`/TLS 1.2+ HTTP/2, and OpenAPI 3.1 + Scalar docs.
+- **`bff/`**: A **Go 1.26.0** Clean Architecture SDUI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.10.0`, `./cmd/bff`) exporting **8 `pkg/sdui/*` packages** (`actions`, `analytics`, `atoms`, `cache`, `molecules`, `server`, `snippets`, `theming`), powered by **Gin `v1.12.0`** and **`github.com/abeta-dev/go-libs@v0.7.0`**, with pooled Brotli/gzip compression, version-aware `private, no-cache` ETag/304 caching, fail-closed CORS, per-router JWT auth, SSE delta streams, `h2c`/TLS 1.2+ HTTP/2, and OpenAPI 3.1 + Scalar docs.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: abeta-kmp-bff
-description: Build and test Go 1.26.0 SDUI BFF screens, snippets, handlers, and v1 wire schemas in bff/ using Clean Architecture (cmd/bff, internal/{domain,usecase,handler,infra}), pkg/sdui/*, and github.com/abeta-dev/go-libs@v0.4.0. Use when modifying the Go backend or adding SDUI endpoints.
+description: Build and test Go 1.26.0 SDUI BFF screens, snippets, handlers, and v1 wire schemas in bff/ using Clean Architecture (cmd/bff, internal/{domain,usecase,handler,infra}), pkg/sdui/*, and github.com/abeta-dev/go-libs@v0.7.0. Use when modifying the Go backend or adding SDUI endpoints.
 ---
 
 # Abeta Go SDUI BFF (`bff/`)
