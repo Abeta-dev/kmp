@@ -41,7 +41,7 @@ Verify every `build.gradle.kts` dependency and Kotlin/Go import across supported
 ## 3. Gradle BOM, Version Catalog, ABI & Docs Checklist
 
 - External versions live **only** in `kmp/dependencyManagement/gradle/libs.versions.toml`.
-- Internal `io.github.abeta-dev` versions (`0.10.1`; Kotlin package namespace `dev.abeta.kmp.*`) live **only** in `kmp/dependencyManagement/gradle/internal.versions.toml`.
+- Internal `io.github.abeta-dev` versions (`0.11.0`; Kotlin package namespace `dev.abeta.kmp.*`) live **only** in `kmp/dependencyManagement/gradle/internal.versions.toml`.
 - Any new publishable module must be registered in:
   1. `include(":<module>")` in `kmp/settings.gradle.kts`
   2. `moduleMappings` in `kmp/settings.gradle.kts` (`abeta.kmpLocalBuild` substitution)

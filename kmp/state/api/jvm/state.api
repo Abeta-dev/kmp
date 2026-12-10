@@ -415,6 +415,46 @@ public final class dev/abeta/kmp/state/storage/SettingsKeyValueStoreKt {
 	public static synthetic fun createSecurePersistentKeyValueStore$default (Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/security/SecureKeyValueStore;
 }
 
+public final class dev/abeta/kmp/state/sync/BidirectionalLwwMergeResult {
+	public static final field Companion Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$Companion;
+	public fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()J
+	public final fun component4 ()Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public final fun copy (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMerged ()Ljava/util/Map;
+	public final fun getNextCursorMs ()J
+	public final fun getOutgoing ()Ljava/util/List;
+	public final fun getStats ()Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine {
+	public static final field INSTANCE Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;
+	public final fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public static synthetic fun merge$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public final fun pruneTombstones (Ljava/util/Map;J)Ljava/util/Map;
+}
+
 public final class dev/abeta/kmp/state/sync/FlushReport {
 	public fun <init> (III)V
 	public final fun component1 ()I
@@ -428,6 +468,39 @@ public final class dev/abeta/kmp/state/sync/FlushReport {
 	public final fun getSucceeded ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/abeta/kmp/state/sync/LwwMergeStats {
+	public static final field Companion Ldev/abeta/kmp/state/sync/LwwMergeStats$Companion;
+	public fun <init> (IIII)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun copy (IIII)Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/LwwMergeStats;IIIIILjava/lang/Object;)Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAcceptedIncoming ()I
+	public final fun getDeduped ()I
+	public final fun getKeptLocal ()I
+	public final fun getRejected ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/state/sync/LwwMergeStats$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/state/sync/LwwMergeStats$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/state/sync/LwwMergeStats;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/state/sync/LwwMergeStats$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public final class dev/abeta/kmp/state/sync/OfflineMutationQueue {
@@ -500,6 +573,44 @@ public final synthetic class dev/abeta/kmp/state/sync/QueuedMutation$$serializer
 }
 
 public final class dev/abeta/kmp/state/sync/QueuedMutation$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/state/sync/SyncEntityEnvelope {
+	public static final field Companion Ldev/abeta/kmp/state/sync/SyncEntityEnvelope$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JZLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()J
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JZLjava/lang/String;)Ldev/abeta/kmp/state/sync/SyncEntityEnvelope;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/SyncEntityEnvelope;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JZLjava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/SyncEntityEnvelope;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeleted ()Z
+	public final fun getEntityType ()Ljava/lang/String;
+	public final fun getOriginDeviceId ()Ljava/lang/String;
+	public final fun getPayloadJson ()Ljava/lang/String;
+	public final fun getSyncId ()Ljava/lang/String;
+	public final fun getUpdatedAtMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/state/sync/SyncEntityEnvelope$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/state/sync/SyncEntityEnvelope$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/state/sync/SyncEntityEnvelope;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/state/sync/SyncEntityEnvelope;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/state/sync/SyncEntityEnvelope$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 

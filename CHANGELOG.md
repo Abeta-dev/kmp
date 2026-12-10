@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.11.0] - 2026-12-10
+
+> Go BFF remains at **`bff@v0.11.1`** (already published on `proxy.golang.org` and GitHub Releases; zero breaking wire changes).
+
+### Added
+
+- **Deterministic Bidirectional LWW Delta-Sync Engine (`kmp/state` — `dev.abeta.kmp.state.sync`)**:
+  - Added `SyncEntityEnvelope`, `LwwMergeStats`, `BidirectionalLwwMergeResult`, and `BidirectionalLwwSyncEngine` (`merge`, `pruneTombstones`) with deterministic conflict resolution (higher `updatedAtMs` wins, tombstones win on exact ties to prevent zombie resurrection, lexicographically higher `originDeviceId` breaks remaining ties), echo suppression, entity-type allowlisting, and snake_case wire compatibility.
+- **Secret Scrubbing, On-Device AI & Companion Media Ports (`kmp/core`)**:
+  - Added `SecretScrubber` (`dev.abeta.kmp.core.security`) for scrubbing Google `G-XXXXXX` codes, context-anchored 4–8 digit OTP/MPIN/CVV/passcode/verification codes, `Bearer` tokens, and API keys (`sk-...`, `AIza...`, `ghp_...`) while preserving currency values, ISO dates, and ordinary numbers.
+  - Added `OnDeviceAiPorts` (`dev.abeta.kmp.core.ai`): `AiRouteTier`, `InferenceChunk`, `TextInferenceRequest`, `StreamingTextInferencePort`, `ModelArtifactSpec`, `ModelOtaPolicy`, `ModelOtaPreflightResult`, `ModelOtaPreflightEvaluator`, `ExtractedMediaPayload`, and `OcrAndMediaExtractionPort`.
+  - Added `CompanionMediaPorts` (`dev.abeta.kmp.core.platform`): `CameraCapturePort`, `DocumentScannerPort`, `BackgroundAudioRecorderPort`, `GeofenceMonitorPort`, and `LanPeerDiscoveryPort` with `@Serializable` request/result models and safe `Unavailable*` defaults.
+- **Pure-Kotlin HMAC-SHA256 Signing & Route Failover (`kmp/network` — `dev.abeta.kmp.network.auth`)**:
+  - Added pure-Kotlin FIPS 180-4 SHA-256 & RFC 2104 HMAC-SHA256 `HmacRequestSigner` (`sha256Hex`, `hmacSha256Hex`, canonical `signRequest`, `constantTimeEquals`) running identically across Android, JVM, iOS, macOS, watchOS, and WasmJS with zero platform crypto imports.
+  - Added `RouteCandidate` and `RouteFailoverResolver.resolveFirstHealthy` for priority-ordered endpoint failover.
+- **Hybrid Lexical + Vector Search Utilities (`kmp/database` — `dev.abeta.kmp.database.search`)**:
+  - Added `ScoredHit` and `HybridRrfScorer` (`cosineSimilarity`, FTS5 `sanitizeFtsQuery`, and weighted `fuseReciprocalRank`).
+- **New Stateless Compose Atoms (`kmp/ui-atoms` — `dev.abeta.kmp.atoms.atoms`)**:
+  - Added `UiUndoToast`, `UiInlineExpandableCard`, and `UiStreamingText` (with linear-time `parseSafeInlineMarkdown` helper) built strictly on `ThemeTokens` with accessible touch targets and reduced-motion support.
+
+---
+
 ## [bff/v0.11.1] - 2026-12-10
 
 > KMP Kit remains at **`v0.10.1`** (already live on Maven Central & SwiftPM `Abeta-dev/kmp-spm`).

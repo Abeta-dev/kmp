@@ -40,7 +40,7 @@ Native Claude Code helpers live in `.claude/settings.json`, `.claude/commands/` 
 
 ## Key Architecture & Style Constraints
 
-- **Group & Brand**: Maven group `io.github.abeta-dev` (`0.10.1` — 11 publishable libs incl. native `-android` `.aar` artifacts + `bom` + `dependencies` = 13 Maven Central artifacts), Kotlin package `dev.abeta.kmp`, Go module `github.com/abeta-dev/kmp/bff` (`bff@v0.11.1`). Never commit legacy brand names or local absolute filesystem paths.
+- **Group & Brand**: Maven group `io.github.abeta-dev` (`0.11.0` — 11 publishable libs incl. native `-android` `.aar` artifacts + `bom` + `dependencies` = 13 Maven Central artifacts), Kotlin package `dev.abeta.kmp`, Go module `github.com/abeta-dev/kmp/bff` (`bff@v0.11.1`). Never commit legacy brand names or local absolute filesystem paths.
 - **KMP Targets & Host Glue**:
   - Headless/contract publishable modules (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`): native `android` `.aar` (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`.
   - Compose UI publishable modules (`design-tokens`, `ui-atoms`, `sdui-layout`): native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`.

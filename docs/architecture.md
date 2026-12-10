@@ -90,7 +90,7 @@ flowchart TB
 
 ## Supported Multiplatform Targets & Reference Host Glue
 
-All **11 publishable KMP library modules** enable Google's modern Android KMP Library plugin (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37.2`, `minSdk = 24`) to ship native `-android` `.aar` artifacts (`io.github.abeta-dev:<module>-android:0.10.1`) alongside JVM, Apple, and WasmJS:
+All **11 publishable KMP library modules** enable Google's modern Android KMP Library plugin (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37.2`, `minSdk = 24`) to ship native `-android` `.aar` artifacts (`io.github.abeta-dev:<module>-android:0.11.0`) alongside JVM, Apple, and WasmJS:
 
 | Module Group | Modules | Native Targets |
 | :--- | :--- | :--- |
@@ -107,14 +107,14 @@ All **11 publishable KMP library modules** enable Google's modern Android KMP Li
   - Android & Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so built-in `androidMain` actuals in `core` (Clipboard, ExternalLauncher, Haptics, Connectivity, Share, `AndroidKeyStore` `SecureKeyValueStore`, LocaleFormatter), `state` (`SharedPreferences`, DataStore, file store), `database` (Room 3 + `BundledSQLiteDriver`), `network` (OkHttp SPKI pinning), and `sdui-layout` (`BitmapFactory` image decoding) activate automatically.
   - `kmp/platforms/android/{AndroidPlatformBridgeFactory,AbetaAndroidHostActivity,AndroidDatabaseFactory}.kt` — Android `ComponentActivity` / `FragmentActivity` host glue (`BiometricPrompt`, `ActivityResultContracts`, push token hook) and Room 3 helpers.
   - `kmp/platforms/wearos/{WearCompanionHostActivity,WearSduiRenderer}.kt` — Wear OS `ComponentActivity` hosting `:watch-companion`'s `WatchCompanionController` with Android-native bridges in Wear Compose Material.
-  - `kmp/platforms/apple/AbetaAppleHosts.swift` & `Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` — 4-product SwiftPM package (`Abeta-dev/kmp-spm` `0.10.1`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`), plus macOS Cocoa (`launchMacOsSduiWindow`).
+  - `kmp/platforms/apple/AbetaAppleHosts.swift` & `Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` — 4-product SwiftPM package (`Abeta-dev/kmp-spm` `0.11.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`), plus macOS Cocoa (`launchMacOsSduiWindow`).
   - `kmp/platforms/web/README.md` — Browser COOP/COEP headers for Room 3 `wasmJs` OPFS Web Worker SQLite persistence.
 
 ---
 
 ## Layer Breakdown & Package Boundaries
 
-All **11 publishable KMP library modules** (plus `bom` and `dependencies` = **13 Maven Central artifacts**) publish to Maven Central under `io.github.abeta-dev` (**`0.10.1`**, including native `*-android` `.aar` artifacts) while keeping the Kotlin package namespace `dev.abeta.kmp.<module>`.
+All **11 publishable KMP library modules** (plus `bom` and `dependencies` = **13 Maven Central artifacts**) publish to Maven Central under `io.github.abeta-dev` (**`0.11.0`**, including native `*-android` `.aar` artifacts) while keeping the Kotlin package namespace `dev.abeta.kmp.<module>`.
 
 ### Layer 0 — Core Primitives, OS Ports, Session, Analytics & Local Database
 

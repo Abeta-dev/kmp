@@ -15,7 +15,7 @@ AGENTS.md → Architecture Docs (docs/architecture.md) → Flow Docs (docs/flows
 
 - **Flow Docs (`docs/flows/README.md`)**: `screen-load-cache-and-manifest-flow.md`, `action-dispatch-and-offline-sync-flow.md`, `sse-streaming-and-delta-patch-flow.md`, `wearable-and-apple-host-flow.md`.
 - **Pattern Docs (`docs/patterns/README.md`)**: `sdui-atom-and-snippet-pattern.md`, `ocp-action-and-bridge-pattern.md`, `go-bff-cache-and-server-pattern.md`, `kmp-multiplatform-hmpp-and-abi-pattern.md`.
-- **CodeGraph (`docs/codegraph/INDEX.md`, `docs/codegraph/symbols.json`)**: **1,395** indexed Kotlin/Go/Swift public symbols (726 Kotlin, 643 Go, 26 Swift) queried in milliseconds via `./scripts/generate_codegraph.py --query <symbol>` and verified in CI via `./scripts/generate_codegraph.py --check`.
+- **CodeGraph (`docs/codegraph/INDEX.md`, `docs/codegraph/symbols.json`)**: **1,443** indexed Kotlin/Go/Swift public symbols (774 Kotlin, 643 Go, 26 Swift) queried in milliseconds via `./scripts/generate_codegraph.py --query <symbol>` and verified in CI via `./scripts/generate_codegraph.py --check`.
 
 ---
 
@@ -24,7 +24,7 @@ AGENTS.md → Architecture Docs (docs/architecture.md) → Flow Docs (docs/flows
 The Abeta Server-Driven UI (SDUI) Platform spans three coordinated open-source repositories sharing one canonical `v1` JSON wire protocol:
 
 1. **`Abeta-dev/kmp` (this repository — Client Kit & Canonical `v1` Wire Contracts)**:
-   - 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11 publishable library modules** with native Android `.aar` targets via AGP `9.5.3` + `bom` + `dependencies` = **13 Maven Central artifacts** at **`v0.10.1`**).
+   - 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11 publishable library modules** with native Android `.aar` targets via AGP `9.5.3` + `bom` + `dependencies` = **13 Maven Central artifacts** at **`v0.11.0`**).
    - Reference **Go 1.26.0** SDUI BFF & **8 exportable Go packages** (`bff/`, published as `github.com/abeta-dev/kmp/bff@v0.11.1` via `pkg/sdui/{actions,analytics,atoms,cache,molecules,server,snippets,theming}`).
    - Runnable **7-in-1 Super-App Showcase Launcher** (`kmp/sample-app`) and **20-story End-to-End Interactive Storybook** (`kmp/storybook`, featuring all **31** stateless UI atoms across 8 dedicated UI Atom stories, **All 23 Snippets**, Voice & Desktop OS Bridges, and all 7 Super-App verticals — Fresh, Bites, Pulse, Mart, Spark, Trade, Pay + Watch — playable live in WasmJS browser with multi-step workflows).
 2. **`Abeta-dev/layout-engine`** (`https://raw.githubusercontent.com/Abeta-dev/layout-engine/main/llms.txt`):
@@ -54,15 +54,15 @@ Dependencies strictly point **inward** (`Layer 3 -> Layer 2 -> Layer 1 -> Layer 
 - **`storybook`**: `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs`.
 - **`sample-app`**: JVM Desktop & `--headless` CLI.
 - **Native Android `.aar` Artifacts & Reference Host Glue (`kmp/platforms/`)**:
-  - Published Maven Central artifacts (`io.github.abeta-dev:*:0.10.1`) ship native `io.github.abeta-dev:<module>-android:0.10.1` `.aar` binaries alongside `jvm`, `ios*`, `macosArm64`, `watchos*`, and `wasmJs`. Android/Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately.
+  - Published Maven Central artifacts (`io.github.abeta-dev:*:0.11.0`) ship native `io.github.abeta-dev:<module>-android:0.11.0` `.aar` binaries alongside `jvm`, `ios*`, `macosArm64`, `watchos*`, and `wasmJs`. Android/Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately.
   - `android/{AndroidPlatformBridgeFactory,AbetaAndroidHostActivity,AndroidDatabaseFactory}.kt` (Android `ComponentActivity`/`FragmentActivity` host templates + Room 3 helpers).
   - `wearos/{WearCompanionHostActivity,WearSduiRenderer}.kt` (Wear OS Compose Material & Glance/Tile renderer wiring `:watch-companion` with Android-native bridges).
-  - `apple/AbetaAppleHosts.swift` & `apple/Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` (4-product SwiftPM `Abeta-dev/kmp-spm` `0.10.1`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`, plus macOS Cocoa `launchMacOsSduiWindow`).
+  - `apple/AbetaAppleHosts.swift` & `apple/Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/` (4-product SwiftPM `Abeta-dev/kmp-spm` `0.11.0`: `AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`, plus macOS Cocoa `launchMacOsSduiWindow`).
   - `web/README.md` (COOP/COEP headers for Room 3 `wasmJs` OPFS Web Worker SQLite persistence).
 
 ### All 11 Publishable KMP Modules + BOM + Catalog (`io.github.abeta-dev`; Kotlin package `dev.abeta.kmp.*`)
 
-| Layer | Module | Coordinate (`0.10.1`) | Allowed Internal Deps | Key Responsibilities |
+| Layer | Module | Coordinate (`0.11.0`) | Allowed Internal Deps | Key Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
 | **Catalog** | `dependencyManagement` | `io.github.abeta-dev:dependencies` | *(catalog)* | External (`libs.versions.toml`) & internal (`internal.versions.toml`) Gradle Version Catalogs |
 | **BOM** | `kmp-bom` | `io.github.abeta-dev:bom` | *(platform)* | Java Platform BOM aligning all 11 publishable `io.github.abeta-dev:*` modules (incl. native `-android` `.aar` targets) + `dependencies` (13 Maven Central artifacts total) |
@@ -298,13 +298,13 @@ dependencyResolutionManagement {
         google()
     }
     versionCatalogs {
-        create("abetaKmp") { from("io.github.abeta-dev:dependencies:0.10.1") }
+        create("abetaKmp") { from("io.github.abeta-dev:dependencies:0.11.0") }
     }
 }
 
 // build.gradle.kts (commonMain)
 dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.11.0"))
     implementation("io.github.abeta-dev:core")
     implementation("io.github.abeta-dev:database")        // Optional Room 3 KMP local SQLite DB + DatabaseKeyValueStore
     implementation("io.github.abeta-dev:design-tokens")
@@ -323,7 +323,7 @@ repositories {
     maven("https://dl.cloudsmith.io/public/abeta-dev/kmp/maven/")
 }
 dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1-SNAPSHOT"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.11.0-SNAPSHOT"))
     implementation("io.github.abeta-dev:sdui-layout")
 }
 ```
@@ -333,7 +333,7 @@ Inside this monorepo, `abeta.kmpLocalBuild=true` substitutes `io.github.abeta-de
 ```swift
 // Package.swift — or Xcode -> File -> Add Package Dependencies...
 dependencies: [
-    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.10.1"),
+    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.11.0"),
 ]
 // 4 Products:
 // - iOS/iPadOS 15+: import AbetaSduiSwiftUI (SwiftUI wrapper) or import AbetaSduiKit (binary XCFramework)

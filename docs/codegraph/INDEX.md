@@ -21,24 +21,24 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | KMP Modules (`kmp/*/build.gradle.kts`) | 15 |
 | Go BFF Packages (`bff/{cmd,internal,pkg}`) | 13 |
 | SwiftPM Targets (`kmp/platforms/apple/Sources/*`) | 2 |
-| Kotlin Public Symbols (399 prod files) | 726 |
+| Kotlin Public Symbols (409 prod files) | 774 |
 | Go Exported Symbols (55 prod files) | 643 |
 | Swift Public Symbols (2 prod files) | 26 |
-| **Total Indexed Symbols** | **1395** |
+| **Total Indexed Symbols** | **1443** |
 
 ## KMP Module Dependency Graph
 
 | Layer | Module | Targets | Internal Dependencies | Public Symbols |
 | :--- | :--- | :--- | :--- | ---: |
 | Layer 0 | `analytics` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 14 |
-| Layer 0 | `core` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | — | 217 |
-| Layer 0 | `database` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 25 |
-| Layer 0 | `state` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 58 |
+| Layer 0 | `core` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | — | 252 |
+| Layer 0 | `database` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 27 |
+| Layer 0 | `state` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 62 |
 | Layer 1 | `design-tokens` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | — | 36 |
 | Layer 1 | `sdui-contracts` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | — | 106 |
-| Layer 1 | `ui-atoms` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `design-tokens`, `sdui-contracts` | 88 |
+| Layer 1 | `ui-atoms` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `design-tokens`, `sdui-contracts` | 92 |
 | Layer 2 | `action-engine` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core`, `sdui-contracts` | 36 |
-| Layer 2 | `network` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 32 |
+| Layer 2 | `network` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 35 |
 | Layer 3 | `sample-app` | `jvm` | `action-engine`, `analytics`, `core`, `design-tokens`, `kmp-bom`, `network`, `sdui-contracts`, `sdui-layout`, `state`, `ui-atoms` | 9 |
 | Layer 3 | `sdui-layout` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `design-tokens`, `network`, `sdui-contracts`, `state`, `ui-atoms` | 41 |
 | Layer 3 | `storybook` | `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `design-tokens`, `network`, `sdui-contracts`, `sdui-layout`, `ui-atoms` | 28 |

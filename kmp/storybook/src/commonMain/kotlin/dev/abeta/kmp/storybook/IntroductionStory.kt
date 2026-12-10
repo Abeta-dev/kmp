@@ -51,7 +51,7 @@ fun IntroductionStory() {
                 horizontalArrangement = Arrangement.spacedBy(spacing.space8),
                 verticalArrangement = Arrangement.spacedBy(spacing.space8),
             ) {
-                UiTag(TagAtom(label = "v0.10.1", variant = TagVariant.BRAND))
+                UiTag(TagAtom(label = "v0.11.0", variant = TagVariant.BRAND))
                 UiTag(TagAtom(label = "Kotlin 2.5.0", variant = TagVariant.BRAND))
                 UiTag(TagAtom(label = "Compose 1.13.0", variant = TagVariant.SUCCESS))
                 UiTag(TagAtom(label = "Desktop + Wasm + Mobile", variant = TagVariant.INFO))

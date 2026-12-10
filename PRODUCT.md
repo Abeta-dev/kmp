@@ -26,7 +26,7 @@ A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity**
 
 - **Primary Web Surfaces**: The GitHub Pages developer portal (`docs/site/index.html`), the live Compose Multiplatform WasmJS Storybook (`./storybook/`), and 11 Dokka v2 HTML API reference sites (`./api/<module>/`).
 - **Developer Adoption Flow**: Land on the GitHub Pages portal -> explore live WasmJS Storybook / 7-in-1 Super-App Showcase screenshots -> copy zero-auth Gradle / SwiftPM / Go install snippets -> consult Dokka API docs, `llms.txt` / `llms-full.txt`, or CodeGraph (`docs/codegraph/INDEX.md`).
-- **Build & Distribution Registries**: Maven Central (`io.github.abeta-dev:*:0.10.1`), Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.10.1`), Go Module Proxy (`github.com/abeta-dev/kmp/bff@v0.11.1`), and GitHub Releases (`v0.10.1` Release XCFrameworks + SHA-256 sums).
+- **Build & Distribution Registries**: Maven Central (`io.github.abeta-dev:*:0.11.0`), Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.11.0`), Go Module Proxy (`github.com/abeta-dev/kmp/bff@v0.11.1`), and GitHub Releases (`v0.11.0` Release XCFrameworks + SHA-256 sums).
 
 ## Capabilities and Constraints
 
@@ -39,13 +39,13 @@ A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity**
 
 - **Canonical Brand & Coordinates**: Strictly `Abeta KMP Kit`, `abeta-dev`, `io.github.abeta-dev` (Maven), `github.com/abeta-dev/kmp` (Go & GitHub), `Abeta-dev/kmp-spm` (SwiftPM), and `dev.abeta.kmp` (Kotlin packages).
 - **License**: Apache-2.0 open source, zero-auth public artifact consumption.
-- **Honesty & Verifiability**: Every version number (`v0.10.1` KMP, `bff@v0.11.1` Go), artifact count (`13` Maven Central, `11` Android `.aar`, `4` SwiftPM products, `20` Storybook stories), and capability claim must trace directly to verified repository code and published releases.
+- **Honesty & Verifiability**: Every version number (`v0.11.0` KMP, `bff@v0.11.1` Go), artifact count (`13` Maven Central, `11` Android `.aar`, `4` SwiftPM products, `20` Storybook stories), and capability claim must trace directly to verified repository code and published releases.
 
 ## Evidence on Hand
 
 - **Live Portal & Storybook**: `docs/site/index.html` deployed at `https://abeta-dev.github.io/kmp/` with WasmJS Storybook (`./storybook/`) and 11 Dokka module API sites (`./api/<module>/`).
 - **7-in-1 Super-App Showcase Screenshots**: Real 2x Retina captures under `docs/assets/screenshots/` (published to GitHub Pages under `./assets/screenshots/`): `vertical-fresh-desktop.png` (plus `-768.webp` & `-1280.webp`) and all 7 mobile captures `vertical-{fresh,bites,pulse,mart,spark,trade,pay}-phone.png` (each paired with a `-448.webp` responsive derivative).
-- **Deterministic Documentation, Benchmarks & Symbol Map**: `README.md`, `CHANGELOG.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/flows/*.md`, `docs/patterns/*.md`, `docs/codegraph/INDEX.md` (**1,395** verified symbols), Go micro-benchmarks (`bff/{pkg/sdui/{server,cache},internal/handler}/bench_test.go`), and Compose recomposition/micro-benchmarks (`ComposeRecompositionBenchmarkTest.kt`).
+- **Deterministic Documentation, Benchmarks & Symbol Map**: `README.md`, `CHANGELOG.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/flows/*.md`, `docs/patterns/*.md`, `docs/codegraph/INDEX.md` (**1,443** verified symbols), Go micro-benchmarks (`bff/{pkg/sdui/{server,cache},internal/handler}/bench_test.go`), and Compose recomposition/micro-benchmarks (`ComposeRecompositionBenchmarkTest.kt`).
 - **Absences Not To Fabricate**: No third-party customer logos, user testimonials, external production case studies, or pricing tiers exist in the repository — future work must never invent them, and any performance metrics cited must come strictly from repository-reproducible Go and Compose benchmarks.
 
 ## Product Principles
