@@ -103,6 +103,14 @@ val sessionStore = PersistentSessionStore(store = sessionKv)
 // Pass screenKv into createSduiKoinModule(..., cacheStore = screenKv) or CachedScreenRepository(...)
 ```
 
+### Hybrid Lexical (FTS5) + Vector Search (`HybridRrfScorer`)
+
+Starting in **`v0.11.0`**, `io.github.abeta-dev:database` also exports pure-KMP hybrid retrieval helpers under `dev.abeta.kmp.database.search`:
+
+- **`HybridRrfScorer.sanitizeFtsQuery(raw)`**: strips FTS5 syntax-breaking punctuation while keeping Unicode alphanumeric terms and neutralizing standalone uppercase FTS5 operators (`AND`, `OR`, `NOT`, `NEAR`).
+- **`HybridRrfScorer.cosineSimilarity(a, b)`**: computes bounded `[-1.0, 1.0]` cosine similarity across dense embedding vectors with safe `0.0` handling for empty, mismatched, zero-magnitude, or non-finite inputs.
+- **`HybridRrfScorer.fuseReciprocalRank(lexicalIds, vectorIds, k, lexicalWeight, vectorWeight, limit)`**: merges ranked FTS5 and vector candidates into deterministic `ScoredHit` results (`score = lexicalWeight / (k + lexicalRank) + vectorWeight / (k + vectorRank)`).
+
 ---
 
 ## 4. Schema Export & Safe Migrations

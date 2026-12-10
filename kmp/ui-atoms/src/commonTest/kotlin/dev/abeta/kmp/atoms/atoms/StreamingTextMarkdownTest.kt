@@ -56,4 +56,12 @@ class StreamingTextMarkdownTest {
         assertEquals("bold", multiline.text.substring(span.start, span.end))
         assertEquals(FontWeight.Bold, span.item.fontWeight)
     }
+
+    @Test
+    fun parsesLargeAdversarialUnclosedMarkersInLinearTime() {
+        val adversarial = (1..2_000).joinToString(separator = "\n") { "Line $it **unclosed and *also unclosed" }
+        val parsed = parseSafeInlineMarkdown(adversarial)
+        assertEquals(adversarial, parsed.text)
+        assertTrue(parsed.spanStyles.isEmpty())
+    }
 }

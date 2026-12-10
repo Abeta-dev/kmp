@@ -236,7 +236,7 @@ public final class dev/abeta/kmp/atoms/atoms/UiTextKt {
 }
 
 public final class dev/abeta/kmp/atoms/atoms/UiUndoToastKt {
-	public static final fun UiUndoToast (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun UiUndoToast (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class dev/abeta/kmp/atoms/modifiers/LayoutConfigModifierKt {

@@ -37,23 +37,26 @@ object SecretScrubber {
     private val CVV_REGEX =
         Regex(
             "(?i)\\b((?:cvv|cvc)\\b(?:\\s+(?:is|code|number|no\\.?))?" +
-                "\\s*(?:[:=\\-#]|\\bis\\b)?\\s*)(\\d{3,8})\\b(?![-/]\\d)",
+                "\\s*(?:[:=\\-#]|\\bis\\b)?\\s*)(\\d{3,8})\\b(?![-/.,]\\d)",
         )
 
     private val DIRECT_OTP_AFTER_KEYWORD_REGEX =
         Regex(
             "(?i)\\b($OTP_KEYWORDS\\b(?:\\s+(?:is|code|number|no\\.?))?" +
-                "\\s*(?:[:=\\-#]|\\bis\\b)?\\s*)(\\d{4,8})\\b(?![-/]\\d)",
+                "\\s*(?:[:=\\-#]|\\bis\\b)?\\s*)(\\d{4,8})\\b(?![-/.,]\\d)",
         )
 
     private val CLAUSE_OTP_AFTER_KEYWORD_REGEX =
         Regex(
             "(?i)\\b($OTP_KEYWORDS\\b(?:[^.\\n\\[\\]]|\\.(?=\\s*\\d)){1,80}?" +
-                "\\b(?:is|:)\\s+)(\\d{4,8})\\b(?![-/]\\d)",
+                "(?:\\bis\\b|[:=])\\s*)(\\d{4,8})\\b(?![-/.,]\\d)",
         )
 
     private val OTP_BEFORE_KEYWORD_REGEX =
         Regex("(?i)(^|[\\s(\\[\"'])(\\d{4,8})(\\s+(?:is\\s+(?:your|the|a)\\s+)?$OTP_KEYWORDS\\b)")
+
+    private val CURRENCY_PREFIX_REGEX =
+        Regex("(?i)(?:₹|\\$|€|£|\\b(?:rs\\.?|inr|usd|eur|gbp))\\s*$")
 
     /**
      * Redacts Google `G-XXXXXX` codes, context-anchored 4–8 digit OTP/MPIN/CVV/passcode/verification
@@ -119,8 +122,13 @@ object SecretScrubber {
         var count = 0
         val replaced =
             regex.replace(input) { match ->
-                count++
-                "${match.groupValues[1]}$REDACTED_PLACEHOLDER"
+                val prefix = match.groupValues[1]
+                if (CURRENCY_PREFIX_REGEX.containsMatchIn(prefix)) {
+                    match.value
+                } else {
+                    count++
+                    "$prefix$REDACTED_PLACEHOLDER"
+                }
             }
         return ScrubResult(text = replaced, redactedCount = count)
     }

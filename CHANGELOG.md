@@ -19,12 +19,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added `OnDeviceAiPorts` (`dev.abeta.kmp.core.ai`): `AiRouteTier`, `InferenceChunk`, `TextInferenceRequest`, `StreamingTextInferencePort`, `ModelArtifactSpec`, `ModelOtaPolicy`, `ModelOtaPreflightResult`, `ModelOtaPreflightEvaluator`, `ExtractedMediaPayload`, and `OcrAndMediaExtractionPort`.
   - Added `CompanionMediaPorts` (`dev.abeta.kmp.core.platform`): `CameraCapturePort`, `DocumentScannerPort`, `BackgroundAudioRecorderPort`, `GeofenceMonitorPort`, and `LanPeerDiscoveryPort` with `@Serializable` request/result models and safe `Unavailable*` defaults.
 - **Pure-Kotlin HMAC-SHA256 Signing & Route Failover (`kmp/network` — `dev.abeta.kmp.network.auth`)**:
-  - Added pure-Kotlin FIPS 180-4 SHA-256 & RFC 2104 HMAC-SHA256 `HmacRequestSigner` (`sha256Hex`, `hmacSha256Hex`, canonical `signRequest`, `constantTimeEquals`) running identically across Android, JVM, iOS, macOS, watchOS, and WasmJS with zero platform crypto imports.
-  - Added `RouteCandidate` and `RouteFailoverResolver.resolveFirstHealthy` for priority-ordered endpoint failover.
+  - Added pure-Kotlin FIPS 180-4 SHA-256 & RFC 2104 HMAC-SHA256 `HmacRequestSigner` (`sha256Hex`, `hmacSha256Hex`, canonical `signRequest`, `verifyRequest`, `constantTimeEquals`) running identically across Android, JVM, iOS, macOS, watchOS, and WasmJS with zero platform crypto imports and 1:1 wire parity with `go-libs/hmacauth`.
+  - Added `RouteCandidate` and `RouteFailoverResolver.resolveFirstHealthy` for priority-ordered endpoint failover with proper `CancellationException` propagation.
 - **Hybrid Lexical + Vector Search Utilities (`kmp/database` — `dev.abeta.kmp.database.search`)**:
   - Added `ScoredHit` and `HybridRrfScorer` (`cosineSimilarity`, FTS5 `sanitizeFtsQuery`, and weighted `fuseReciprocalRank`).
-- **New Stateless Compose Atoms (`kmp/ui-atoms` — `dev.abeta.kmp.atoms.atoms`)**:
-  - Added `UiUndoToast`, `UiInlineExpandableCard`, and `UiStreamingText` (with linear-time `parseSafeInlineMarkdown` helper) built strictly on `ThemeTokens` with accessible touch targets and reduced-motion support.
+- **New Stateless Compose Atoms (`kmp/ui-atoms` — `dev.abeta.kmp.atoms.atoms`, 34 UI atoms total) & Storybook Showcases (`kmp/storybook`)**:
+  - Added `UiUndoToast` (polite live-region semantics, WCAG AA inverse container contrast across all 6 theme presets/polarities, localizable dismiss label), `UiInlineExpandableCard` (`mergeDescendants` + `stateDescription` + `onClickLabel` accessibility), and `UiStreamingText` (with provably linear-time `O(N)` per-line `parseSafeInlineMarkdown` and polite live-region streaming indicator) built strictly on `ThemeTokens` with accessible touch targets and reduced-motion support.
+  - Added interactive Storybook specimens (`PrimitivesV11StorySections.kt` inside `ExtendedAtomTelemetryStory.kt`) and `StorybookComposeTest` coverage for all 3 new `v0.11.0` atoms.
 
 ---
 

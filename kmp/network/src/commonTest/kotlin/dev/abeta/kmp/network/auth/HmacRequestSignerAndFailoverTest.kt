@@ -1,8 +1,10 @@
 package dev.abeta.kmp.network.auth
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -23,6 +25,16 @@ class HmacRequestSignerAndFailoverTest {
             HmacRequestSigner.sha256Hex(
                 "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".encodeToByteArray(),
             ),
+        )
+        // 55-byte single-block boundary (55 + 1 + 8 = 64 bytes)
+        assertEquals(
+            "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
+            HmacRequestSigner.sha256Hex("a".repeat(55).encodeToByteArray()),
+        )
+        // 64-byte full-block boundary (spills padding into second 64-byte block)
+        assertEquals(
+            "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
+            HmacRequestSigner.sha256Hex("a".repeat(64).encodeToByteArray()),
         )
     }
 
@@ -86,6 +98,77 @@ class HmacRequestSignerAndFailoverTest {
         assertFalse(HmacRequestSigner.constantTimeEquals(expected, expected + "a"))
         assertTrue(HmacRequestSigner.constantTimeEquals("", ""))
     }
+
+    @Test
+    fun verifyRequestValidatesCanonicalSignaturesAndRejectsInvalidInputs() {
+        val secret = "super-secret-signing-key"
+        val body = """{"delta":true}""".encodeToByteArray()
+        val signed =
+            HmacRequestSigner.signRequest(
+                secret = secret,
+                method = "post",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "nonce-123",
+                body = body,
+            )
+
+        assertTrue(
+            HmacRequestSigner.verifyRequest(
+                secret = secret,
+                method = " POST ",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "nonce-123",
+                body = body,
+                providedSignatureHex = signed.uppercase(),
+            ),
+        )
+        assertFalse(
+            HmacRequestSigner.verifyRequest(
+                secret = "",
+                method = "POST",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "nonce-123",
+                body = body,
+                providedSignatureHex = signed,
+            ),
+        )
+        assertFalse(
+            HmacRequestSigner.verifyRequest(
+                secret = secret,
+                method = "POST",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "nonce-123",
+                body = """{"delta":false}""".encodeToByteArray(),
+                providedSignatureHex = signed,
+            ),
+        )
+        assertFalse(
+            HmacRequestSigner.verifyRequest(
+                secret = secret,
+                method = "POST",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "nonce-123",
+                body = body,
+                providedSignatureHex = "not-valid-hex",
+            ),
+        )
+    }
+
+    @Test
+    fun routeFailoverResolverRethrowsCancellationException() =
+        runTest {
+            val candidates = listOf(RouteCandidate(label = "lan", baseUrl = "https://192.168.1.50", priority = 1))
+            assertFailsWith<CancellationException> {
+                RouteFailoverResolver.resolveFirstHealthy(candidates) {
+                    throw CancellationException("caller cancelled")
+                }
+            }
+        }
 
     @Test
     fun routeFailoverResolverProbesInAscendingPriorityAndStopsAtFirstHealthy() =

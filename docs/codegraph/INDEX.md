@@ -21,7 +21,7 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | KMP Modules (`kmp/*/build.gradle.kts`) | 15 |
 | Go BFF Packages (`bff/{cmd,internal,pkg}`) | 13 |
 | SwiftPM Targets (`kmp/platforms/apple/Sources/*`) | 2 |
-| Kotlin Public Symbols (409 prod files) | 774 |
+| Kotlin Public Symbols (410 prod files) | 774 |
 | Go Exported Symbols (55 prod files) | 643 |
 | Swift Public Symbols (2 prod files) | 26 |
 | **Total Indexed Symbols** | **1443** |

@@ -87,8 +87,10 @@ object BidirectionalLwwSyncEngine {
 
         val outgoing =
             merged.values
-                .filter { record -> record.updatedAtMs > sinceCursorMs && record.originDeviceId != deviceId }
-                .sortedWith(compareBy<SyncEntityEnvelope>({ it.updatedAtMs }, { it.syncId }))
+                .filter { record ->
+                    val isEcho = deviceId.isNotBlank() && record.originDeviceId == deviceId
+                    record.updatedAtMs > sinceCursorMs && !isEcho
+                }.sortedWith(compareBy<SyncEntityEnvelope>({ it.updatedAtMs }, { it.syncId }))
 
         val maxUpdatedMs = merged.values.maxOfOrNull { it.updatedAtMs } ?: sinceCursorMs
         val nextCursorMs = maxOf(sinceCursorMs, maxUpdatedMs)

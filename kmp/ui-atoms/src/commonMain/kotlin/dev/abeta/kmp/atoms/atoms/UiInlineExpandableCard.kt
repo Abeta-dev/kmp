@@ -25,14 +25,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import dev.abeta.kmp.atoms.modifiers.LocalUiHapticFeedback
@@ -64,7 +65,7 @@ fun UiInlineExpandableCard(
     val cornerRadius = ThemeTokens.cornerRadius
     val strokeWidth = ThemeTokens.strokeWidth
     val motion = ThemeTokens.motion
-    val shape = RoundedCornerShape(cornerRadius.md)
+    val shape = remember(cornerRadius.md) { RoundedCornerShape(cornerRadius.md) }
 
     Column(
         modifier =
@@ -128,9 +129,12 @@ private fun UiExpandableCardHeader(
                 .defaultMinSize(minHeight = sizing.minTouchTarget)
                 .minimumInteractiveComponentSize()
                 .testTag("expandable_card_header")
-                .semantics {
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title"
-                }.clickable(role = Role.Button) {
+                .semantics(mergeDescendants = true) {
+                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                }.clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Collapse $title" else "Expand $title",
+                ) {
                     haptic(UiHapticKind.CLICK)
                     onToggle()
                 }.padding(horizontal = spacing.space16, vertical = spacing.space12),

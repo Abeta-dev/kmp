@@ -74,6 +74,20 @@ class SecretScrubberTest {
     }
 
     @Test
+    fun scrubsClauseOtpAfterParentheticalColonAndEqualsWhileProtectingCurrency() {
+        val text =
+            "OTP (login) : 123456 and verification code (SMS) = 482910. " +
+                "PIN is ₹1,500.00 and OTP is $49.99."
+        val result = SecretScrubber.scrubOtpsAndSecrets(text)
+
+        assertFalse(result.text.contains("123456"))
+        assertFalse(result.text.contains("482910"))
+        assertTrue(result.text.contains("₹1,500.00"))
+        assertTrue(result.text.contains("\$49.99"))
+        assertEquals(2, result.redactedCount)
+    }
+
+    @Test
     fun handlesEmptyInputSafely() {
         val result = SecretScrubber.scrubOtpsAndSecrets("")
         assertEquals("", result.text)

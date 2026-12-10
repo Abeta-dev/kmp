@@ -280,6 +280,28 @@ class BidirectionalLwwSyncEngineTest {
     }
 
     @Test
+    fun mergeDoesNotSuppressDefaultOriginRecordsWhenDeviceIdIsBlank() {
+        val record =
+            SyncEntityEnvelope(
+                syncId = "anon-1",
+                entityType = "note",
+                payloadJson = """{"title":"local"}""",
+                updatedAtMs = 2_000L,
+                originDeviceId = "",
+            )
+
+        val result =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf(record.syncId to record),
+                incoming = emptyList(),
+                deviceId = "",
+                sinceCursorMs = 1_000L,
+            )
+
+        assertEquals(listOf(record), result.outgoing)
+    }
+
+    @Test
     fun pruneTombstonesRemovesOnlyDeletedRecordsStrictlyOlderThanCutoff() {
         val oldLive =
             SyncEntityEnvelope(

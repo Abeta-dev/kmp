@@ -132,10 +132,10 @@ object StoryCatalog {
                 id = STORY_FEEDBACK_TELEMETRY,
                 title = "Badges, Alerts & Telemetry",
                 category = StoryCategory.ATOMS,
-                subtitle = "UiBadge, UiAlertBanner, UiStatTile, UiCountdown & UiRollingCounter",
+                subtitle = "UiBadge, UiAlertBanner, UiStatTile, UiCountdown, UiRollingCounter, UiUndoToast & More",
                 description =
-                    "Notification badges, semantic alert banners, KPI trend tiles, " +
-                        "live urgency countdowns, and rolling odometer counters.",
+                    "Notification badges, alert banners, KPI trend tiles, countdowns, rolling counters, " +
+                        "undo toasts, expandable cards, and streaming inline Markdown text.",
             ),
             StoryEntry(
                 id = STORY_SNIPPETS,

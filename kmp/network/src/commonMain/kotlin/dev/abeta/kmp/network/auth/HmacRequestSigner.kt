@@ -151,6 +151,44 @@ object HmacRequestSigner {
     }
 
     /**
+     * Verifies [providedSignatureHex] against the canonical HMAC-SHA256 signature for the request
+     * using [constantTimeEquals].
+     *
+     * Empty secrets, blank signatures, and malformed non-64-character hex inputs always return `false`.
+     */
+    @Suppress("LongParameterList")
+    fun verifyRequest(
+        secret: String,
+        method: String,
+        path: String,
+        timestamp: String,
+        nonce: String,
+        body: ByteArray,
+        providedSignatureHex: String,
+    ): Boolean {
+        val normalized = providedSignatureHex.trim().lowercase()
+        val expectedHexLength = DIGEST_SIZE_BYTES * 2
+        val isValidInput =
+            secret.isNotEmpty() &&
+                normalized.length == expectedHexLength &&
+                normalized.all { it in '0'..'9' || it in 'a'..'f' }
+        return if (!isValidInput) {
+            false
+        } else {
+            val expected =
+                signRequest(
+                    secret = secret,
+                    method = method,
+                    path = path,
+                    timestamp = timestamp,
+                    nonce = nonce,
+                    body = body,
+                )
+            constantTimeEquals(expected, normalized)
+        }
+    }
+
+    /**
      * Compares two strings in constant time over their UTF-8 byte representations to avoid
      * timing side channels when verifying MAC signatures.
      */

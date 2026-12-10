@@ -4,6 +4,7 @@ public final class dev/abeta/kmp/network/auth/HmacRequestSigner {
 	public final fun hmacSha256Hex ([B[B)Ljava/lang/String;
 	public final fun sha256Hex ([B)Ljava/lang/String;
 	public final fun signRequest (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)Ljava/lang/String;
+	public final fun verifyRequest (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;)Z
 }
 
 public final class dev/abeta/kmp/network/auth/RouteCandidate {

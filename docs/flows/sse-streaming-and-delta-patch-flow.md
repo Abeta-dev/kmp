@@ -108,6 +108,8 @@ Active streams are cancelled automatically on:
 - Terminal `SnippetDeltaPatch(done = true)` or HTTP `204 No Content`,
 - Explicit `LayoutController.stopStream()`, or cancellation of the owning `CoroutineScope` / `SduiLayoutViewModel.onCleared()`.
 
+- **On-Device & Multi-Tier Streaming Text (`v0.11.0`)**: For incremental LLM / AI text responses outside SDUI `SnippetDeltaPatch` streams, `StreamingTextInferencePort` (`kmp/core/.../ai/OnDeviceAiPorts.kt`, emitting `Flow<InferenceChunk>` across `AiRouteTier.{ON_DEVICE_ZERO_COST, LAN_BRIDGE, CLOUD_BYOK}` after `ModelOtaPreflightEvaluator` hardware/Wi-Fi/battery/thermal checks) pairs directly with stateless `UiStreamingText` (`kmp/ui-atoms/.../atoms/UiStreamingText.kt`) and its linear-time `parseSafeInlineMarkdown` parser (preserving unclosed `**` / `*` markers literally during live token streaming with polite live-region accessibility).
+
 ## `SnippetDeltaOp` Wire Reference
 
 | Wire `op` | Required Fields | Mutation Semantics |

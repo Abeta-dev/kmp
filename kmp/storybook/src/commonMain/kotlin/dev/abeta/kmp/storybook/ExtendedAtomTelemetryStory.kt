@@ -57,7 +57,8 @@ private const val COUNTER_LARGE_STEP_CENTS = 1240
 
 /**
  * Interactive story showcasing [UiBadge], [UiAlertBanner], [UiStatTile], [UiCountdown],
- * and [UiRollingCounter] with live `SduiJson` wire inspection.
+ * [UiRollingCounter], `UiUndoToast`, `UiInlineExpandableCard`, and `UiStreamingText`
+ * with live `SduiJson` wire inspection.
  */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
@@ -94,6 +95,7 @@ fun ExtendedAtomTelemetryStory(onAction: (ActionRef) -> Unit) {
             onAction = onAction,
         )
         RollingCounterSpecimenCard()
+        PrimitivesV11StorySections(onAction = onAction)
         val countdownJson =
             remember(countdownAtom) {
                 SduiJson.encodeToString(CountdownAtom.serializer(), countdownAtom)
