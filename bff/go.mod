@@ -3,7 +3,7 @@ module github.com/abeta-dev/kmp/bff
 go 1.26.0
 
 require (
-	github.com/abeta-dev/go-libs v0.7.0
+	github.com/abeta-dev/go-libs v0.7.1
 	github.com/andybalholm/brotli v1.3.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-jwt/jwt/v5 v5.4.0

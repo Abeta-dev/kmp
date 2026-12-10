@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [bff/v0.11.1] - 2026-12-10
+
+> KMP Kit remains at **`v0.10.1`** (already live on Maven Central & SwiftPM `Abeta-dev/kmp-spm`).
+
+### Changed
+
+- **Go BFF Companion Dependency Upgrade (`bff/go.mod`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.7.0` → **`v0.7.1`** for full alignment across the Abeta Go ecosystem (`go-libs v0.7.1`, `layout-engine v0.5.0`, `sdui-bff v0.5.0`).
+- **Release Workflow & Ecosystem Sync**:
+  - Serialized `publish-apple-xcframeworks` after `publish-maven` in `.github/workflows/release.yml` so concurrent macOS jobs cannot starve on GitHub's macOS runner queue during `v*` releases.
+  - Updated sibling GHCR container references (`layout-engine:0.5.0`, `sdui-bff:0.5.0`) and `bff@v0.11.1` across docs, portal, and `llms*.txt`, and enhanced `scripts/check_docs_and_llms_freshness.py` to support independent `## [bff/vX.Y.Z]` changelog releases.
+
+---
+
 ## [0.10.1] - 2026-12-10
 
 > Go BFF remains at **`bff@v0.11.0`** (already published on `proxy.golang.org` and GitHub Releases; zero breaking wire changes).

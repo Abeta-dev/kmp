@@ -26,7 +26,7 @@ verification_command: "(cd kmp && ./gradlew :sdui-contracts:spotlessCheck :sdui-
 
 ## Non-Negotiable Architecture & Review Gates
 1. **Pure Wire Data Only**: ZERO Compose imports, ZERO `core` imports, ZERO action handlers, ZERO network clients. Every class is immutable `@Serializable` data.
-2. **1:1 Go BFF Wire Parity**: EVERY field, `@SerialName` (`snake_case`), enum literal, and snippet type MUST match `bff/pkg/sdui/*` (`bff@v0.11.0`) 1:1 and pass all **11** golden fixtures in `bff/testdata/golden/{home_screen,form_screen,action_batch,containers_screen,store_home,interactive_screen,nudges_and_composed_screen,extended_atoms_screen,express_molecules_and_analytics_screen,streaming_and_versioned_screen,spatial_custom_and_graph_screen}.json`.
+2. **1:1 Go BFF Wire Parity**: EVERY field, `@SerialName` (`snake_case`), enum literal, and snippet type MUST match `bff/pkg/sdui/*` (`bff@v0.11.1`) 1:1 and pass all **11** golden fixtures in `bff/testdata/golden/{home_screen,form_screen,action_batch,containers_screen,store_home,interactive_screen,nudges_and_composed_screen,extended_atoms_screen,express_molecules_and_analytics_screen,streaming_and_versioned_screen,spatial_custom_and_graph_screen}.json`.
 3. **Backward Compatibility**: New fields MUST have safe default values (`null`, `emptyList()`, `false`) so older servers and golden fixtures deserialize without error (`SduiJson` with `ignoreUnknownKeys = true`).
 4. **SOLID & KISS**: Keep contract files partitioned by responsibility (atoms, snippets, adaptive, motion, enums, actions ref).
 5. **Lint & ABI**: Pass Spotless, Detekt, BCV `apiCheck` (`kmp/sdui-contracts/api/jvm/sdui-contracts.api`), and `ContractsSerializationTest`.

@@ -1,6 +1,6 @@
 # Open Package Hosting & Release Publishing Guide
 
-`abeta-dev/kmp` distributes all **13 Gradle artifacts** (**11 KMP library modules** including Room 3 `database` & native `*-android` `.aar` targets + `bom` + `dependencies` at **`0.10.1`**), **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI` via `Abeta-dev/kmp-spm` **`0.10.1`**), and the **Go 1.26.0 SDUI BFF module (`bff@v0.11.0`)** through **100% free, open-to-download registries** — with **zero consumer authentication tokens required**.
+`abeta-dev/kmp` distributes all **13 Gradle artifacts** (**11 KMP library modules** including Room 3 `database` & native `*-android` `.aar` targets + `bom` + `dependencies` at **`0.10.1`**), **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI` via `Abeta-dev/kmp-spm` **`0.10.1`**), and the **Go 1.26.0 SDUI BFF module (`bff@v0.11.1`)** through **100% free, open-to-download registries** — with **zero consumer authentication tokens required**.
 
 ---
 
@@ -11,7 +11,7 @@
 | **Maven Central** (`central.sonatype.com`) | **Free forever (OSS)** | **No** (`mavenCentral()`) | All **11 KMP modules** (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion`) across native **`android` `.aar`** (`*-android`, `compileSdk = 37.2`, `minSdk = 24`), `jvm`, `ios*`, `macosArm64`, `watchos*`, `wasmJs` + `bom` + `dependencies` (**13 Gradle modules**) | [release.yml](../.github/workflows/release.yml) (`v*` tags on `macos-latest`, requires repo variable `ENABLE_MAVEN_CENTRAL=true`) |
 | **Cloudsmith Open Source** (`cloudsmith.com/open-source`) | **Free OSS tier** | **No** (`dl.cloudsmith.io/public/...`) | JFrog-style universal Maven registry — stable mirrors & automated `main` `-SNAPSHOT` builds | [release.yml](../.github/workflows/release.yml) & [snapshot-publish.yml](../.github/workflows/snapshot-publish.yml) |
 | **Apple SwiftPM (Direct Git URL + GitHub Releases)** | **Free** | **No** | 4 SwiftPM products: `AbetaSduiKit` (iOS 15+ XCFramework), `AbetaWatchKit` (watchOS 9+ XCFramework), `AbetaSduiSwiftUI` (iOS SwiftUI wrapper), `AbetaWatchSwiftUI` (watchOS SwiftUI renderer), plus `SHA256SUMS.txt` & generated `Package.swift` mirrored to `Abeta-dev/kmp-spm` | [release.yml](../.github/workflows/release.yml) + [package_xcframeworks.sh](../scripts/package_xcframeworks.sh) + [verify_spm_package.sh](../scripts/verify_spm_package.sh) |
-| **Go Module Proxy** (`proxy.golang.org`) | **Free (automatic)** | **No** | `github.com/abeta-dev/kmp/bff` (`bff@v0.11.0` — 8 `pkg/sdui/*` packages) | [release.yml](../.github/workflows/release.yml) (`bff/v*` tags) |
+| **Go Module Proxy** (`proxy.golang.org`) | **Free (automatic)** | **No** | `github.com/abeta-dev/kmp/bff` (`bff@v0.11.1` — 8 `pkg/sdui/*` packages) | [release.yml](../.github/workflows/release.yml) (`bff/v*` tags) |
 | **Custom Maven2 Mirror** (GitLab Package Registry / Reposilite) | **Free** | **No** (for public repos) | Optional mirror via `CUSTOM_MAVEN_URL` | [release.yml](../.github/workflows/release.yml) |
 
 > **Why GitHub Packages is opt-in only & why JitPack is not used:**
@@ -113,7 +113,7 @@ dependencies: [
 ### D. Go 1.26.0 SDUI BFF — `proxy.golang.org`
 
 ```bash
-go get github.com/abeta-dev/kmp/bff@v0.11.0
+go get github.com/abeta-dev/kmp/bff@v0.11.1
 ```
 
 ---
@@ -273,13 +273,13 @@ No secrets, tokens, or account registration are needed for Go consumers:
 
 1. Tag the Go BFF module under its subdirectory tag prefix `bff/`:
    ```bash
-   git tag -a bff/v0.11.0 -m "Release Go SDUI BFF v0.11.0"
-   git push origin bff/v0.11.0
+   git tag -a bff/v0.11.1 -m "Release Go SDUI BFF v0.11.1"
+   git push origin bff/v0.11.1
    ```
-2. [release.yml](../.github/workflows/release.yml) verifies `gofmt`, `go vet ./...`, and `go test -race -cover ./...`, creates the GitHub Release, and automatically warms `https://proxy.golang.org/github.com/abeta-dev/kmp/bff/@v/v0.11.0.info`.
+2. [release.yml](../.github/workflows/release.yml) verifies `gofmt`, `go vet ./...`, and `go test -race -cover ./...`, creates the GitHub Release, and automatically warms `https://proxy.golang.org/github.com/abeta-dev/kmp/bff/@v/v0.11.1.info`.
 3. Any Go developer worldwide can immediately install it with:
    ```bash
-   go get github.com/abeta-dev/kmp/bff@v0.11.0
+   go get github.com/abeta-dev/kmp/bff@v0.11.1
    ```
 
 ---
@@ -332,8 +332,8 @@ git tag -a v0.10.1 -m "Release v0.10.1"
 git push origin v0.10.1
 
 # 2. Cut a Go BFF module release (GitHub Release + automatic proxy.golang.org indexing)
-git tag -a bff/v0.11.0 -m "Release Go SDUI BFF v0.11.0"
-git push origin bff/v0.11.0
+git tag -a bff/v0.11.1 -m "Release Go SDUI BFF v0.11.1"
+git push origin bff/v0.11.1
 ```
 
 You can also trigger `Release` or `Snapshot Publish (Cloudsmith Open Source)` manually via **GitHub Actions -> Run workflow** (`workflow_dispatch`) to target a specific registry (`maven-central`, `cloudsmith`, `github-packages`, `xcframeworks-only`) or override the version.

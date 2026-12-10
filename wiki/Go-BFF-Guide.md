@@ -1,6 +1,6 @@
 # Go BFF Guide
 
-The `bff/` service is a **Go 1.26.0** Server-Driven UI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.11.0`, `./cmd/bff`) built with **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.7.0`**.
+The `bff/` service is a **Go 1.26.0** Server-Driven UI Backend-for-Frontend (`github.com/abeta-dev/kmp/bff@v0.11.1`, `./cmd/bff`) built with **Clean Architecture**, **Gin `v1.12.0`**, and **`github.com/abeta-dev/go-libs@v0.7.1`**.
 
 ---
 
@@ -13,7 +13,7 @@ bff/
 ├── internal/usecase/    # ScreenService, ActionService, CatalogService, AnalyticsService, stream delta builders
 ├── internal/handler/    # Gin router (router.go), SSE stream handler (stream.go), pkg/sdui/server middleware wiring, OpenAPI 3.1/Scalar (openapi.go)
 ├── internal/infra/      # InMemoryScreenRepository (12 built-in screens), DefaultActionExecutor (18 actions), StaticTokenCatalogProvider, InMemoryAnalyticsStore, 11 golden tests
-├── pkg/sdui/            # 8 exportable packages (bff@v0.11.0): actions (18 types), analytics, atoms (29 wire atoms incl. MediaPagerAtom & CountdownAtom.ExpiresAtEpochMs + 7 loops), cache (UpstreamCachedScreenRepository), molecules, server (fail-closed CORS, private/no-cache ETag, pooled Compression, per-router JWT, HTTPUpstreamFetcher, StreamProvider), snippets (23 types incl. composed_block w/ 36 ComposedNodeKinds, custom_slot, graph_canvas, 6 SnippetDeltaOps), theming
+├── pkg/sdui/            # 8 exportable packages (bff@v0.11.1): actions (18 types), analytics, atoms (29 wire atoms incl. MediaPagerAtom & CountdownAtom.ExpiresAtEpochMs + 7 loops), cache (UpstreamCachedScreenRepository), molecules, server (fail-closed CORS, private/no-cache ETag, pooled Compression, per-router JWT, HTTPUpstreamFetcher, StreamProvider), snippets (23 types incl. composed_block w/ 36 ComposedNodeKinds, custom_slot, graph_canvas, 6 SnippetDeltaOps), theming
 └── testdata/golden/     # 11 fixtures: home_screen.json, form_screen.json, action_batch.json, containers_screen.json, store_home.json, interactive_screen.json, nudges_and_composed_screen.json, extended_atoms_screen.json, express_molecules_and_analytics_screen.json, streaming_and_versioned_screen.json, spatial_custom_and_graph_screen.json
 ```
 

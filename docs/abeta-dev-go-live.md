@@ -35,5 +35,5 @@ Everything required for Maven Central signing and upload is already configured i
 | Subdomain | Target | Setup |
 | :--- | :--- | :--- |
 | `docs.abeta.dev` (or `kmp.abeta.dev`) | GitHub Pages Portal, WasmJS Storybook & Dokka | Add `CNAME` -> `abeta-dev.github.io` and set Custom Domain in `Abeta-dev/kmp` -> Settings -> Pages |
-| `studio.abeta.dev` | `Abeta-dev/layout-engine` (`/studio` + `/llms.txt`) | Deploy via `render.yaml` (or Docker `ghcr.io/abeta-dev/layout-engine:0.4.0`) and bind custom domain |
-| `api.abeta.dev` | `Abeta-dev/sdui-bff` (7 vertical apps + `/docs` + `/llms.txt`) | Deploy via `render.yaml` (or Docker `ghcr.io/abeta-dev/sdui-bff:0.4.0`, `LAYOUT_ENGINE_URL=https://studio.abeta.dev`) and bind custom domain |
+| `studio.abeta.dev` | `Abeta-dev/layout-engine` (`/studio` + `/llms.txt`) | Deploy via `render.yaml` (or Docker `ghcr.io/abeta-dev/layout-engine:0.5.0`) and bind custom domain |
+| `api.abeta.dev` | `Abeta-dev/sdui-bff` (7 vertical apps + `/docs` + `/llms.txt`) | Deploy via `render.yaml` (or Docker `ghcr.io/abeta-dev/sdui-bff:0.5.0`, `LAYOUT_ENGINE_URL=https://studio.abeta.dev`) and bind custom domain |
