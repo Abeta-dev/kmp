@@ -229,7 +229,7 @@ Shared box layout configuration on atoms, snippets, `ToolbarSpec`, and `BottomBa
 | **`QrCodeAtom`** | `id`, `payload`, `label`, `caption`, `size_dp` (default `160`), `layout` | `on_click` (`ActionRef`) |
 | **`MediaPagerAtom`** | `id`, `images` (`ImageAtom[]`), `aspect_ratio`, `height_dp`, `show_indicators`, `auto_advance_ms`, `layout` | `on_page_click` (`ActionRef`) |
 
-> Note: `kmp/ui-atoms` renders all **29 wire atoms** plus `UiSurfaceCard` and `UiRollingCounter`, giving **31 stateless Compose UI atoms** in total (incl. real ISO/IEC 18004 `UiQrCode`, plus `UiCelebrationOverlay`, `UiHapticFeedback.kt`, `MotionModifier.kt`, and `MotionLoopModifiers.kt`).
+> Note: `kmp/ui-atoms` renders all **29 wire atoms** plus `UiSurfaceCard`, `UiRollingCounter`, `UiUndoToast`, `UiInlineExpandableCard`, and `UiStreamingText`, giving **34 stateless Compose UI atoms** in total (incl. real ISO/IEC 18004 `UiQrCode`, plus `UiCelebrationOverlay`, `UiHapticFeedback.kt`, `MotionModifier.kt`, and `MotionLoopModifiers.kt`).
 
 ---
 

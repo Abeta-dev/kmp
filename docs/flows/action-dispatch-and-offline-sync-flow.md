@@ -110,6 +110,11 @@ flowchart LR
 - **`OfflineMutationQueue.flush`** (`kmp/state/.../sync/OfflineMutationQueue.kt`) snapshots pending items under `mutex`, releases `mutex` during network I/O so new user enqueues never block, and persists each completed removal or retry-count increment immediately under `withContext(NonCancellable)` to prevent duplicate replay if the coroutine is cancelled mid-flush.
 - When `LayoutController.observeConnectivity()` observes a transition from `ConnectivityStatus.OFFLINE` to online, it automatically invokes `flushOfflineActions()`, passing `onFollowUpAction = { dispatchAndApply(it, screenGeneration) }` so server-returned follow-up actions (toasts, celebrations, snippet refreshes) apply immediately on reconnect.
 
+### 6. Bidirectional LWW Delta Sync, HMAC Request Signing & Route Failover (`v0.11.0`)
+- **`BidirectionalLwwSyncEngine`** (`kmp/state/.../sync/BidirectionalLwwSyncEngine.kt`) provides pure-KMP deterministic Last-Write-Wins merging (`merge` & `pruneTombstones`) over snake_case `SyncEntityEnvelope` records: higher `updated_at_ms` wins, `deleted == true` tombstones win on exact timestamp ties (preventing zombie resurrection), lexicographically higher `origin_device_id` breaks remaining ties, non-blank `deviceId` echoes are suppressed, and `outgoing` deltas are deterministically ordered by `(updated_at_ms, sync_id)`.
+- **`HmacRequestSigner`** (`kmp/network/.../auth/HmacRequestSigner.kt`) signs and verifies canonical newline-delimited sync/API requests (`METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256_HEX(body)`) with pure-Kotlin FIPS 180-4 SHA-256, RFC 2104 HMAC-SHA256 (`signRequest`, `verifyRequest`), and `constantTimeEquals` matching `go-libs/hmacauth` 1:1.
+- **`RouteFailoverResolver`** (`kmp/network/.../auth/RouteFailoverResolver.kt`) probes `RouteCandidate` endpoints in ascending `priority` order (e.g., LAN → Tailscale/VPN → cloud relay), catching non-cancellation probe failures while rethrowing `CancellationException`.
+
 ## Failure, Security & Retry Guarantees
 
 | Condition | Exact Runtime Behavior | Owning Symbol |

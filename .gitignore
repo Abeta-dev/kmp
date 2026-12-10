@@ -44,3 +44,9 @@ __pycache__/
 .impeccable/questions/
 .impeccable/mocks/
 .impeccable/review/
+
+# Graphify local knowledge graph artifacts (regenerated locally; CodeGraph lives in docs/codegraph/)
+graphify-out/
+*.graphify*
+.graphify_root
+

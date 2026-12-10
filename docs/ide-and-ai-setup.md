@@ -44,7 +44,7 @@ AGENTS.md → Architecture Docs (docs/architecture.md) → Flow Docs (docs/flows
    - Default (`kmp/gradle.properties`): `abeta.kmpLocalBuild=true` substitutes `io.github.abeta-dev:*` with local `:module` projects for instant refactoring and navigation.
    - External BOM verification: run Gradle with `-Pabeta.kmpLocalBuild=false`.
 5. **Android & Wear OS App Integration**:
-   - All **11 publishable KMP modules** ship native `-android` `.aar` artifacts via `com.android.kotlin.multiplatform.library` `9.5.3` (`compileSdk = 37.2`, `minSdk = 24`, aligned by `io.github.abeta-dev:bom:0.10.1`). Ensure Android SDK 37.2 (`ANDROID_HOME`) is installed when building the KMP workspace locally.
+   - All **11 publishable KMP modules** ship native `-android` `.aar` artifacts via `com.android.kotlin.multiplatform.library` `9.5.3` (`compileSdk = 37.2`, `minSdk = 24`, aligned by `io.github.abeta-dev:bom:0.11.0`). Ensure Android SDK 37.2 (`ANDROID_HOME`) is installed when building the KMP workspace locally.
    - Call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately; optional host templates live under [`kmp/platforms/android/`](../kmp/platforms/android/) (`AndroidPlatformBridgeFactory.kt`, `AbetaAndroidHostActivity.kt`, `AndroidDatabaseFactory.kt`) and [`kmp/platforms/wearos/`](../kmp/platforms/wearos/) (`WearCompanionHostActivity.kt`, `WearSduiRenderer.kt`).
 6. **Xcode / Apple Targets (macOS)**:
    - Assemble Apple frameworks sequentially to prevent Kotlin/Native LTO heap exhaustion:
@@ -60,10 +60,10 @@ AGENTS.md → Architecture Docs (docs/architecture.md) → Flow Docs (docs/flows
 | Skill | Purpose |
 | :--- | :--- |
 | [abeta-kmp-kit](../skills/abeta-kmp-kit/SKILL.md) | Monorepo umbrella router across all 11 publishable KMP modules & Go BFF |
-| [abeta-kmp-usage](../skills/abeta-kmp-usage/SKILL.md) | Consuming via `io.github.abeta-dev:bom:0.10.1` + catalog (incl. native `*-android` `.aar`), wiring Koin/`SduiHostedRoot`, OCP extensions |
+| [abeta-kmp-usage](../skills/abeta-kmp-usage/SKILL.md) | Consuming via `io.github.abeta-dev:bom:0.11.0` + catalog (incl. native `*-android` `.aar`), wiring Koin/`SduiHostedRoot`, OCP extensions |
 | [abeta-kmp-demo](../skills/abeta-kmp-demo/SKILL.md) | Complete 7-in-1 Super-App Showcase & 20-story End-to-End Storybook reference guide (`sample-app`, `storybook`, `bff`) |
 | [abeta-kmp-platforms](../skills/abeta-kmp-platforms/SKILL.md) | Android, Wear OS, iOS/iPadOS, watchOS (`apple64Main`/`watchosArm64Main`), macOS, Desktop & WasmJS |
-| [abeta-kmp-atomic](../skills/abeta-kmp-atomic/SKILL.md) | Design tokens, 29 wire atoms, 23 snippets (incl. `composed_block` w/ 36 `ComposedNodeKind`s, `custom_slot`, `graph_canvas`), 31 stateless Compose atoms & `/impeccable` craft |
+| [abeta-kmp-atomic](../skills/abeta-kmp-atomic/SKILL.md) | Design tokens, 29 wire atoms, 23 snippets (incl. `composed_block` w/ 36 `ComposedNodeKind`s, `custom_slot`, `graph_canvas`), 34 stateless Compose atoms & `/impeccable` craft |
 | [abeta-kmp-actions](../skills/abeta-kmp-actions/SKILL.md) | 18 built-in OCP `ActionTypes`, decoders, handlers, `ActionRegistry`, `DefaultActionDispatcher` |
 | [abeta-kmp-bff](../skills/abeta-kmp-bff/SKILL.md) | Go 1.26.0 Clean Architecture SDUI BFF (`bff@v0.11.1`), 8 `pkg/sdui/*` packages (`cache`, `server`, `molecules`, `analytics`, etc.), SSE streams, OpenAPI, 11 golden fixtures |
 | [abeta-kmp-architecture](../skills/abeta-kmp-architecture/SKILL.md) | Uncle Bob Dependency Rule, SOLID/KISS, BOM/Catalog & Binary Compatibility Validator (`apiCheck`) |

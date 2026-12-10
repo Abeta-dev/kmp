@@ -26,11 +26,11 @@ A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity**
 
 - **Primary Web Surfaces**: The GitHub Pages developer portal (`docs/site/index.html`), the live Compose Multiplatform WasmJS Storybook (`./storybook/`), and 11 Dokka v2 HTML API reference sites (`./api/<module>/`).
 - **Developer Adoption Flow**: Land on the GitHub Pages portal -> explore live WasmJS Storybook / 7-in-1 Super-App Showcase screenshots -> copy zero-auth Gradle / SwiftPM / Go install snippets -> consult Dokka API docs, `llms.txt` / `llms-full.txt`, or CodeGraph (`docs/codegraph/INDEX.md`).
-- **Build & Distribution Registries**: Maven Central (`io.github.abeta-dev:*:0.10.1`), Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.10.1`), Go Module Proxy (`github.com/abeta-dev/kmp/bff@v0.11.1`), and GitHub Releases (`v0.10.1` Release XCFrameworks + SHA-256 sums).
+- **Build & Distribution Registries**: Maven Central (`io.github.abeta-dev:*:0.11.0`), Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.11.0`), Go Module Proxy (`github.com/abeta-dev/kmp/bff@v0.11.1`), and GitHub Releases (`v0.11.0` Release XCFrameworks + SHA-256 sums).
 
 ## Capabilities and Constraints
 
-- **Wire Protocol Parity (v1)**: 29 Wire Atoms, 31 Stateless Compose UI Atoms, 23 Canonical SnippetTypes (including `composed_block` Atomic Snippet Molding Engine with 36 `ComposedNodeKind`s, `custom_slot`, and `graph_canvas`), 18 Open/Closed ActionTypes, 6 SSE `SnippetDeltaOp`s, and 7 Ambient `MotionLoopEffect`s.
+- **Wire Protocol Parity (v1) & v0.11.0 Primitives**: 29 Wire Atoms, 34 Stateless Compose UI Atoms (incl. `UiUndoToast`, `UiInlineExpandableCard`, `UiStreamingText`), 23 Canonical SnippetTypes (including `composed_block` Atomic Snippet Molding Engine with 36 `ComposedNodeKind`s, `custom_slot`, and `graph_canvas`), 18 Open/Closed ActionTypes, 6 SSE `SnippetDeltaOp`s, 7 Ambient `MotionLoopEffect`s, plus cross-platform primitives (`BidirectionalLwwSyncEngine`, `SecretScrubber`, `OnDeviceAiPorts`, `CompanionMediaPorts`, `HmacRequestSigner`, `RouteFailoverResolver`, `HybridRrfScorer`).
 - **Multiplatform Targets & Toolchain**: Kotlin `2.5.0`, Compose Multiplatform `1.13.0` (Material3 `1.13.0`), Gradle `9.9.3`, native `android` `.aar` (`com.android.kotlin.multiplatform.library` `9.5.3`, `compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, and `wasmJs`, paired with Go `1.26.0` (`github.com/abeta-dev/go-libs@v0.7.1`). (Note: root `PRODUCT.md` declares `web` to drive web audits and detectors on the GitHub Pages portal and WasmJS web surfaces; native mobile/watch surfaces in `kmp/` adapt to Android, iOS, watchOS, and macOS.)
 - **Architecture & Hygiene Constraints**: Strict 4-layer Dependency Rule (`Layer 3 -> Layer 2 -> Layer 1 -> Layer 0`), zero legacy brand leaks, zero machine-specific absolute paths (`./scripts/check_brand_hygiene.sh`), Binary Compatibility Validator (`api/jvm/<mod>.api`), and CodeGraph freshness (`./scripts/generate_codegraph.py --check`).
 - **Optional Local Persistence**: `sdui-layout` remains Room-free by default; Room 3 SQLite persistence (`io.github.abeta-dev:database`, schema v2) is strictly opt-in via `DatabaseKeyValueStore`.
@@ -39,13 +39,13 @@ A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity**
 
 - **Canonical Brand & Coordinates**: Strictly `Abeta KMP Kit`, `abeta-dev`, `io.github.abeta-dev` (Maven), `github.com/abeta-dev/kmp` (Go & GitHub), `Abeta-dev/kmp-spm` (SwiftPM), and `dev.abeta.kmp` (Kotlin packages).
 - **License**: Apache-2.0 open source, zero-auth public artifact consumption.
-- **Honesty & Verifiability**: Every version number (`v0.10.1` KMP, `bff@v0.11.1` Go), artifact count (`13` Maven Central, `11` Android `.aar`, `4` SwiftPM products, `20` Storybook stories), and capability claim must trace directly to verified repository code and published releases.
+- **Honesty & Verifiability**: Every version number (`v0.11.0` KMP, `bff@v0.11.1` Go), artifact count (`13` Maven Central, `11` Android `.aar`, `4` SwiftPM products, `20` Storybook stories), and capability claim must trace directly to verified repository code and published releases.
 
 ## Evidence on Hand
 
 - **Live Portal & Storybook**: `docs/site/index.html` deployed at `https://abeta-dev.github.io/kmp/` with WasmJS Storybook (`./storybook/`) and 11 Dokka module API sites (`./api/<module>/`).
 - **7-in-1 Super-App Showcase Screenshots**: Real 2x Retina captures under `docs/assets/screenshots/` (published to GitHub Pages under `./assets/screenshots/`): `vertical-fresh-desktop.png` (plus `-768.webp` & `-1280.webp`) and all 7 mobile captures `vertical-{fresh,bites,pulse,mart,spark,trade,pay}-phone.png` (each paired with a `-448.webp` responsive derivative).
-- **Deterministic Documentation, Benchmarks & Symbol Map**: `README.md`, `CHANGELOG.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/flows/*.md`, `docs/patterns/*.md`, `docs/codegraph/INDEX.md` (**1,395** verified symbols), Go micro-benchmarks (`bff/{pkg/sdui/{server,cache},internal/handler}/bench_test.go`), and Compose recomposition/micro-benchmarks (`ComposeRecompositionBenchmarkTest.kt`).
+- **Deterministic Documentation, Benchmarks & Symbol Map**: `README.md`, `CHANGELOG.md`, `llms.txt`, `llms-full.txt`, `docs/architecture.md`, `docs/flows/*.md`, `docs/patterns/*.md`, `docs/codegraph/INDEX.md` (**1,443** verified symbols), Go micro-benchmarks (`bff/{pkg/sdui/{server,cache},internal/handler}/bench_test.go`), and Compose recomposition/micro-benchmarks (`ComposeRecompositionBenchmarkTest.kt`).
 - **Absences Not To Fabricate**: No third-party customer logos, user testimonials, external production case studies, or pricing tiers exist in the repository — future work must never invent them, and any performance metrics cited must come strictly from repository-reproducible Go and Compose benchmarks.
 
 ## Product Principles

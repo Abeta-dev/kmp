@@ -55,6 +55,7 @@ kotlin {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.datetime)
+            api(libs.kotlinx.serialization.json)
             implementation(libs.kermit)
         }
         commonTest.dependencies {

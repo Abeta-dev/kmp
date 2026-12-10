@@ -252,8 +252,8 @@ private fun SampleScreens.buildCatalogAtomsCardSnippet(
                     title = text("Atomic Primitives", "title.medium"),
                     description =
                         text(
-                            "31 stateless UI atoms across Text, Icon, Tag, Button, Inputs, Commerce, " +
-                                "Telemetry & MediaPager.",
+                            "34 stateless UI atoms across Text, Icon, Tag, Button, Inputs, Commerce, " +
+                                "Telemetry, MediaPager, UndoToast, ExpandableCard & StreamingText.",
                             "body.medium",
                             "text.secondary",
                         ),

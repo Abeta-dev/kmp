@@ -43,7 +43,7 @@
       <a class="brand" href="#main-content" aria-label="Abeta KMP Kit Home">
         <span class="brand-mark" aria-hidden="true">A</span>
         <span>Abeta KMP Kit</span>
-        <span class="version-pill">v0.10.1</span>
+        <span class="version-pill">v0.11.0</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
@@ -108,7 +108,7 @@
 
             <dl class="spec-strip" aria-label="Protocol inventory">
               <div class="spec-item"><dt>KMP Modules</dt><dd class="spec-value">11</dd></div>
-              <div class="spec-item"><dt>Compose Atoms</dt><dd class="spec-value">31</dd></div>
+              <div class="spec-item"><dt>Compose Atoms</dt><dd class="spec-value">34</dd></div>
               <div class="spec-item"><dt>SDUI Snippets</dt><dd class="spec-value">23</dd></div>
               <div class="spec-item"><dt>Live Stories</dt><dd class="spec-value">20</dd></div>
             </dl>
@@ -185,7 +185,7 @@
             <div class="tab-panel" id="panel-kmp" role="tabpanel" aria-labelledby="tab-kmp">
               <div class="tab-meta">
                 <span>Gradle BOM &amp; native Android <code>.aar</code> / KMP artifacts via <strong>Maven Central</strong></span>
-                <span class="badge badge-emerald">io.github.abeta-dev:bom:0.10.1</span>
+                <span class="badge badge-emerald">io.github.abeta-dev:bom:0.11.0</span>
               </div>
               <div class="code-wrap">
                 <div class="code-header">
@@ -201,7 +201,7 @@
 }
 
 dependencies {
-    implementation(platform("io.github.abeta-dev:bom:0.10.1"))
+    implementation(platform("io.github.abeta-dev:bom:0.11.0"))
     implementation("io.github.abeta-dev:sdui-layout")
     implementation("io.github.abeta-dev:database")        // Optional Room 3
     implementation("io.github.abeta-dev:watch-companion") // Optional watch
@@ -215,7 +215,7 @@ dependencies {
             <div class="tab-panel" id="panel-swift" role="tabpanel" aria-labelledby="tab-swift" hidden>
               <div class="tab-meta">
                 <span>4 SwiftPM products (Release XCFrameworks + SwiftUI wrappers) via <strong>Xcode</strong></span>
-                <span class="badge badge-indigo">Abeta-dev/kmp-spm &middot; 0.10.1</span>
+                <span class="badge badge-indigo">Abeta-dev/kmp-spm &middot; 0.11.0</span>
               </div>
               <div class="code-wrap">
                 <div class="code-header">
@@ -226,7 +226,7 @@ dependencies {
                   </button>
                 </div>
                 <pre id="code-swift"><code>dependencies: [
-    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.10.1"),
+    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.11.0"),
 ]</code></pre>
               </div>
               <p class="code-note">
@@ -509,13 +509,13 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.5.0</code></pre>
         <div class="api-grid">
           <a class="api-card" href="./api/core/">
             <div class="api-card-top"><span class="api-card-name">:core</span><span class="badge badge-slate">Layer 0</span></div>
-            <p>Primitives (<code>AppResult</code>, <code>AppError</code>) plus native Android (<code>AbetaAndroidContext</code>), Apple/macOS AppKit, JVM, &amp; WasmJS ports (Keychain/AndroidKeyStore, Biometrics, FilePicker, 16 kHz PCM AudioCapture, Geolocation, DesktopSystem).</p>
+            <p>Primitives (<code>AppResult</code>, <code>AppError</code>), <code>SecretScrubber</code>, <code>OnDeviceAiPorts</code>, <code>CompanionMediaPorts</code>, plus native Android (<code>AbetaAndroidContext</code>), Apple/macOS AppKit, JVM, &amp; WasmJS ports (Keychain/AndroidKeyStore, Biometrics, FilePicker, 16 kHz PCM AudioCapture, Geolocation, DesktopSystem).</p>
             <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
           <a class="api-card" href="./api/state/">
             <div class="api-card-top"><span class="api-card-name">:state</span><span class="badge badge-slate">Layer 0</span></div>
-            <p>Thread-safe reactive <code>SessionStore</code>, AndroidX <code>DataStoreKeyValueStore</code>, zero-KSP disk &amp; Android <code>SharedPreferences</code> KV stores, schema-versioned <code>PreferenceStore</code>, <code>FeatureFlagProvider</code>, and <code>OfflineMutationQueue</code>.</p>
+            <p>Thread-safe reactive <code>SessionStore</code>, AndroidX <code>DataStoreKeyValueStore</code>, zero-KSP disk &amp; Android <code>SharedPreferences</code> KV stores, schema-versioned <code>PreferenceStore</code>, <code>FeatureFlagProvider</code>, <code>OfflineMutationQueue</code>, and <code>BidirectionalLwwSyncEngine</code>.</p>
             <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
@@ -527,7 +527,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.5.0</code></pre>
 
           <a class="api-card" href="./api/database/">
             <div class="api-card-top"><span class="api-card-name">:database</span><span class="badge badge-slate">Layer 0</span></div>
-            <p>Room 3 (<code>3.0.3</code>, schema v2 w/ <code>MIGRATION_1_2</code>) KMP SQLite persistence (<code>cached_screens</code>, <code>offline_mutations</code>, <code>key_value_records</code>), opt-in <code>DatabaseKeyValueStore</code> adapter, and native Android, Bundled, &amp; WasmJS OPFS drivers.</p>
+            <p>Room 3 (<code>3.0.3</code>, schema v2 w/ <code>MIGRATION_1_2</code>) KMP SQLite persistence (<code>cached_screens</code>, <code>offline_mutations</code>, <code>key_value_records</code>), opt-in <code>DatabaseKeyValueStore</code> adapter, <code>HybridRrfScorer</code> (FTS5 + vector RRF), and native Android, Bundled, &amp; WasmJS OPFS drivers.</p>
             <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
@@ -545,7 +545,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.5.0</code></pre>
 
           <a class="api-card" href="./api/ui-atoms/">
             <div class="api-card-top"><span class="api-card-name">:ui-atoms</span><span class="badge badge-indigo">Layer 1</span></div>
-            <p>31 stateless Compose Multiplatform atoms (incl. <code>UiMediaPager</code>, ISO/IEC 18004 <code>UiQrCode</code>, <code>UiRadioGroup</code>, <code>UiSelect</code>, <code>UiOtpInput</code>, <code>UiChip</code>, <code>UiRating</code>, <code>UiPrice</code>, <code>UiStepper</code>, <code>UiCountdown</code>), 7 motion loops, and <code>UiCelebrationOverlay</code>.</p>
+            <p>34 stateless Compose Multiplatform atoms (incl. <code>UiMediaPager</code>, ISO/IEC 18004 <code>UiQrCode</code>, <code>UiUndoToast</code>, <code>UiInlineExpandableCard</code>, <code>UiStreamingText</code>, <code>UiOtpInput</code>, <code>UiStepper</code>, <code>UiCountdown</code>), 7 motion loops, and <code>UiCelebrationOverlay</code>.</p>
             <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 
@@ -557,7 +557,7 @@ docker pull ghcr.io/abeta-dev/sdui-bff:0.5.0</code></pre>
 
           <a class="api-card" href="./api/network/">
             <div class="api-card-top"><span class="api-card-name">:network</span><span class="badge badge-amber">Layer 2</span></div>
-            <p>DIP-compliant Ktor 3.6.2 HTTP/2 ALPN + Brotli client, conditional <code>304</code>, SSE <code>KtorSseTransport</code>, CSRF <code>403</code> retry, bearer refresh, and validated Android/JVM OkHttp &amp; Apple SPKI <code>CertificatePinMatcher</code>.</p>
+            <p>DIP-compliant Ktor 3.6.2 HTTP/2 ALPN + Brotli client, conditional <code>304</code>, SSE <code>KtorSseTransport</code>, CSRF <code>403</code> retry, bearer refresh, SPKI <code>CertificatePinMatcher</code>, pure-Kotlin <code>HmacRequestSigner</code>, and <code>RouteFailoverResolver</code>.</p>
             <span class="card-action-link"><span>Open Dokka HTML</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></span>
           </a>
 

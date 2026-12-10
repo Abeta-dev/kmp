@@ -1,6 +1,6 @@
 # Open Package Hosting & Release Publishing Guide
 
-`abeta-dev/kmp` distributes all **13 Gradle artifacts** (**11 KMP library modules** including Room 3 `database` & native `*-android` `.aar` targets + `bom` + `dependencies` at **`0.10.1`**), **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI` via `Abeta-dev/kmp-spm` **`0.10.1`**), and the **Go 1.26.0 SDUI BFF module (`bff@v0.11.1`)** through **100% free, open-to-download registries** — with **zero consumer authentication tokens required**.
+`abeta-dev/kmp` distributes all **13 Gradle artifacts** (**11 KMP library modules** including Room 3 `database` & native `*-android` `.aar` targets + `bom` + `dependencies` at **`0.11.0`**), **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI` via `Abeta-dev/kmp-spm` **`0.11.0`**), and the **Go 1.26.0 SDUI BFF module (`bff@v0.11.1`)** through **100% free, open-to-download registries** — with **zero consumer authentication tokens required**.
 
 ---
 
@@ -33,7 +33,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("abetaKmp") {
-            from("io.github.abeta-dev:dependencies:0.10.1")
+            from("io.github.abeta-dev:dependencies:0.11.0")
         }
     }
 }
@@ -46,7 +46,7 @@ dependencyResolutionManagement {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1"))
+            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.11.0"))
             implementation("io.github.abeta-dev:core")
             implementation("io.github.abeta-dev:database") // Optional Room 3 KMP local SQLite DB + DatabaseKeyValueStore
             implementation("io.github.abeta-dev:design-tokens")
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts (commonMain)
 commonMain.dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1-SNAPSHOT"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.11.0-SNAPSHOT"))
     implementation("io.github.abeta-dev:database")
     implementation("io.github.abeta-dev:sdui-layout")
 }
@@ -90,7 +90,7 @@ commonMain.dependencies {
 
 1. In Xcode, open **File -> Add Package Dependencies...**.
 2. Paste `https://github.com/Abeta-dev/kmp-spm` into the search field.
-3. Choose **Exact Version** `0.10.1` (or **Up to Next Minor** `0.10.1`).
+3. Choose **Exact Version** `0.11.0` (or **Up to Next Minor** `0.11.0`).
 4. Add the desired product(s) to your app target:
    - **`AbetaSduiSwiftUI`** (iOS / iPadOS 15+ ready-made SwiftUI host wrapper — re-exports/links `AbetaSduiKit`)
    - **`AbetaSduiKit`** (iOS / iPadOS 15+ binary XCFramework)
@@ -106,7 +106,7 @@ Or in a SwiftPM `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.10.1"),
+    .package(url: "https://github.com/Abeta-dev/kmp-spm", from: "0.11.0"),
 ]
 ```
 
@@ -184,10 +184,10 @@ Open your GitHub repository -> **Settings -> Secrets and variables -> Actions**:
 | `GPG_SIGNING_KEY_ID` | Recommended | Last 8 characters of your GPG key ID (e.g., `1A2B3C4D`) |
 | `GPG_SIGNING_PASSWORD` | If set | Passphrase used in Step 4 (leave empty / omit if unprotected) |
 
-#### Step 6: Push Tag `v0.10.1` to Auto-Build, Sign & Release
+#### Step 6: Push Tag `v0.11.0` to Auto-Build, Sign & Release
 ```bash
-git tag -a v0.10.1 -m "Release v0.10.1"
-git push origin v0.10.1
+git tag -a v0.11.0 -m "Release v0.11.0"
+git push origin v0.11.0
 ```
 [release.yml](../.github/workflows/release.yml) automatically runs on **`macos-latest`** (with Android SDK 37.2 provisioned) when `vars.ENABLE_MAVEN_CENTRAL == 'true'`, signs all **13 Gradle modules** (**11 KMP libraries** including native `*-android` `.aar` targets and `:database` + `:kmp-bom` + `:dependencyManagement`), uploads the deployment bundle to Central Portal via `publishAndReleaseToMavenCentral`, and automatically releases it to `mavenCentral()`!
 
@@ -241,17 +241,17 @@ Why a separate mirror repo? SwiftPM clones the Git repository whose URL you past
 | **Secret** | `SPM_REPO_TOKEN` | **Yes** | Fine-grained PAT scoped strictly to `Abeta-dev/kmp-spm` (`Contents: Read & Write`) |
 | **Variable** | `SPM_REPO` | Optional | Defaults to `Abeta-dev/kmp-spm` |
 
-4. **Push a release tag (`v0.10.1`) on `Abeta-dev/kmp`**:
-   When you push `v0.10.1`, [release.yml](../.github/workflows/release.yml) automatically:
+4. **Push a release tag (`v0.11.0`) on `Abeta-dev/kmp`**:
+   When you push `v0.11.0`, [release.yml](../.github/workflows/release.yml) automatically:
    1. Builds Release **`AbetaSduiKit.xcframework`** (`iosArm64` + `iosSimulatorArm64`) and **`AbetaWatchKit.xcframework`** (`watchosArm64` + `watchosSimulatorArm64` + `watchosDeviceArm64`) on **`macos-latest`**.
    2. Zips both XCFrameworks, computes SwiftPM SHA-256 checksums (`SHA256SUMS.txt`), copies SwiftUI source targets from `kmp/platforms/apple/Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}/`, and **generates `Package.swift` directly** via [`scripts/package_xcframeworks.sh`](../scripts/package_xcframeworks.sh) exposing all **4 SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`).
    3. Verifies `Package.swift` syntax, checksums, Swift 5 & 6 `-typecheck`, and manifest integrity using [`scripts/verify_spm_package.sh`](../scripts/verify_spm_package.sh).
    4. Uploads both `.xcframework.zip` archives, `SHA256SUMS.txt`, and `Package.swift` to the **`Abeta-dev/kmp`** GitHub Release.
-   5. Commits the generated `Package.swift` + `Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}` and pushes SemVer tag **`0.10.1`** (without leading `v`, matching SwiftPM conventions) to **`Abeta-dev/kmp-spm`**!
+   5. Commits the generated `Package.swift` + `Sources/{AbetaSduiSwiftUI,AbetaWatchSwiftUI}` and pushes SemVer tag **`0.11.0`** (without leading `v`, matching SwiftPM conventions) to **`Abeta-dev/kmp-spm`**!
 5. **Consume in Xcode**:
    - Open **File -> Add Package Dependencies...**
    - Paste **`https://github.com/Abeta-dev/kmp-spm`**
-   - Choose **`0.10.1`**
+   - Choose **`0.11.0`**
    - Add **`AbetaSduiSwiftUI`** (or low-level **`AbetaSduiKit`**) to your iOS 15+ target, and/or **`AbetaWatchSwiftUI`** (or low-level **`AbetaWatchKit`**) to your watchOS 9+ target
    - Use `import AbetaSduiSwiftUI` / `import AbetaSduiKit` or `import AbetaWatchSwiftUI` / `import AbetaWatchKit`!
 
@@ -301,13 +301,13 @@ If your organization hosts a public GitLab Package Registry or Reposilite mirror
 Verify all **13 Maven artifacts** (POMs, `.module` Gradle Module Metadata, native `*-android` `.aar`, `.jar`, `.klib`, sources & javadoc jars) and 4-product Apple SwiftPM packaging locally before tagging:
 
 ```bash
-# 1. Verify all 13 stable artifacts (io.github.abeta-dev:*:0.10.1, incl. *-android .aar & :database) in ~/.m2/repository
+# 1. Verify all 13 stable artifacts (io.github.abeta-dev:*:0.11.0, incl. *-android .aar & :database) in ~/.m2/repository
 (cd kmp && ./gradlew publishToMavenLocal -Pabeta.kmpLocalBuild=false --no-daemon)
 
-# 2. Verify snapshot version override (0.10.1-SNAPSHOT, including BOM constraints)
+# 2. Verify snapshot version override (0.11.0-SNAPSHOT, including BOM constraints)
 (cd kmp && ./gradlew publishToMavenLocal \
   -Pabeta.kmpLocalBuild=false \
-  -Pabeta.publishVersion=0.10.1-SNAPSHOT \
+  -Pabeta.publishVersion=0.11.0-SNAPSHOT \
   --no-daemon)
 
 # 3. Assemble & package Apple Release XCFrameworks + generate & verify 4-product SwiftPM Package.swift (macOS)
@@ -317,8 +317,8 @@ Verify all **13 Maven artifacts** (POMs, `.module` Gradle Module Metadata, nativ
   --max-workers=1 --no-daemon \
   -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" \
   -Dkotlin.daemon.jvm.options="-Xmx6g")
-./scripts/package_xcframeworks.sh --tag v0.10.1 --out-dir dist/xcframeworks
-./scripts/verify_spm_package.sh dist/xcframeworks/Package.swift --expected-tag v0.10.1
+./scripts/package_xcframeworks.sh --tag v0.11.0 --out-dir dist/xcframeworks
+./scripts/verify_spm_package.sh dist/xcframeworks/Package.swift --expected-tag v0.11.0
 ```
 
 ---
@@ -328,8 +328,8 @@ Verify all **13 Maven artifacts** (POMs, `.module` Gradle Module Metadata, nativ
 ```bash
 # 1. Cut a full KMP (13 Gradle modules incl. native *-android .aar) + 4-product Apple XCFramework/SwiftUI SwiftPM mirror release
 #    (Ensure repository variable ENABLE_MAVEN_CENTRAL=true for Maven Central upload)
-git tag -a v0.10.1 -m "Release v0.10.1"
-git push origin v0.10.1
+git tag -a v0.11.0 -m "Release v0.11.0"
+git push origin v0.11.0
 
 # 2. Cut a Go BFF module release (GitHub Release + automatic proxy.golang.org indexing)
 git tag -a bff/v0.11.1 -m "Release Go SDUI BFF v0.11.1"

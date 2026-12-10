@@ -53,7 +53,7 @@ import org.koin.dsl.koinApplication
  * and [AndroidPlatformBridgeFactory] into [DesignTheme] + [SduiScreen].
  *
  * All 11 Abeta KMP Kit libraries now ship native `-android` `.aar` artifacts via
- * `io.github.abeta-dev:bom:0.10.1`. Calls [AbetaAndroidContext.initialize] in [onCreate] so
+ * `io.github.abeta-dev:bom:0.11.0`. Calls [AbetaAndroidContext.initialize] in [onCreate] so
  * Android-native KMP platform defaults are ready before rendering or accessing storage.
  *
  * Copy into an Android Gradle application module targeting `compileSdk >= 35`.
