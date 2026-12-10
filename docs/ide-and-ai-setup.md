@@ -65,7 +65,7 @@ AGENTS.md → Architecture Docs (docs/architecture.md) → Flow Docs (docs/flows
 | [abeta-kmp-platforms](../skills/abeta-kmp-platforms/SKILL.md) | Android, Wear OS, iOS/iPadOS, watchOS (`apple64Main`/`watchosArm64Main`), macOS, Desktop & WasmJS |
 | [abeta-kmp-atomic](../skills/abeta-kmp-atomic/SKILL.md) | Design tokens, 29 wire atoms, 23 snippets (incl. `composed_block` w/ 36 `ComposedNodeKind`s, `custom_slot`, `graph_canvas`), 31 stateless Compose atoms & `/impeccable` craft |
 | [abeta-kmp-actions](../skills/abeta-kmp-actions/SKILL.md) | 18 built-in OCP `ActionTypes`, decoders, handlers, `ActionRegistry`, `DefaultActionDispatcher` |
-| [abeta-kmp-bff](../skills/abeta-kmp-bff/SKILL.md) | Go 1.26.0 Clean Architecture SDUI BFF (`bff@v0.11.0`), 8 `pkg/sdui/*` packages (`cache`, `server`, `molecules`, `analytics`, etc.), SSE streams, OpenAPI, 11 golden fixtures |
+| [abeta-kmp-bff](../skills/abeta-kmp-bff/SKILL.md) | Go 1.26.0 Clean Architecture SDUI BFF (`bff@v0.11.1`), 8 `pkg/sdui/*` packages (`cache`, `server`, `molecules`, `analytics`, etc.), SSE streams, OpenAPI, 11 golden fixtures |
 | [abeta-kmp-architecture](../skills/abeta-kmp-architecture/SKILL.md) | Uncle Bob Dependency Rule, SOLID/KISS, BOM/Catalog & Binary Compatibility Validator (`apiCheck`) |
 | [abeta-kmp-module-review](../skills/abeta-kmp-module-review/SKILL.md) | Per-module Code Owner PR review workflow across all 17 `agents/owners/*` personas |
 | [abeta-kmp-cicd](../skills/abeta-kmp-cicd/SKILL.md) | GitHub Actions workflows, automated architecture/owner gates, optional AI PR review & releases |

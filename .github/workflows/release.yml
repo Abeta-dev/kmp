@@ -180,8 +180,12 @@ jobs:
 
   publish-apple-xcframeworks:
     name: Assemble & Package Apple Release XCFrameworks (macOS)
-    needs: plan-and-verify
+    needs: [plan-and-verify, publish-maven]
     if: >
+      always() &&
+      needs.plan-and-verify.result == 'success' &&
+      (needs.publish-maven.result == 'success' ||
+       needs.publish-maven.result == 'skipped') &&
       needs.plan-and-verify.outputs.release_kind == 'kmp' &&
       needs.plan-and-verify.outputs.publish_target != 'maven-central'
     runs-on: macos-latest

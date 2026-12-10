@@ -1,5 +1,5 @@
-github.com/abeta-dev/go-libs v0.7.0 h1:zzZmmdXIR20268zDSxmhue0o1yWP14oRI5vhl8AKyPw=
-github.com/abeta-dev/go-libs v0.7.0/go.mod h1:aruh/dPN0wKrQLYXiBf7asvZNL1byRRQQttapNSckQQ=
+github.com/abeta-dev/go-libs v0.7.1 h1:mvdoCAw7YmBuNXk/+W+ivqPljvA5jlsFSjUbJ2lpYwo=
+github.com/abeta-dev/go-libs v0.7.1/go.mod h1:aruh/dPN0wKrQLYXiBf7asvZNL1byRRQQttapNSckQQ=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=

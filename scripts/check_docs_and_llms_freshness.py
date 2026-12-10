@@ -110,25 +110,21 @@ def load_source_of_truth() -> tuple[dict[str, str], list[str]]:
         )
 
     changelog = read_text("CHANGELOG.md")
-    ch_m = re.search(
-        r"^##\s+\[([0-9]+\.[0-9]+\.[0-9]+)\](?:\s*/\s*\[bff/v([0-9]+\.[0-9]+\.[0-9]+)\])?",
-        changelog,
-        re.M,
-    )
-    if not ch_m:
-        errors.append("[Changelog] Could not find top release heading `## [X.Y.Z]` in CHANGELOG.md")
-        truth["bff_version"] = "0.0.0"
+    ch_kmp_m = re.search(r"^##\s+\[([0-9]+\.[0-9]+\.[0-9]+)\]", changelog, re.M)
+    ch_bff_m = re.search(r"^##\s+(?:\[[0-9]+\.[0-9]+\.[0-9]+\]\s*/\s*)?\[bff/v([0-9]+\.[0-9]+\.[0-9]+)\]", changelog, re.M)
+    if not ch_kmp_m:
+        errors.append("[Changelog] Could not find KMP release heading `## [X.Y.Z]` in CHANGELOG.md")
     else:
-        ch_kmp = ch_m.group(1)
+        ch_kmp = ch_kmp_m.group(1)
         if ch_kmp != truth["kmp_version"]:
             errors.append(
-                f"[Changelog] Top CHANGELOG.md entry is `[{ch_kmp}]`, expected `[{truth['kmp_version']}]` matching kmp/gradle.properties"
+                f"[Changelog] Latest KMP CHANGELOG.md entry is `[{ch_kmp}]`, expected `[{truth['kmp_version']}]` matching kmp/gradle.properties"
             )
-        if ch_m.group(2):
-            truth["bff_version"] = ch_m.group(2)
-        else:
-            bff_m = re.search(r"bff[@/]v([0-9]+\.[0-9]+\.[0-9]+)", changelog)
-            truth["bff_version"] = bff_m.group(1) if bff_m else "0.0.0"
+    if ch_bff_m:
+        truth["bff_version"] = ch_bff_m.group(1)
+    else:
+        bff_m = re.search(r"bff[@/]v([0-9]+\.[0-9]+\.[0-9]+)", changelog)
+        truth["bff_version"] = bff_m.group(1) if bff_m else "0.0.0"
 
     symbols_json = json.loads(read_text("docs/codegraph/symbols.json"))
     truth["total_symbols"] = str(symbols_json["stats"]["total_symbols"])

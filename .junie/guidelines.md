@@ -2,7 +2,7 @@
 
 This repository contains:
 - **`kmp/`**: Gradle 9.9.3 / JDK 21 / Kotlin 2.5.0 / Compose Multiplatform 1.13.0 / AGP `9.5.3` SDUI, Wearable & Room 3 Database Kit (**11 publishable library modules** with native `-android` `.aar` targets + `kmp-bom` + `dependencyManagement` = **13 Maven Central artifacts** at **`0.10.1`** + `storybook` + `sample-app` + `platforms/`).
-- **`bff/`**: Go 1.26.0 Clean Architecture SDUI Backend-for-Frontend (`cmd/bff`, `internal/{domain,usecase,handler,infra}`, 8 exportable `pkg/sdui/*` packages at **`bff@v0.11.0`**).
+- **`bff/`**: Go 1.26.0 Clean Architecture SDUI Backend-for-Frontend (`cmd/bff`, `internal/{domain,usecase,handler,infra}`, 8 exportable `pkg/sdui/*` packages at **`bff@v0.11.1`**).
 
 ## 0. Mandatory Grounding Before Generation
 Always follow this exact 6-step order before planning or editing code:
