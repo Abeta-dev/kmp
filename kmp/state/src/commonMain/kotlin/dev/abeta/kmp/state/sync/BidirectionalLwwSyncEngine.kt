@@ -52,10 +52,12 @@ data class BidirectionalLwwMergeResult(
 /**
  * Pure multiplatform deterministic Last-Write-Wins (LWW) bidirectional delta-sync engine.
  *
- * Conflict resolution precedence:
+ * Conflict resolution precedence (strict total order guaranteeing commutative peer convergence):
  * 1. Higher [SyncEntityEnvelope.updatedAtMs] wins.
  * 2. On exact timestamp tie, [SyncEntityEnvelope.deleted] `== true` wins to prevent zombie resurrection.
  * 3. On remaining tie, lexicographically higher [SyncEntityEnvelope.originDeviceId] wins.
+ * 4. On final tie (e.g., equal or blank device IDs), lexicographically higher
+ *    [SyncEntityEnvelope.entityType] then [SyncEntityEnvelope.payloadJson] wins.
  */
 object BidirectionalLwwSyncEngine {
     /**
@@ -168,10 +170,14 @@ object BidirectionalLwwSyncEngine {
         existing: SyncEntityEnvelope,
     ): Int {
         val timestampCmp = incoming.updatedAtMs.compareTo(existing.updatedAtMs)
+        val originCmp = incoming.originDeviceId.compareTo(existing.originDeviceId)
+        val entityTypeCmp = incoming.entityType.compareTo(existing.entityType)
         return when {
             timestampCmp != 0 -> timestampCmp
             incoming.deleted != existing.deleted -> if (incoming.deleted) 1 else -1
-            else -> incoming.originDeviceId.compareTo(existing.originDeviceId)
+            originCmp != 0 -> originCmp
+            entityTypeCmp != 0 -> entityTypeCmp
+            else -> incoming.payloadJson.compareTo(existing.payloadJson)
         }
     }
 

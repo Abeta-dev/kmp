@@ -63,5 +63,9 @@ class StreamingTextMarkdownTest {
         val parsed = parseSafeInlineMarkdown(adversarial)
         assertEquals(adversarial, parsed.text)
         assertTrue(parsed.spanStyles.isEmpty())
+
+        val singleLineAdversarial = "*a ".repeat(5_000) + "*** ``` [a]( ****a****"
+        val parsedSingle = parseSafeInlineMarkdown(singleLineAdversarial)
+        assertTrue(parsedSingle.text.contains("``` [a]("))
     }
 }

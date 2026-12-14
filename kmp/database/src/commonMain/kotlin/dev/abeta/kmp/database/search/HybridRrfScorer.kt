@@ -83,6 +83,8 @@ object HybridRrfScorer {
     /**
      * Fuses ranked [lexicalIds] and [vectorIds] using weighted Reciprocal Rank Fusion:
      * `score = lexicalWeight / (k + lexicalRank) + vectorWeight / (k + vectorRank)` with 1-based ranks.
+     *
+     * Non-positive [k] is clamped to `1`; negative or non-finite weights are clamped to `0.0`.
      */
     @Suppress("LongParameterList")
     fun fuseReciprocalRank(
@@ -98,6 +100,8 @@ object HybridRrfScorer {
         }
 
         val safeK = k.coerceAtLeast(1).toDouble()
+        val safeLexicalWeight = sanitizeWeight(lexicalWeight)
+        val safeVectorWeight = sanitizeWeight(vectorWeight)
         val accumulators = LinkedHashMap<String, MutableHit>()
 
         lexicalIds
@@ -108,7 +112,7 @@ object HybridRrfScorer {
                 val rank = index + 1
                 val hit = accumulators.getOrPut(id) { MutableHit(id) }
                 hit.lexicalRank = rank
-                hit.score += lexicalWeight / (safeK + rank)
+                hit.score += safeLexicalWeight / (safeK + rank)
             }
 
         vectorIds
@@ -119,7 +123,7 @@ object HybridRrfScorer {
                 val rank = index + 1
                 val hit = accumulators.getOrPut(id) { MutableHit(id) }
                 hit.vectorRank = rank
-                hit.score += vectorWeight / (safeK + rank)
+                hit.score += safeVectorWeight / (safeK + rank)
             }
 
         return accumulators.values
@@ -130,6 +134,8 @@ object HybridRrfScorer {
                     .thenBy { it.id },
             ).take(limit)
     }
+
+    private fun sanitizeWeight(weight: Double): Double = if (weight.isFinite() && weight > 0.0) weight else 0.0
 
     private fun isSafeFtsChar(ch: Char): Boolean =
         ch.isLetterOrDigit() ||

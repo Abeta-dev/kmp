@@ -9,8 +9,8 @@ data class ScrubResult(
 )
 
 /**
- * Pure multiplatform utility for scrubbing OTPs, verification codes, bearer tokens, and API keys
- * from free-form text while preserving currency amounts, ISO dates, and ordinary numbers.
+ * Pure multiplatform utility for scrubbing OTPs, verification codes, bearer tokens, JWTs, and API
+ * keys from free-form text while preserving currency amounts, ISO dates, and ordinary numbers.
  */
 object SecretScrubber {
     const val REDACTED_PLACEHOLDER: String = "[REDACTED]"
@@ -21,14 +21,21 @@ object SecretScrubber {
             "auth(?:entication)?\\s+code|login\\s+code|confirmation\\s+code|2fa\\s+code)"
 
     private val BEARER_TOKEN_REGEX =
-        Regex("(?i)(\\bBearer\\s+)([A-Za-z0-9._~+/=-]{20,})")
+        Regex(
+            "(\\bBearer(?:\\s+|%20))((?:[A-Za-z0-9._~+/=-]|%[0-9A-Fa-f]{2}){20,})",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val JWT_REGEX =
+        Regex("\\beyJ[A-Za-z0-9_-]{6,}\\.eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])")
 
     private val API_KEY_REGEX =
         Regex(
             "\\b(?:sk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{12,}|" +
                 "sk_(?:live|test)_[A-Za-z0-9]{16,}|" +
                 "AIza[0-9A-Za-z_-]{16,}|" +
-                "gh[pousr]_[A-Za-z0-9]{16,})\\b",
+                "gh[pousr]_[A-Za-z0-9]{16,}|" +
+                "github_pat_[A-Za-z0-9_]{20,})(?![A-Za-z0-9_-])",
         )
 
     private val GOOGLE_OTP_REGEX =
@@ -36,32 +43,45 @@ object SecretScrubber {
 
     private val CVV_REGEX =
         Regex(
-            "(?i)\\b((?:cvv|cvc)\\b(?:\\s+(?:is|code|number|no\\.?))?" +
-                "\\s*(?:[:=\\-#]|\\bis\\b)?\\s*)(\\d{3,8})\\b(?![-/.,]\\d)",
+            "\\b((?:cvv|cvc)\\b(?:\\s+(?:is|code|number|no\\.?))?[\"']?" +
+                "(?:\\s*[:=\\-#]\\s*|\\s+is\\s+|\\s+)[\"']?)(\\d{3,8})\\b(?![-/.,]\\d)",
+            RegexOption.IGNORE_CASE,
         )
 
     private val DIRECT_OTP_AFTER_KEYWORD_REGEX =
         Regex(
-            "(?i)\\b($OTP_KEYWORDS\\b(?:\\s+(?:is|code|number|no\\.?))?" +
-                "\\s*(?:[:=\\-#]|\\bis\\b)?\\s*)(\\d{4,8})\\b(?![-/.,]\\d)",
+            "\\b($OTP_KEYWORDS\\b(?:\\s+(?:is|code|number|no\\.?))?[\"']?" +
+                "(?:\\s*[:=\\-#]\\s*|\\s+is\\s+|\\s+)[\"']?)(\\d{4,8})\\b(?![-/.,]\\d)",
+            RegexOption.IGNORE_CASE,
         )
 
     private val CLAUSE_OTP_AFTER_KEYWORD_REGEX =
         Regex(
-            "(?i)\\b($OTP_KEYWORDS\\b(?:[^.\\n\\[\\]]|\\.(?=\\s*\\d)){1,80}?" +
-                "(?:\\bis\\b|[:=])\\s*)(\\d{4,8})\\b(?![-/.,]\\d)",
+            "\\b($OTP_KEYWORDS\\b(?:[^.\\n\\[\\]]|\\.(?=\\s*\\d)){1,80}?" +
+                "(?:\\bis\\b|[:=])\\s*[\"']?)(\\d{4,8})\\b(?![-/.,]\\d)",
+            RegexOption.IGNORE_CASE,
         )
 
     private val OTP_BEFORE_KEYWORD_REGEX =
-        Regex("(?i)(^|[\\s(\\[\"'])(\\d{4,8})(\\s+(?:is\\s+(?:your|the|a)\\s+)?$OTP_KEYWORDS\\b)")
+        Regex(
+            "(^|[\\s(\\[\"'])(\\d{4,8})([\"']?\\s+(?:is\\s+(?:your|the|a)\\s+)?$OTP_KEYWORDS\\b)",
+            RegexOption.IGNORE_CASE,
+        )
 
     private val CURRENCY_PREFIX_REGEX =
-        Regex("(?i)(?:₹|\\$|€|£|\\b(?:rs\\.?|inr|usd|eur|gbp))\\s*$")
+        Regex("(?:₹|\\$|€|£|\\b(?:rs\\.?|inr|usd|eur|gbp))\\s*$", RegexOption.IGNORE_CASE)
+
+    private val WHOLE_MATCH_RULES: List<Regex> =
+        listOf(JWT_REGEX, API_KEY_REGEX, GOOGLE_OTP_REGEX)
+
+    private val PREFIX_CAPTURE_RULES: List<Regex> =
+        listOf(CVV_REGEX, DIRECT_OTP_AFTER_KEYWORD_REGEX, CLAUSE_OTP_AFTER_KEYWORD_REGEX)
 
     /**
      * Redacts Google `G-XXXXXX` codes, context-anchored 4–8 digit OTP/MPIN/CVV/passcode/verification
-     * codes, `Bearer` tokens (20+ chars), and common API keys (`sk-...`, `AIza...`, `ghp_...`) while
-     * leaving currency amounts, dates, and ordinary numbers intact.
+     * codes (including JSON/quoted values), `Bearer` tokens (20+ chars, raw or URL-encoded),
+     * standalone JWTs (`eyJ...`), and common API keys (`sk-...`, `AIza...`, `ghp_...`, `github_pat_...`)
+     * while leaving currency amounts, dates, and ordinary numbers intact.
      */
     fun scrubOtpsAndSecrets(input: String): ScrubResult {
         if (input.isEmpty()) {
@@ -75,25 +95,17 @@ object SecretScrubber {
         current = bearerResult.text
         totalRedactions += bearerResult.redactedCount
 
-        val apiKeyResult = replaceWholeMatch(current, API_KEY_REGEX)
-        current = apiKeyResult.text
-        totalRedactions += apiKeyResult.redactedCount
+        for (rule in WHOLE_MATCH_RULES) {
+            val result = replaceWholeMatch(current, rule)
+            current = result.text
+            totalRedactions += result.redactedCount
+        }
 
-        val googleOtpResult = replaceWholeMatch(current, GOOGLE_OTP_REGEX)
-        current = googleOtpResult.text
-        totalRedactions += googleOtpResult.redactedCount
-
-        val cvvResult = replaceCapturingPrefix(current, CVV_REGEX)
-        current = cvvResult.text
-        totalRedactions += cvvResult.redactedCount
-
-        val directOtpResult = replaceCapturingPrefix(current, DIRECT_OTP_AFTER_KEYWORD_REGEX)
-        current = directOtpResult.text
-        totalRedactions += directOtpResult.redactedCount
-
-        val clauseOtpResult = replaceCapturingPrefix(current, CLAUSE_OTP_AFTER_KEYWORD_REGEX)
-        current = clauseOtpResult.text
-        totalRedactions += clauseOtpResult.redactedCount
+        for (rule in PREFIX_CAPTURE_RULES) {
+            val result = replaceCapturingPrefix(current, rule)
+            current = result.text
+            totalRedactions += result.redactedCount
+        }
 
         val leadingOtpResult = replaceLeadingOtp(current)
         current = leadingOtpResult.text
@@ -137,11 +149,31 @@ object SecretScrubber {
         var count = 0
         val replaced =
             OTP_BEFORE_KEYWORD_REGEX.replace(input) { match ->
-                count++
-                "${match.groupValues[1]}$REDACTED_PLACEHOLDER${match.groupValues[LEADING_OTP_SUFFIX_GROUP]}"
+                if (hasCurrencyPrefixBefore(input, match.range.first)) {
+                    match.value
+                } else {
+                    count++
+                    "${match.groupValues[1]}$REDACTED_PLACEHOLDER${match.groupValues[LEADING_OTP_SUFFIX_GROUP]}"
+                }
             }
         return ScrubResult(text = replaced, redactedCount = count)
     }
 
+    private fun hasCurrencyPrefixBefore(
+        input: String,
+        matchStart: Int,
+    ): Boolean {
+        var end = matchStart
+        while (end > 0 && input[end - 1].isWhitespace()) {
+            end--
+        }
+        if (end == 0) {
+            return false
+        }
+        val start = (end - CURRENCY_LOOKBACK_WINDOW).coerceAtLeast(0)
+        return CURRENCY_PREFIX_REGEX.containsMatchIn(input.substring(start, end))
+    }
+
     private const val LEADING_OTP_SUFFIX_GROUP = 3
+    private const val CURRENCY_LOOKBACK_WINDOW = 8
 }

@@ -1,10 +1,13 @@
 package dev.abeta.kmp.atoms.atoms
 
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -83,6 +86,43 @@ class NewAtomsComposeTest {
         }
 
     @Test
+    fun inlineExpandableCardPreservesChildAndTrailingHeaderClickHandlers() =
+        runComposeUiTest {
+            var toggleClicks = 0
+            var trailingClicks = 0
+            var bodyClicks = 0
+
+            setContent {
+                DesignTheme(darkTheme = false, reducedMotion = true) {
+                    UiInlineExpandableCard(
+                        title = "Sync Details",
+                        expanded = true,
+                        onToggle = { toggleClicks++ },
+                        trailingHeader = {
+                            Text(
+                                text = "Sync now",
+                                modifier = Modifier.testTag("trailing_action").clickable { trailingClicks++ },
+                            )
+                        },
+                    ) {
+                        Text(
+                            text = "Retry failed item",
+                            modifier = Modifier.testTag("body_action").clickable { bodyClicks++ },
+                        )
+                    }
+                }
+            }
+
+            onNodeWithTag("trailing_action").performClick()
+            onNodeWithTag("body_action").performClick()
+            onNodeWithTag("expandable_card_header").performClick()
+
+            assertEquals(1, trailingClicks)
+            assertEquals(1, bodyClicks)
+            assertEquals(1, toggleClicks)
+        }
+
+    @Test
     fun streamingTextRendersMarkdownAndStreamingIndicator() =
         runComposeUiTest {
             setContent {
@@ -120,6 +160,26 @@ class NewAtomsComposeTest {
                 assertTrue(
                     ColorAccessibility.meetsWcagAA(colors.text.secondary, colors.surface.secondary),
                     "Streaming indicator text contrast failed for $preset dark=$dark",
+                )
+                assertTrue(
+                    ColorAccessibility.meetsWcagAA(colors.icon.brand, colors.surface.elevated, largeText = true),
+                    "Streaming dot contrast on elevated surface failed for $preset dark=$dark",
+                )
+                assertTrue(
+                    ColorAccessibility.meetsWcagAA(colors.icon.brand, colors.surface.primary, largeText = true),
+                    "Streaming dot contrast on primary surface failed for $preset dark=$dark",
+                )
+                assertTrue(
+                    ColorAccessibility.meetsWcagAA(colors.text.primary, colors.surface.elevated),
+                    "Expandable card title contrast failed for $preset dark=$dark",
+                )
+                assertTrue(
+                    ColorAccessibility.meetsWcagAA(colors.text.secondary, colors.surface.elevated),
+                    "Expandable card subtitle contrast failed for $preset dark=$dark",
+                )
+                assertTrue(
+                    ColorAccessibility.meetsWcagAA(colors.icon.secondary, colors.surface.elevated, largeText = true),
+                    "Expandable card chevron contrast failed for $preset dark=$dark",
                 )
             }
         }

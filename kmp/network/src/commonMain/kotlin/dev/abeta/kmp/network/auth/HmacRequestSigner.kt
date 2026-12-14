@@ -125,6 +125,9 @@ object HmacRequestSigner {
     /**
      * Signs an HTTP request using the canonical newline-delimited payload:
      * `METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256_HEX(body)`.
+     *
+     * Rejects CR/LF line breaks in [method], [path], [timestamp], or [nonce] to prevent
+     * canonical delimiter smuggling across request components.
      */
     @Suppress("LongParameterList")
     fun signRequest(
@@ -135,6 +138,10 @@ object HmacRequestSigner {
         nonce: String,
         body: ByteArray,
     ): String {
+        require(!containsLineBreak(method)) { "HTTP method must not contain line breaks." }
+        require(!containsLineBreak(path)) { "Request path must not contain line breaks." }
+        require(!containsLineBreak(timestamp)) { "Timestamp must not contain line breaks." }
+        require(!containsLineBreak(nonce)) { "Nonce must not contain line breaks." }
         val canonical =
             buildString {
                 append(method.trim().uppercase())
@@ -154,7 +161,8 @@ object HmacRequestSigner {
      * Verifies [providedSignatureHex] against the canonical HMAC-SHA256 signature for the request
      * using [constantTimeEquals].
      *
-     * Empty secrets, blank signatures, and malformed non-64-character hex inputs always return `false`.
+     * Empty secrets, blank signatures, malformed non-64-character hex inputs, and CR/LF line breaks
+     * in request components always return `false`.
      */
     @Suppress("LongParameterList")
     fun verifyRequest(
@@ -168,8 +176,14 @@ object HmacRequestSigner {
     ): Boolean {
         val normalized = providedSignatureHex.trim().lowercase()
         val expectedHexLength = DIGEST_SIZE_BYTES * 2
+        val hasSmuggledLineBreak =
+            containsLineBreak(method) ||
+                containsLineBreak(path) ||
+                containsLineBreak(timestamp) ||
+                containsLineBreak(nonce)
         val isValidInput =
             secret.isNotEmpty() &&
+                !hasSmuggledLineBreak &&
                 normalized.length == expectedHexLength &&
                 normalized.all { it in '0'..'9' || it in 'a'..'f' }
         return if (!isValidInput) {
@@ -319,3 +333,5 @@ object HmacRequestSigner {
         return chars.concatToString()
     }
 }
+
+private fun containsLineBreak(value: String): Boolean = value.any { it == '\n' || it == '\r' }

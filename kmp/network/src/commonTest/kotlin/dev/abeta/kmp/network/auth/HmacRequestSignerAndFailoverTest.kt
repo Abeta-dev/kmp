@@ -31,10 +31,24 @@ class HmacRequestSignerAndFailoverTest {
             "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
             HmacRequestSigner.sha256Hex("a".repeat(55).encodeToByteArray()),
         )
+        // 56-byte boundary (56 + 1 + 8 = 65 -> spills into second 64-byte block)
+        assertEquals(
+            "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
+            HmacRequestSigner.sha256Hex("a".repeat(56).encodeToByteArray()),
+        )
         // 64-byte full-block boundary (spills padding into second 64-byte block)
         assertEquals(
             "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
             HmacRequestSigner.sha256Hex("a".repeat(64).encodeToByteArray()),
+        )
+        // 128-byte multi-block boundary + non-ASCII UTF-8 bytes
+        assertEquals(
+            "6836cf13bac400e9105071cd6af47084dfacad4e5e302c94bfed24e013afb73e",
+            HmacRequestSigner.sha256Hex("a".repeat(128).encodeToByteArray()),
+        )
+        assertEquals(
+            "ff4051a665c93e98c858eeb0daf712c2662788b109c7714e307be8244a9a48c6",
+            HmacRequestSigner.sha256Hex("café 🚀 हिन्दी".encodeToByteArray()),
         )
     }
 
@@ -70,6 +84,21 @@ class HmacRequestSignerAndFailoverTest {
             HmacRequestSigner.hmacSha256Hex(
                 secret = ByteArray(131) { 0xaa.toByte() },
                 message = "Test Using Larger Than Block-Size Key - Hash Key First".encodeToByteArray(),
+            ),
+        )
+        // RFC 2104 edge cases: empty key and exact 64-byte block-size key
+        assertEquals(
+            "5f576a8d68fe4fb7eb823227246353c0870c3b0e878997341db1226b4bd88d61",
+            HmacRequestSigner.hmacSha256Hex(
+                secret = ByteArray(0),
+                message = "msg".encodeToByteArray(),
+            ),
+        )
+        assertEquals(
+            "8e814cea06203799bac76ca7bd98fd6cf5c7d1ada45e4dd1f2eba58563094d2a",
+            HmacRequestSigner.hmacSha256Hex(
+                secret = "k".repeat(64).encodeToByteArray(),
+                message = "exact-block".encodeToByteArray(),
             ),
         )
     }
@@ -203,5 +232,78 @@ class HmacRequestSignerAndFailoverTest {
                 )
             val selected = RouteFailoverResolver.resolveFirstHealthy(candidates) { false }
             assertNull(selected)
+        }
+
+    @Test
+    fun signAndVerifyRejectCanonicalLineBreakSmuggling() {
+        val secret = "super-secret-signing-key"
+        val body = """{"delta":true}""".encodeToByteArray()
+        val bodyHash = HmacRequestSigner.sha256Hex(body)
+        val smuggledCanonical = "POST\n/api/v1/sync\n1733822762\nn1\nn2\n$bodyHash"
+        val collidingMac =
+            HmacRequestSigner.hmacSha256Hex(
+                secret = secret.encodeToByteArray(),
+                message = smuggledCanonical.encodeToByteArray(),
+            )
+
+        assertFailsWith<IllegalArgumentException> {
+            HmacRequestSigner.signRequest(secret, "POST\nGET", "/api/v1/sync", "1733822762", "n1", body)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            HmacRequestSigner.signRequest(secret, "POST", "/api/v1/sync\n1733822762", "n1", "n2", body)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            HmacRequestSigner.signRequest(secret, "POST", "/api/v1/sync", "1733822762\rn1", "n2", body)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            HmacRequestSigner.signRequest(secret, "POST", "/api/v1/sync", "1733822762", "n1\nn2", body)
+        }
+
+        assertFalse(
+            HmacRequestSigner.verifyRequest(
+                secret = secret,
+                method = "POST",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "n1\nn2",
+                body = body,
+                providedSignatureHex = collidingMac,
+            ),
+        )
+        assertFalse(
+            HmacRequestSigner.verifyRequest(
+                secret = secret,
+                method = "POST",
+                path = "/api/v1/sync\n1733822762",
+                timestamp = "n1",
+                nonce = "n2",
+                body = body,
+                providedSignatureHex = collidingMac,
+            ),
+        )
+        assertFalse(
+            HmacRequestSigner.verifyRequest(
+                secret = secret,
+                method = "POST\r",
+                path = "/api/v1/sync",
+                timestamp = "1733822762",
+                nonce = "n1",
+                body = body,
+                providedSignatureHex = collidingMac,
+            ),
+        )
+    }
+
+    @Test
+    fun routeFailoverResolverReturnsNullForEmptyCandidatesList() =
+        runTest {
+            var probeCalls = 0
+            val selected =
+                RouteFailoverResolver.resolveFirstHealthy(emptyList()) {
+                    probeCalls++
+                    true
+                }
+            assertNull(selected)
+            assertEquals(0, probeCalls)
         }
 }
