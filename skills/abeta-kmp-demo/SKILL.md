@@ -37,7 +37,7 @@ The 7 core screens below (plus `fresh-home` and the 4 **Abeta Pay** screens `pay
 # 4. Storybook — Desktop JVM (20 interactive stories across LIVE_DEMOS, FOUNDATIONS, ATOMS, SNIPPETS, PLAYGROUND)
 (cd kmp && ./gradlew :storybook:run)
 
-# 5. Storybook — WasmJS Browser Web App (includes all 7 Live Super-App Demos playable zero-backend, All 23 Snippets, & 8 UI Atom stories covering all 31 atoms)
+# 5. Storybook — WasmJS Browser Web App (includes all 7 Live Super-App Demos playable zero-backend, All 23 Snippets, & 8 UI Atom stories covering all 34 atoms)
 (cd kmp && ./gradlew :storybook:wasmJsBrowserDevelopmentRun)
 
 # 6. Export fresh Retina PNG screenshots for Demo, Super-App Verticals, & Storybook -> docs/assets/screenshots/
@@ -51,7 +51,7 @@ The 7 core screens below (plus `fresh-home` and the 4 **Abeta Pay** screens `pay
 
 - **LIVE_DEMOS**: Live 7-in-1 Super-App Demos — **Abeta Fresh**, **Abeta Bites**, **Abeta Pulse**, **Abeta Mart**, **Abeta Spark**, **Abeta Trade**, **Abeta Pay** & **Watch** with zero-backend offline parity & `?story=&app=` URL deep links (`SuperAppDemosStory.kt`)
 - **FOUNDATIONS**: Introduction (`IntroductionStory.kt`), Design Tokens — Color Palette, WCAG Contrast, Typography & Theme Presets (`FoundationsStories.kt`)
-- **ATOMS (8 stories covering all 31 atoms)**: Button, Text & Tag, TextField, Icons/Progress/Media (incl. `UiMediaPager`), Controls/Avatar/Skeleton (`AtomStories.kt`, `ControlsAndDataAtomsStory.kt`), Selection/Chips/OTP (`ExtendedAtomSelectionStory.kt`: `UiRadioGroup`, `UiSelect`, `UiOtpInput`, `UiChip`, `UiSegmentedControl`), Commerce/Pricing/QR (`ExtendedAtomCommerceStory.kt`: `UiPrice`, `UiRating`, `UiKeyValueRow`, ISO/IEC 18004 `UiQrCode`, `UiStepper`), Badges/Alerts/Telemetry (`ExtendedAtomTelemetryStory.kt`: `UiBadge`, `UiAlertBanner`, `UiStatTile`, `UiCountdown`, `UiRollingCounter`)
+- **ATOMS (8 stories covering all 34 atoms)**: Button, Text & Tag, TextField, Icons/Progress/Media (incl. `UiMediaPager`), Controls/Avatar/Skeleton (`AtomStories.kt`, `ControlsAndDataAtomsStory.kt`), Selection/Chips/OTP (`ExtendedAtomSelectionStory.kt`: `UiRadioGroup`, `UiSelect`, `UiOtpInput`, `UiChip`, `UiSegmentedControl`), Commerce/Pricing/QR (`ExtendedAtomCommerceStory.kt`: `UiPrice`, `UiRating`, `UiKeyValueRow`, ISO/IEC 18004 `UiQrCode`, `UiStepper`), Badges/Alerts/Telemetry (`ExtendedAtomTelemetryStory.kt` + `PrimitivesV11StorySections.kt`: `UiBadge`, `UiAlertBanner`, `UiStatTile`, `UiCountdown`, `UiRollingCounter`, `UiUndoToast`, `UiInlineExpandableCard`, `UiStreamingText`)
 - **SNIPPETS**: All 23 Snippets Gallery (`SnippetsStory.kt`, incl. `custom_slot` & `graph_canvas`)
 - **PLAYGROUND**: Interactive Action Dispatcher Sandbox (`PlaygroundStory.kt`), Motion & Abeta Fresh Store (`MotionAndStoreStory.kt`), Live Go BFF Explorer with Built-in Demo + Remote BFF toggle (`LiveBffStory.kt`), Responsive Form Factors & Voice/Desktop OS Bridges (`ResponsiveAndBridgesStory.kt`), Discovery/Search/Swipe (`DiscoveryAndSearchStory.kt`), Animation & Nudges Lab (`AnimationNudgesStory.kt`), Atomic Snippet Crafter (`SnippetCrafterStory.kt`), End-to-End App Journeys (`EndToEndJourneysStory.kt`)
 

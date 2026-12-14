@@ -129,6 +129,15 @@ def load_source_of_truth() -> tuple[dict[str, str], list[str]]:
     symbols_json = json.loads(read_text("docs/codegraph/symbols.json"))
     truth["total_symbols"] = str(symbols_json["stats"]["total_symbols"])
     truth["total_symbols_fmt"] = f"{int(truth['total_symbols']):,}"
+
+    # Count actual stateless Ui* Compose atoms in kmp/ui-atoms (excluding overlay & port files)
+    atoms_dir = ROOT / "kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms"
+    non_atom_ui_files = {"UiCelebrationBurst.kt", "UiImageRenderer.kt"}
+    atom_names = sorted(
+        p.stem for p in atoms_dir.glob("Ui*.kt") if p.name not in non_atom_ui_files
+    )
+    truth["ui_atom_count"] = str(len(atom_names))
+    truth["ui_atom_names"] = ",".join(atom_names)
     return truth, errors
 
 
@@ -148,6 +157,24 @@ def check_storybook(truth: dict[str, str], errors: list[str]) -> None:
     expected_bom = f'v{truth["kmp_version"]} BOM'
     if expected_bom not in atoms:
         errors.append(f"[Storybook] {atoms_rel} must display `{expected_bom}`")
+
+    # Ensure every public Ui* atom in kmp/ui-atoms is showcased in kmp/storybook
+    storybook_src = ROOT / "kmp/storybook/src/commonMain/kotlin/dev/abeta/kmp/storybook"
+    storybook_corpus = "\n".join(
+        p.read_text(encoding="utf-8", errors="replace") for p in storybook_src.glob("*.kt")
+    )
+    for atom_name in truth["ui_atom_names"].split(","):
+        if atom_name and atom_name not in storybook_corpus:
+            errors.append(
+                f"[StorybookCoverage] Public UI atom `{atom_name}` in kmp/ui-atoms is missing from kmp/storybook stories"
+            )
+
+    sb_html = read_text("kmp/storybook/src/wasmJsMain/resources/index.html")
+    atom_count = truth["ui_atom_count"]
+    if f"{atom_count} stateless atoms" not in sb_html or f"{atom_count} atoms" not in sb_html:
+        errors.append(
+            f"[Storybook] kmp/storybook/src/wasmJsMain/resources/index.html must reflect `{atom_count}` UI atoms"
+        )
 
 
 def check_required_anchors(truth: dict[str, str], errors: list[str]) -> None:
@@ -209,6 +236,30 @@ def check_required_anchors(truth: dict[str, str], errors: list[str]) -> None:
     for rel in ("llms-full.txt", "docs/gradle-bom-guide.md"):
         if f"DateTime `{dt_ver}`" not in read_text(rel):
             errors.append(f"[ToolchainDocs] {rel} must list DateTime `{dt_ver}` matching libs.versions.toml")
+
+    # Verify live UI atom count matches kmp/ui-atoms across core docs, llms*.txt & portal
+    ac = truth["ui_atom_count"]
+    for rel in (
+        "README.md",
+        "PRODUCT.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        "llms.txt",
+        "llms-full.txt",
+        "docs/architecture.md",
+        "wiki/Home.md",
+        "wiki/Atomic-Design-System.md",
+    ):
+        if not re.search(rf"\b{re.escape(ac)}\b", read_text(rel)):
+            errors.append(
+                f"[AtomCountDocs] {rel} must reflect current stateless Compose UI atom count `{ac}`"
+            )
+    portal_html = read_text("docs/site/index.html")
+    if f"<dt>Compose Atoms</dt><dd class=\"spec-value\">{ac}</dd>" not in portal_html:
+        errors.append(
+            f"[AtomCountDocs] docs/site/index.html spec-strip must show `{ac}` Compose Atoms"
+        )
 
 
 def check_portal_and_impeccable(truth: dict[str, str], errors: list[str]) -> None:

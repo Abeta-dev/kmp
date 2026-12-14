@@ -8,11 +8,11 @@ It provides offline-first structured storage across **Android, Wear OS, JVM Desk
 
 ## 1. Toolchain & Artifact Coordinates
 
-All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.toml`](../kmp/dependencyManagement/gradle/libs.versions.toml) and aligned via `io.github.abeta-dev:bom:0.10.1`:
+All versions are centralized in [`kmp/dependencyManagement/gradle/libs.versions.toml`](../kmp/dependencyManagement/gradle/libs.versions.toml) and aligned via `io.github.abeta-dev:bom:0.11.0`:
 
 | Component | Maven Coordinate / Plugin | Version |
 | :--- | :--- | :--- |
-| **Abeta Database Module** | `io.github.abeta-dev:database` (incl. native `database-android` `.aar`) | `0.10.1` (aligned by `io.github.abeta-dev:bom:0.10.1`) |
+| **Abeta Database Module** | `io.github.abeta-dev:database` (incl. native `database-android` `.aar`) | `0.11.0` (aligned by `io.github.abeta-dev:bom:0.11.0`) |
 | **Room 3 Runtime** | `androidx.room3:room3-runtime` | `3.0.3` |
 | **Room 3 KSP Compiler** | `androidx.room3:room3-compiler` | `3.0.3` |
 | **Room 3 Gradle Plugin** | `androidx.room3` | `3.0.3` |
@@ -103,6 +103,14 @@ val sessionStore = PersistentSessionStore(store = sessionKv)
 // Pass screenKv into createSduiKoinModule(..., cacheStore = screenKv) or CachedScreenRepository(...)
 ```
 
+### Hybrid Lexical (FTS5) + Vector Search (`HybridRrfScorer`)
+
+Starting in **`v0.11.0`**, `io.github.abeta-dev:database` also exports pure-KMP hybrid retrieval helpers under `dev.abeta.kmp.database.search`:
+
+- **`HybridRrfScorer.sanitizeFtsQuery(raw)`**: strips FTS5 syntax-breaking punctuation while keeping Unicode alphanumeric terms and neutralizing standalone uppercase FTS5 operators (`AND`, `OR`, `NOT`, `NEAR`).
+- **`HybridRrfScorer.cosineSimilarity(a, b)`**: computes bounded `[-1.0, 1.0]` cosine similarity across dense embedding vectors with safe `0.0` handling for empty, mismatched, zero-magnitude, or non-finite inputs.
+- **`HybridRrfScorer.fuseReciprocalRank(lexicalIds, vectorIds, k, lexicalWeight, vectorWeight, limit)`**: merges ranked FTS5 and vector candidates into deterministic `ScoredHit` results (`score = lexicalWeight / (k + lexicalRank) + vectorWeight / (k + vectorRank)`).
+
 ---
 
 ## 4. Schema Export & Safe Migrations
@@ -140,7 +148,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("abetaLibs") {
-            from("io.github.abeta-dev:dependencies:0.10.1")
+            from("io.github.abeta-dev:dependencies:0.11.0")
         }
     }
 }
@@ -152,7 +160,7 @@ dependencyResolutionManagement {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1"))
+            implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.11.0"))
             implementation("io.github.abeta-dev:core")
             implementation("io.github.abeta-dev:database")
             // Optional SDUI & networking modules aligned by the same BOM:
@@ -170,7 +178,7 @@ kotlin {
 
 ### A. Android & Wear OS (Native `androidMain` Driver + `AbetaAndroidContext`)
 
-`io.github.abeta-dev:database` ships a native `io.github.abeta-dev:database-android:0.10.1` `.aar` with a built-in `androidMain` Room 3 builder (`DatabaseFactory.android.kt`). Initialize `AbetaAndroidContext` once in `Application.onCreate()` (or early in your host `Activity`), then call the shared `createAbetaLocalDatabase(...)` directly from `commonMain`:
+`io.github.abeta-dev:database` ships a native `io.github.abeta-dev:database-android:0.11.0` `.aar` with a built-in `androidMain` Room 3 builder (`DatabaseFactory.android.kt`). Initialize `AbetaAndroidContext` once in `Application.onCreate()` (or early in your host `Activity`), then call the shared `createAbetaLocalDatabase(...)` directly from `commonMain`:
 
 ```kotlin
 // Application.onCreate() or host Activity.onCreate()

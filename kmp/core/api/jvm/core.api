@@ -1,3 +1,260 @@
+public final class dev/abeta/kmp/core/ai/AiRouteTier : java/lang/Enum {
+	public static final field CLOUD_BYOK Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public static final field Companion Ldev/abeta/kmp/core/ai/AiRouteTier$Companion;
+	public static final field LAN_BRIDGE Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public static final field ON_DEVICE_ZERO_COST Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public static fun values ()[Ldev/abeta/kmp/core/ai/AiRouteTier;
+}
+
+public final class dev/abeta/kmp/core/ai/AiRouteTier$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ExtractedMediaPayload {
+	public static final field Companion Ldev/abeta/kmp/core/ai/ExtractedMediaPayload$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;I)Ldev/abeta/kmp/core/ai/ExtractedMediaPayload;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/ai/ExtractedMediaPayload;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IILjava/lang/Object;)Ldev/abeta/kmp/core/ai/ExtractedMediaPayload;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioTranscript ()Ljava/lang/String;
+	public final fun getBarcodes ()Ljava/util/List;
+	public final fun getFrameCount ()I
+	public final fun getOcrText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/ai/ExtractedMediaPayload$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/ExtractedMediaPayload$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/ai/ExtractedMediaPayload;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/ai/ExtractedMediaPayload;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ExtractedMediaPayload$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/InferenceChunk {
+	public static final field Companion Ldev/abeta/kmp/core/ai/InferenceChunk$Companion;
+	public fun <init> (Ljava/lang/String;ZLdev/abeta/kmp/core/ai/AiRouteTier;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLdev/abeta/kmp/core/ai/AiRouteTier;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public final fun copy (Ljava/lang/String;ZLdev/abeta/kmp/core/ai/AiRouteTier;)Ldev/abeta/kmp/core/ai/InferenceChunk;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/ai/InferenceChunk;Ljava/lang/String;ZLdev/abeta/kmp/core/ai/AiRouteTier;ILjava/lang/Object;)Ldev/abeta/kmp/core/ai/InferenceChunk;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRouteTier ()Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isFinal ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/ai/InferenceChunk$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/InferenceChunk$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/ai/InferenceChunk;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/ai/InferenceChunk;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/InferenceChunk$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelArtifactSpec {
+	public static final field Companion Ldev/abeta/kmp/core/ai/ModelArtifactSpec$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIILjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIILjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIILjava/lang/String;Ljava/lang/String;)Ldev/abeta/kmp/core/ai/ModelArtifactSpec;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/ai/ModelArtifactSpec;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/ai/ModelArtifactSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompanionArtifactUrl ()Ljava/lang/String;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public final fun getDownloadSizeMb ()I
+	public final fun getDownloadUrl ()Ljava/lang/String;
+	public final fun getExpectedSha256 ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMinDeviceRamMb ()I
+	public final fun getRuntimeRamMb ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/ai/ModelArtifactSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/ModelArtifactSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/ai/ModelArtifactSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/ai/ModelArtifactSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelArtifactSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelOtaPolicy {
+	public static final field Companion Ldev/abeta/kmp/core/ai/ModelOtaPolicy$Companion;
+	public static final field DEFAULT_LOW_BATTERY_UNLOAD_PCT I
+	public static final field DEFAULT_MAX_RUNTIME_RAM_MB I
+	public static final field DEFAULT_MIN_FREE_STORAGE_MULTIPLIER I
+	public fun <init> ()V
+	public fun <init> (IIZZI)V
+	public synthetic fun <init> (IIZZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()I
+	public final fun copy (IIZZI)Ldev/abeta/kmp/core/ai/ModelOtaPolicy;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/ai/ModelOtaPolicy;IIZZIILjava/lang/Object;)Ldev/abeta/kmp/core/ai/ModelOtaPolicy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLowBatteryUnloadPct ()I
+	public final fun getMaxRuntimeRamMb ()I
+	public final fun getMinFreeStorageMultiplier ()I
+	public final fun getRequireHttps ()Z
+	public final fun getRequireWifiOnly ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/ai/ModelOtaPolicy$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/ModelOtaPolicy$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/ai/ModelOtaPolicy;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/ai/ModelOtaPolicy;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelOtaPolicy$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelOtaPreflightEvaluator {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/ModelOtaPreflightEvaluator;
+	public final fun evaluate (Ldev/abeta/kmp/core/ai/ModelArtifactSpec;IIZIZLdev/abeta/kmp/core/ai/ModelOtaPolicy;)Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;
+	public static synthetic fun evaluate$default (Ldev/abeta/kmp/core/ai/ModelOtaPreflightEvaluator;Ldev/abeta/kmp/core/ai/ModelArtifactSpec;IIZIZLdev/abeta/kmp/core/ai/ModelOtaPolicy;ILjava/lang/Object;)Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelOtaPreflightResult {
+	public static final field Companion Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult$Companion;
+	public fun <init> (ZLjava/util/List;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (ZLjava/util/List;)Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;ZLjava/util/List;ILjava/lang/Object;)Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowed ()Z
+	public final fun getReasons ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/ai/ModelOtaPreflightResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/ai/ModelOtaPreflightResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/ModelOtaPreflightResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class dev/abeta/kmp/core/ai/OcrAndMediaExtractionPort {
+	public static final field Companion Ldev/abeta/kmp/core/ai/OcrAndMediaExtractionPort$Companion;
+	public static final field DEFAULT_MAX_VIDEO_FRAMES I
+	public abstract fun extractFromImage ([BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun extractFromVideoUri (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun extractFromVideoUri$default (Ldev/abeta/kmp/core/ai/OcrAndMediaExtractionPort;Ljava/lang/String;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/ai/OcrAndMediaExtractionPort$Companion {
+	public static final field DEFAULT_MAX_VIDEO_FRAMES I
+}
+
+public final class dev/abeta/kmp/core/ai/OcrAndMediaExtractionPort$DefaultImpls {
+	public static synthetic fun extractFromVideoUri$default (Ldev/abeta/kmp/core/ai/OcrAndMediaExtractionPort;Ljava/lang/String;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/abeta/kmp/core/ai/StreamingTextInferencePort {
+	public abstract fun getEngineName ()Ljava/lang/String;
+	public abstract fun getTier ()Ldev/abeta/kmp/core/ai/AiRouteTier;
+	public abstract fun isAvailable (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun stream (Ldev/abeta/kmp/core/ai/TextInferenceRequest;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class dev/abeta/kmp/core/ai/TextInferenceRequest {
+	public static final field Companion Ldev/abeta/kmp/core/ai/TextInferenceRequest$Companion;
+	public static final field DEFAULT_MAX_TOKENS I
+	public static final field DEFAULT_TEMPERATURE D
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ID)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;IDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()D
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ID)Ldev/abeta/kmp/core/ai/TextInferenceRequest;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/ai/TextInferenceRequest;Ljava/lang/String;Ljava/lang/String;IDILjava/lang/Object;)Ldev/abeta/kmp/core/ai/TextInferenceRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxTokens ()I
+	public final fun getPrompt ()Ljava/lang/String;
+	public final fun getSystemPrompt ()Ljava/lang/String;
+	public final fun getTemperature ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/ai/TextInferenceRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/ai/TextInferenceRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/ai/TextInferenceRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/ai/TextInferenceRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/ai/TextInferenceRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class dev/abeta/kmp/core/coroutines/CustomDispatcherProvider : dev/abeta/kmp/core/coroutines/DispatcherProvider {
 	public static final field Companion Ldev/abeta/kmp/core/coroutines/CustomDispatcherProvider$Companion;
 	public fun <init> (Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;)V
@@ -540,6 +797,183 @@ public final class dev/abeta/kmp/core/platform/AudioLevelSample {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class dev/abeta/kmp/core/platform/BackgroundAudioRecorderPort {
+	public abstract fun cancelRecording (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun isRecording ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun startRecording (Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun startRecording$default (Ldev/abeta/kmp/core/platform/BackgroundAudioRecorderPort;Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun stopRecording (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/BackgroundAudioRecorderPort$DefaultImpls {
+	public static synthetic fun startRecording$default (Ldev/abeta/kmp/core/platform/BackgroundAudioRecorderPort;Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/BackgroundRecordingRequest {
+	public static final field Companion Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest$Companion;
+	public fun <init> ()V
+	public fun <init> (IILjava/lang/Integer;Ljava/lang/String;)V
+	public synthetic fun <init> (IILjava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (IILjava/lang/Integer;Ljava/lang/String;)Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;IILjava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChannels ()I
+	public final fun getMaxDurationSeconds ()Ljava/lang/Integer;
+	public final fun getNotificationTitle ()Ljava/lang/String;
+	public final fun getSampleRateHz ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/BackgroundRecordingRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/BackgroundRecordingRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/BackgroundRecordingResult {
+	public static final field Companion Ldev/abeta/kmp/core/platform/BackgroundRecordingResult$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/Long;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()J
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/Long;)Ldev/abeta/kmp/core/platform/BackgroundRecordingResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/BackgroundRecordingResult;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/Long;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/BackgroundRecordingResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDurationMillis ()J
+	public final fun getFileUri ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getSessionId ()Ljava/lang/String;
+	public final fun getSizeBytes ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/BackgroundRecordingResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/BackgroundRecordingResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/BackgroundRecordingResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/BackgroundRecordingResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/BackgroundRecordingResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class dev/abeta/kmp/core/platform/CameraCapturePort {
+	public abstract fun capturePhoto (Ldev/abeta/kmp/core/platform/CameraCaptureRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun capturePhoto$default (Ldev/abeta/kmp/core/platform/CameraCapturePort;Ldev/abeta/kmp/core/platform/CameraCaptureRequest;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/CameraCapturePort$DefaultImpls {
+	public static synthetic fun capturePhoto$default (Ldev/abeta/kmp/core/platform/CameraCapturePort;Ldev/abeta/kmp/core/platform/CameraCaptureRequest;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/CameraCaptureRequest {
+	public static final field Companion Ldev/abeta/kmp/core/platform/CameraCaptureRequest$Companion;
+	public static final field DEFAULT_JPEG_QUALITY I
+	public fun <init> ()V
+	public fun <init> (Ldev/abeta/kmp/core/platform/CameraLensFacing;Ljava/lang/Integer;I)V
+	public synthetic fun <init> (Ldev/abeta/kmp/core/platform/CameraLensFacing;Ljava/lang/Integer;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ldev/abeta/kmp/core/platform/CameraLensFacing;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()I
+	public final fun copy (Ldev/abeta/kmp/core/platform/CameraLensFacing;Ljava/lang/Integer;I)Ldev/abeta/kmp/core/platform/CameraCaptureRequest;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/CameraCaptureRequest;Ldev/abeta/kmp/core/platform/CameraLensFacing;Ljava/lang/Integer;IILjava/lang/Object;)Ldev/abeta/kmp/core/platform/CameraCaptureRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getJpegQuality ()I
+	public final fun getLensFacing ()Ldev/abeta/kmp/core/platform/CameraLensFacing;
+	public final fun getMaxDimensionPx ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/CameraCaptureRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/CameraCaptureRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/CameraCaptureRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/CameraCaptureRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/CameraCaptureRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/CameraLensFacing : java/lang/Enum {
+	public static final field BACK Ldev/abeta/kmp/core/platform/CameraLensFacing;
+	public static final field Companion Ldev/abeta/kmp/core/platform/CameraLensFacing$Companion;
+	public static final field FRONT Ldev/abeta/kmp/core/platform/CameraLensFacing;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/abeta/kmp/core/platform/CameraLensFacing;
+	public static fun values ()[Ldev/abeta/kmp/core/platform/CameraLensFacing;
+}
+
+public final class dev/abeta/kmp/core/platform/CameraLensFacing$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/CapturedPhoto {
+	public static final field Companion Ldev/abeta/kmp/core/platform/CapturedPhoto$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;)Ldev/abeta/kmp/core/platform/CapturedPhoto;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/CapturedPhoto;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/CapturedPhoto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapturedAtEpochMillis ()Ljava/lang/Long;
+	public final fun getHeightPx ()Ljava/lang/Integer;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getSizeBytes ()Ljava/lang/Long;
+	public final fun getUri ()Ljava/lang/String;
+	public final fun getWidthPx ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/CapturedPhoto$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/CapturedPhoto$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/CapturedPhoto;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/CapturedPhoto;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/CapturedPhoto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public abstract interface class dev/abeta/kmp/core/platform/ClipboardPort {
 	public abstract fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/abeta/kmp/core/result/AppResult;
 	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/ClipboardPort;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/result/AppResult;
@@ -659,6 +1093,85 @@ public final class dev/abeta/kmp/core/platform/DeviceCoordinates {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/abeta/kmp/core/platform/DiscoveredLanPeer {
+	public static final field Companion Ldev/abeta/kmp/core/platform/DiscoveredLanPeer$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;)Ldev/abeta/kmp/core/platform/DiscoveredLanPeer;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/DiscoveredLanPeer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/DiscoveredLanPeer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPort ()I
+	public final fun getServiceName ()Ljava/lang/String;
+	public final fun getServiceType ()Ljava/lang/String;
+	public final fun getTxtRecords ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/DiscoveredLanPeer$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/DiscoveredLanPeer$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/DiscoveredLanPeer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/DiscoveredLanPeer;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/DiscoveredLanPeer$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/DocumentScanRequest {
+	public static final field Companion Ldev/abeta/kmp/core/platform/DocumentScanRequest$Companion;
+	public static final field DEFAULT_MAX_PAGES I
+	public fun <init> ()V
+	public fun <init> (IZZ)V
+	public synthetic fun <init> (IZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun copy (IZZ)Ldev/abeta/kmp/core/platform/DocumentScanRequest;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/DocumentScanRequest;IZZILjava/lang/Object;)Ldev/abeta/kmp/core/platform/DocumentScanRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowGalleryImport ()Z
+	public final fun getExtractText ()Z
+	public final fun getMaxPages ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/DocumentScanRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/DocumentScanRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/DocumentScanRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/DocumentScanRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/DocumentScanRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class dev/abeta/kmp/core/platform/DocumentScannerPort {
+	public abstract fun scanDocument (Ldev/abeta/kmp/core/platform/DocumentScanRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun scanDocument$default (Ldev/abeta/kmp/core/platform/DocumentScannerPort;Ldev/abeta/kmp/core/platform/DocumentScanRequest;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/DocumentScannerPort$DefaultImpls {
+	public static synthetic fun scanDocument$default (Ldev/abeta/kmp/core/platform/DocumentScannerPort;Ldev/abeta/kmp/core/platform/DocumentScanRequest;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public abstract interface class dev/abeta/kmp/core/platform/ExternalLauncherPort {
 	public abstract fun canOpenUrl (Ljava/lang/String;)Z
 	public abstract fun openUrl (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -725,6 +1238,99 @@ public final class dev/abeta/kmp/core/platform/FilePickerRequest {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/abeta/kmp/core/platform/GeofenceEvent {
+	public static final field Companion Ldev/abeta/kmp/core/platform/GeofenceEvent$Companion;
+	public fun <init> (Ljava/lang/String;Ldev/abeta/kmp/core/platform/GeofenceTransition;Ljava/lang/Double;Ljava/lang/Double;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/abeta/kmp/core/platform/GeofenceTransition;Ljava/lang/Double;Ljava/lang/Double;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/abeta/kmp/core/platform/GeofenceTransition;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()J
+	public final fun copy (Ljava/lang/String;Ldev/abeta/kmp/core/platform/GeofenceTransition;Ljava/lang/Double;Ljava/lang/Double;J)Ldev/abeta/kmp/core/platform/GeofenceEvent;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/GeofenceEvent;Ljava/lang/String;Ldev/abeta/kmp/core/platform/GeofenceTransition;Ljava/lang/Double;Ljava/lang/Double;JILjava/lang/Object;)Ldev/abeta/kmp/core/platform/GeofenceEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLatitude ()Ljava/lang/Double;
+	public final fun getLongitude ()Ljava/lang/Double;
+	public final fun getOccurredAtEpochMillis ()J
+	public final fun getRegionId ()Ljava/lang/String;
+	public final fun getTransition ()Ldev/abeta/kmp/core/platform/GeofenceTransition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/GeofenceEvent$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/GeofenceEvent$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/GeofenceEvent;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/GeofenceEvent;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/GeofenceEvent$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class dev/abeta/kmp/core/platform/GeofenceMonitorPort {
+	public abstract fun getEvents ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun registerRegion (Ldev/abeta/kmp/core/platform/GeofenceRegion;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun registeredRegions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun unregisterRegion (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/GeofenceRegion {
+	public static final field Companion Ldev/abeta/kmp/core/platform/GeofenceRegion$Companion;
+	public fun <init> (Ljava/lang/String;DDFLjava/util/Set;)V
+	public synthetic fun <init> (Ljava/lang/String;DDFLjava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()F
+	public final fun component5 ()Ljava/util/Set;
+	public final fun copy (Ljava/lang/String;DDFLjava/util/Set;)Ldev/abeta/kmp/core/platform/GeofenceRegion;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/GeofenceRegion;Ljava/lang/String;DDFLjava/util/Set;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/GeofenceRegion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLatitude ()D
+	public final fun getLongitude ()D
+	public final fun getRadiusMeters ()F
+	public final fun getTransitions ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/GeofenceRegion$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/GeofenceRegion$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/GeofenceRegion;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/GeofenceRegion;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/GeofenceRegion$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/GeofenceTransition : java/lang/Enum {
+	public static final field Companion Ldev/abeta/kmp/core/platform/GeofenceTransition$Companion;
+	public static final field DWELL Ldev/abeta/kmp/core/platform/GeofenceTransition;
+	public static final field ENTER Ldev/abeta/kmp/core/platform/GeofenceTransition;
+	public static final field EXIT Ldev/abeta/kmp/core/platform/GeofenceTransition;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/abeta/kmp/core/platform/GeofenceTransition;
+	public static fun values ()[Ldev/abeta/kmp/core/platform/GeofenceTransition;
+}
+
+public final class dev/abeta/kmp/core/platform/GeofenceTransition$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public abstract interface class dev/abeta/kmp/core/platform/HapticEngine {
 	public abstract fun perform (Ldev/abeta/kmp/core/platform/HapticStyle;)Ldev/abeta/kmp/core/result/AppResult;
 }
@@ -752,6 +1358,41 @@ public final class dev/abeta/kmp/core/platform/InMemoryClipboardPort : dev/abeta
 	public fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/abeta/kmp/core/result/AppResult;
 	public final fun getLastLabel ()Ljava/lang/String;
 	public fun readText ()Ldev/abeta/kmp/core/result/AppResult;
+}
+
+public final class dev/abeta/kmp/core/platform/LanDiscoveryRequest {
+	public static final field Companion Ldev/abeta/kmp/core/platform/LanDiscoveryRequest$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDomain ()Ljava/lang/String;
+	public final fun getServiceType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/LanDiscoveryRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/LanDiscoveryRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/LanDiscoveryRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class dev/abeta/kmp/core/platform/LanPeerDiscoveryPort {
+	public abstract fun discoverPeers (Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun stopDiscovery (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/abeta/kmp/core/platform/LauncherAndShare_jvmKt {
@@ -962,6 +1603,70 @@ public final class dev/abeta/kmp/core/platform/RecordingSharePort : dev/abeta/km
 	public fun share (Ldev/abeta/kmp/core/platform/ShareRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/abeta/kmp/core/platform/ScannedDocumentPage {
+	public static final field Companion Ldev/abeta/kmp/core/platform/ScannedDocumentPage$Companion;
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ldev/abeta/kmp/core/platform/ScannedDocumentPage;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/ScannedDocumentPage;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/ScannedDocumentPage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImageUri ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getOcrText ()Ljava/lang/String;
+	public final fun getPageIndex ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/ScannedDocumentPage$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/ScannedDocumentPage$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/ScannedDocumentPage;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/ScannedDocumentPage;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/ScannedDocumentPage$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/ScannedDocumentResult {
+	public static final field Companion Ldev/abeta/kmp/core/platform/ScannedDocumentResult$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;)Ldev/abeta/kmp/core/platform/ScannedDocumentResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/platform/ScannedDocumentResult;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/core/platform/ScannedDocumentResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPages ()Ljava/util/List;
+	public final fun getPdfUri ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/core/platform/ScannedDocumentResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/ScannedDocumentResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/core/platform/ScannedDocumentResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/core/platform/ScannedDocumentResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/core/platform/ScannedDocumentResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public abstract interface class dev/abeta/kmp/core/platform/SharePort {
 	public abstract fun share (Ldev/abeta/kmp/core/platform/ShareRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -1046,6 +1751,19 @@ public final class dev/abeta/kmp/core/platform/UnavailableAudioCapturePort : dev
 	public fun stopCapture (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/abeta/kmp/core/platform/UnavailableBackgroundAudioRecorderPort : dev/abeta/kmp/core/platform/BackgroundAudioRecorderPort {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableBackgroundAudioRecorderPort;
+	public fun cancelRecording (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isRecording ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun startRecording (Ldev/abeta/kmp/core/platform/BackgroundRecordingRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun stopRecording (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/UnavailableCameraCapturePort : dev/abeta/kmp/core/platform/CameraCapturePort {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableCameraCapturePort;
+	public fun capturePhoto (Ldev/abeta/kmp/core/platform/CameraCaptureRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/abeta/kmp/core/platform/UnavailableDesktopSystemPort : dev/abeta/kmp/core/platform/DesktopSystemPort {
 	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableDesktopSystemPort;
 	public fun isSupported ()Z
@@ -1055,9 +1773,28 @@ public final class dev/abeta/kmp/core/platform/UnavailableDesktopSystemPort : de
 	public fun updateTrayState (Ldev/abeta/kmp/core/platform/DesktopTrayState;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/abeta/kmp/core/platform/UnavailableDocumentScannerPort : dev/abeta/kmp/core/platform/DocumentScannerPort {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableDocumentScannerPort;
+	public fun scanDocument (Ldev/abeta/kmp/core/platform/DocumentScanRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/abeta/kmp/core/platform/UnavailableFilePickerPort : dev/abeta/kmp/core/platform/FilePickerPort {
 	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableFilePickerPort;
 	public fun pickFiles (Ldev/abeta/kmp/core/platform/FilePickerRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/UnavailableGeofenceMonitorPort : dev/abeta/kmp/core/platform/GeofenceMonitorPort {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableGeofenceMonitorPort;
+	public fun getEvents ()Lkotlinx/coroutines/flow/Flow;
+	public fun registerRegion (Ldev/abeta/kmp/core/platform/GeofenceRegion;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun registeredRegions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun unregisterRegion (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/abeta/kmp/core/platform/UnavailableLanPeerDiscoveryPort : dev/abeta/kmp/core/platform/LanPeerDiscoveryPort {
+	public static final field INSTANCE Ldev/abeta/kmp/core/platform/UnavailableLanPeerDiscoveryPort;
+	public fun discoverPeers (Ldev/abeta/kmp/core/platform/LanDiscoveryRequest;)Lkotlinx/coroutines/flow/Flow;
+	public fun stopDiscovery (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/abeta/kmp/core/platform/UnavailableLocationPort : dev/abeta/kmp/core/platform/LocationPort {
@@ -1318,6 +2055,25 @@ public final class dev/abeta/kmp/core/security/MaskingOptions {
 }
 
 public final class dev/abeta/kmp/core/security/MaskingOptions$Companion {
+}
+
+public final class dev/abeta/kmp/core/security/ScrubResult {
+	public fun <init> (Ljava/lang/String;I)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun copy (Ljava/lang/String;I)Ldev/abeta/kmp/core/security/ScrubResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/core/security/ScrubResult;Ljava/lang/String;IILjava/lang/Object;)Ldev/abeta/kmp/core/security/ScrubResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRedactedCount ()I
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/abeta/kmp/core/security/SecretScrubber {
+	public static final field INSTANCE Ldev/abeta/kmp/core/security/SecretScrubber;
+	public static final field REDACTED_PLACEHOLDER Ljava/lang/String;
+	public final fun scrubOtpsAndSecrets (Ljava/lang/String;)Ldev/abeta/kmp/core/security/ScrubResult;
 }
 
 public abstract interface class dev/abeta/kmp/core/security/SecureKeyValueStore : dev/abeta/kmp/core/storage/KeyValueStore {

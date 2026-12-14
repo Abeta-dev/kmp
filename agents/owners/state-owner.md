@@ -24,7 +24,7 @@ verification_command: "(cd kmp && ./gradlew :state:spotlessCheck :state:detekt :
 - **Paths**: `kmp/state/**`
 - **Maven Coordinate**: `io.github.abeta-dev:state` (incl. native `state-android` `.aar`; Kotlin package `dev.abeta.kmp.state`)
 - **Targets**: native `android` `.aar` (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`
-- **Core Responsibilities**: Thread-safe `SessionStore` / `PersistentSessionStore` / `SessionLifecycleManager`, `DataStoreKeyValueStore` (`androidx.datastore:datastore-preferences-core:1.3.0`), `createDiskKeyValueStore`, native `androidMain` `SharedPreferences`/DataStore/file/`StateLock` actuals (wired via `AbetaAndroidContext`), reactive schema-versioned `PreferenceStore`, `createSecurePersistentKeyValueStore(namespace)`, `FeatureFlagProvider`, and `OfflineMutationQueue`.
+- **Core Responsibilities**: Thread-safe `SessionStore` / `PersistentSessionStore` / `SessionLifecycleManager`, `DataStoreKeyValueStore` (`androidx.datastore:datastore-preferences-core:1.3.0`), `createDiskKeyValueStore`, native `androidMain` `SharedPreferences`/DataStore/file/`StateLock` actuals (wired via `AbetaAndroidContext`), reactive schema-versioned `PreferenceStore`, `createSecurePersistentKeyValueStore(namespace)`, `FeatureFlagProvider`, `OfflineMutationQueue`, and `BidirectionalLwwSyncEngine`.
 
 ## Non-Negotiable Architecture & Review Gates
 1. **Strict Layer 0 Boundary**: May ONLY depend on `projects.core`. NEVER host design tokens, Compose UI, SDUI DTOs, Room 3 (`projects.database`), or HTTP clients here.

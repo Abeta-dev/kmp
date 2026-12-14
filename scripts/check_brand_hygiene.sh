@@ -25,7 +25,7 @@ VIOLATIONS=0
 
 while IFS= read -r -d '' file; do
   case "$file" in
-    .git/*|*/.git/*|*/build/*|*/.build.nosync/*|*/.gradle/*|./.impeccable/audit/*|./.impeccable/critique/*|./.impeccable/config.local.json|./.impeccable/questions/*|./.impeccable/mocks/*|./.impeccable/review/*|*.jar|*.png|*.jpg|*.jpeg|*.webp|*.ico|*.pdf)
+    .git/*|*/.git/*|*/build/*|*/.build.nosync/*|*/.gradle/*|./graphify-out/*|*/graphify-out/*|./.graphify*|./.impeccable/audit/*|./.impeccable/critique/*|./.impeccable/config.local.json|./.impeccable/questions/*|./.impeccable/mocks/*|./.impeccable/review/*|*.jar|*.png|*.jpg|*.jpeg|*.webp|*.ico|*.pdf)
       continue
       ;;
   esac

@@ -2,8 +2,8 @@
 
 `abeta-dev/kmp` uses two Gradle artifacts on Maven Central (Kotlin package namespace remains `dev.abeta.kmp.*`) to standardize versions across internal modules and external consumers:
 
-1. **`io.github.abeta-dev:bom:0.10.1`** (`kmp/kmp-bom/build.gradle.kts`) — Java Platform BOM (`allowDependencies()` enabled) constraining all **11 publishable `io.github.abeta-dev:*` library modules** (including native `*-android` `.aar` targets via AGP `9.5.3` and Room 3 `database` schema v2) + `dependencies` (**13 Maven Central artifacts** total).
-2. **`io.github.abeta-dev:dependencies:0.10.1`** (`kmp/dependencyManagement/build.gradle.kts`) — Gradle Version Catalog generated from `kmp/dependencyManagement/gradle/libs.versions.toml` (Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Compose Material3 `1.13.0`, Gradle `9.9.3`, Ktor `3.6.2`, KSP `2.3.15`, Dokka `2.3.1`).
+1. **`io.github.abeta-dev:bom:0.11.0`** (`kmp/kmp-bom/build.gradle.kts`) — Java Platform BOM (`allowDependencies()` enabled) constraining all **11 publishable `io.github.abeta-dev:*` library modules** (including native `*-android` `.aar` targets via AGP `9.5.3` and Room 3 `database` schema v2) + `dependencies` (**13 Maven Central artifacts** total).
+2. **`io.github.abeta-dev:dependencies:0.11.0`** (`kmp/dependencyManagement/build.gradle.kts`) — Gradle Version Catalog generated from `kmp/dependencyManagement/gradle/libs.versions.toml` (Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Compose Material3 `1.13.0`, Gradle `9.9.3`, Ktor `3.6.2`, KSP `2.3.15`, Dokka `2.3.1`).
 
 ---
 
@@ -30,7 +30,7 @@ cd kmp
 
 ## Consumer Setup (Zero Auth Required)
 
-Stable releases publish to **Maven Central** (`mavenCentral()`) and snapshots/mirrors publish to **Cloudsmith Open Source** (`dl.cloudsmith.io`) — completely free and open to download without consumer tokens. All **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`) and a generated `Package.swift` attach to GitHub Releases and mirror to `Abeta-dev/kmp-spm` (`from: "0.10.1"`); the Go BFF (`github.com/abeta-dev/kmp/bff@v0.11.1`) publishes automatically to `proxy.golang.org` on `bff/v*` tags. See `docs/publishing-and-hosting.md` and `docs/local-database-room3.md` in the repository for complete setup playbooks.
+Stable releases publish to **Maven Central** (`mavenCentral()`) and snapshots/mirrors publish to **Cloudsmith Open Source** (`dl.cloudsmith.io`) — completely free and open to download without consumer tokens. All **4 Apple SwiftPM products** (`AbetaSduiKit`, `AbetaWatchKit`, `AbetaSduiSwiftUI`, `AbetaWatchSwiftUI`) and a generated `Package.swift` attach to GitHub Releases and mirror to `Abeta-dev/kmp-spm` (`from: "0.11.0"`); the Go BFF (`github.com/abeta-dev/kmp/bff@v0.11.1`) publishes automatically to `proxy.golang.org` on `bff/v*` tags. See `docs/publishing-and-hosting.md` and `docs/local-database-room3.md` in the repository for complete setup playbooks.
 
 ### `settings.gradle.kts`
 
@@ -44,7 +44,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("abetaLibs") {
-            from("io.github.abeta-dev:dependencies:0.10.1")
+            from("io.github.abeta-dev:dependencies:0.11.0")
         }
     }
 }
@@ -54,7 +54,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 commonMain.dependencies {
-    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.10.1"))
+    implementation(project.dependencies.platform("io.github.abeta-dev:bom:0.11.0"))
     implementation("io.github.abeta-dev:database") // Optional Room 3 KMP SQLite local DB
     implementation("io.github.abeta-dev:design-tokens")
     implementation("io.github.abeta-dev:sdui-contracts")

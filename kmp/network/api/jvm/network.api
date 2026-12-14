@@ -1,3 +1,48 @@
+public final class dev/abeta/kmp/network/auth/HmacRequestSigner {
+	public static final field INSTANCE Ldev/abeta/kmp/network/auth/HmacRequestSigner;
+	public final fun constantTimeEquals (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun hmacSha256Hex ([B[B)Ljava/lang/String;
+	public final fun sha256Hex ([B)Ljava/lang/String;
+	public final fun signRequest (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)Ljava/lang/String;
+	public final fun verifyRequest (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;)Z
+}
+
+public final class dev/abeta/kmp/network/auth/RouteCandidate {
+	public static final field Companion Ldev/abeta/kmp/network/auth/RouteCandidate$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;I)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;I)Ldev/abeta/kmp/network/auth/RouteCandidate;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/network/auth/RouteCandidate;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Ldev/abeta/kmp/network/auth/RouteCandidate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getPriority ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/network/auth/RouteCandidate$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/network/auth/RouteCandidate$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/network/auth/RouteCandidate;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/network/auth/RouteCandidate;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/network/auth/RouteCandidate$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/network/auth/RouteFailoverResolver {
+	public static final field INSTANCE Ldev/abeta/kmp/network/auth/RouteFailoverResolver;
+	public final fun resolveFirstHealthy (Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/abeta/kmp/network/client/BrotliContentEncoder : io/ktor/util/ContentEncoder {
 	public static final field INSTANCE Ldev/abeta/kmp/network/client/BrotliContentEncoder;
 	public fun decode (Lio/ktor/utils/io/ByteReadChannel;Lkotlin/coroutines/CoroutineContext;)Lio/ktor/utils/io/ByteReadChannel;

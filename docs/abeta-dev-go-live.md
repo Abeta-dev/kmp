@@ -19,14 +19,14 @@ Everything required for Maven Central signing and upload is already configured i
 
 ---
 
-## 2. Publish `io.github.abeta-dev:bom:0.10.1` + All 11 KMP Libraries (1 Click)
+## 2. Publish `io.github.abeta-dev:bom:0.11.0` + All 11 KMP Libraries (1 Click)
 
 1. In `Abeta-dev/kmp` -> **Settings -> Secrets and variables -> Actions -> Variables**, add:
    - `ENABLE_MAVEN_CENTRAL` = `true` (mandatory gate in `release.yml` enabling automatic Maven Central publishing on all future `v*` tags)
 2. Go to **Actions -> Release -> Run workflow**:
    - `publish_target`: **`maven-central`**
-   - `version_override`: **`0.10.1`**
-3. Click **Run workflow**. Within ~12 minutes, `io.github.abeta-dev:bom:0.10.1`, `io.github.abeta-dev:dependencies:0.10.1`, and all 11 KMP libraries (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion` — 13 Maven Central artifacts total, including 11 native `*-android` `.aar` binaries) will be live on `mavenCentral()`.
+   - `version_override`: **`0.11.0`**
+3. Click **Run workflow**. Within ~12 minutes, `io.github.abeta-dev:bom:0.11.0`, `io.github.abeta-dev:dependencies:0.11.0`, and all 11 KMP libraries (`core`, `state`, `analytics`, `database`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network`, `sdui-layout`, `watch-companion` — 13 Maven Central artifacts total, including 11 native `*-android` `.aar` binaries) will be live on `mavenCentral()`.
 
 ---
 

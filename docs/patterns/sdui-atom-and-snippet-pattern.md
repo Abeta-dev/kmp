@@ -33,7 +33,7 @@ Layer 1 contracts MUST stay 100% pure Kotlin + `kotlinx.serialization` — **zer
   - Never perform networking, persistence, or action execution; emit `onAction: (ActionRef) -> Unit = {}` (and `onValueChange` for inputs) and trigger tactile feedback via `LocalUiHapticFeedback.current`.
   - Honor `ThemeTokens.motion.reducedMotion` for any animation or `Modifier.pressBounce` / `MotionLoopEffect`.
   - Keep each production file under `750 LOC` (SRP ceiling checked by `check_architecture_and_owners.sh`).
-- Add unit tests in `kmp/ui-atoms/src/commonTest/` and Compose semantic tests in `kmp/ui-atoms/src/jvmTest/.../UiAtomsComposeTest.kt` or `ExtendedAtomsComposeTest.kt`.
+- Add unit tests in `kmp/ui-atoms/src/commonTest/` and Compose semantic tests in `kmp/ui-atoms/src/jvmTest/.../UiAtomsComposeTest.kt`, `ExtendedAtomsComposeTest.kt`, or `NewAtomsComposeTest.kt` (covering all **34** stateless Compose UI atoms, including standalone KMP atoms `UiSurfaceCard`, `UiRollingCounter`, `UiUndoToast`, `UiInlineExpandableCard`, and `UiStreamingText` alongside the 29 wire-backed atoms).
 
 ## Step 3: Implement & Register `SnippetRenderer` (`kmp/sdui-layout`, Layer 3)
 

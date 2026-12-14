@@ -196,6 +196,18 @@ class StorybookComposeTest {
             onNodeWithText("UiRollingCounter · Tabular Odometer").performScrollTo().assertIsDisplayed()
             onNodeWithText("+$1.50").performScrollTo().performClick()
             onNodeWithText("$13.90").performScrollTo().assertIsDisplayed()
+
+            onNodeWithText("UiUndoToast · Accessible Undo Banner").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("undo_toast_action").performScrollTo().performClick()
+            onNodeWithText("Archive reverted cleanly").performScrollTo().assertIsDisplayed()
+
+            onNodeWithText("UiInlineExpandableCard · Disclosure Card").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("expandable_card_header").performScrollTo().performClick()
+            onNodeWithTag("expandable_card_body").performScrollTo().assertIsDisplayed()
+
+            onNodeWithText("UiStreamingText · Safe Inline Markdown").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("streaming_text_indicator").performScrollTo().assertIsDisplayed()
+
             onNodeWithText("CountdownAtom Wire JSON").performScrollTo().assertIsDisplayed()
         }
 
