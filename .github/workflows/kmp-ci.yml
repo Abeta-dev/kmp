@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   kmp-check:
-    name: Build, Lint & Test (Java 21 / Gradle 9.9.3)
+    name: Build, Lint & Test (Java 21 / Gradle 9.9.4)
     runs-on: ubuntu-latest
     defaults:
       run:

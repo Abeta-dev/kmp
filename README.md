@@ -165,7 +165,7 @@ Inside this monorepo, `abeta.kmpLocalBuild=true` (set in `kmp/gradle.properties`
 
 ### Prerequisites
 
-- **JDK 21** (Gradle 9.9.3 wrapper included under `kmp/`)
+- **JDK 21** (Gradle 9.9.4 wrapper included under `kmp/`)
 - **Android SDK 37.2** (`ANDROID_HOME`, `compileSdk = 37.2`, `minSdk = 24`) for building native `-android` `.aar` targets across all 11 publishable KMP modules
 - **Go 1.26.0** (for `bff/`)
 
