@@ -39,7 +39,7 @@ body:
     attributes:
       label: Version & Target Platform
       description: Specify the KMP/BFF version and affected target(s).
-      placeholder: "e.g., KMP v0.11.0 / bff@v0.11.2, Android SDK 37.2 / iOS arm64 / WasmJS / JVM"
+      placeholder: "e.g., KMP v0.11.1 / bff@v0.11.2, Android SDK 37.2 / iOS arm64 / WasmJS / JVM"
     validations:
       required: true
 
