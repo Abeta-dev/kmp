@@ -44,7 +44,7 @@ Load the matching `SKILL.md` and per-module Code Owner persona (`agents/owners/<
 - **Gemini / Antigravity**: `GEMINI.md`, `.gemini/settings.json`, `.geminiignore`, `.agent/rules/`, `.agent/workflows/`, `.antigravityignore`
 - **Cursor**: `.cursor/rules/00-monorepo-core.mdc` .. `50-cicd-owners-skills.mdc`, `.cursorignore`
 - **Android Studio / JetBrains Junie & AI**: `.junie/guidelines.md`, `.aiignore`, `GEMINI.md`
-- **GitHub Copilot & Codex**: `.github/copilot-instructions.md`, `.github/instructions/`, `AGENTS.md` (see [docs/ide-and-ai-setup.md](docs/ide-and-ai-setup.md))
+- **GitHub Copilot, Custom Agents & Codex**: `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/` (`pr-reviewer`, `security-auditor`, `docs-sync`, `kmp-sdui-architect`), `.github/workflows/copilot-setup-steps.yml`, maintainer `/ai-review` (`.github/workflows/ai-pr-review.yml`), `AGENTS.md` (see [docs/ide-and-ai-setup.md](docs/ide-and-ai-setup.md))
 
 ---
 

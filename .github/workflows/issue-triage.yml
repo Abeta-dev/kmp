@@ -1,0 +1,165 @@
+name: Issue Triage
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Optional issue number to triage"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  triage:
+    name: Deterministic Issue Triage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: issue-triage-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+      cancel-in-progress: true
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.user.type != 'Bot' && !endsWith(github.actor, '[bot]'))
+
+    steps:
+      - name: Classify issue, apply existing labels, and post onboarding pointers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number || '' }}
+          ISSUE_TITLE: ${{ github.event.issue.title || '' }}
+          ISSUE_BODY: ${{ github.event.issue.body || '' }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login || '' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          MARKER = "<!-- abeta-issue-triage -->"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          issue_number = os.environ.get("ISSUE_NUMBER", "").strip()
+
+          if not issue_number:
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as fh:
+                      fh.write("Issue Triage skipped: no `issue_number` provided on manual dispatch.\n")
+              sys.exit(0)
+
+          if not re.fullmatch(r"[0-9]+", issue_number):
+              raise SystemExit("ISSUE_NUMBER must be numeric.")
+
+
+          def gh_api(endpoint: str, method: str = "GET", payload: dict | None = None) -> str:
+              cmd = ["gh", "api", "--method", method, endpoint]
+              stdin_data = None
+              if payload is not None:
+                  cmd.extend(["--input", "-"])
+                  stdin_data = json.dumps(payload)
+              proc = subprocess.run(cmd, input=stdin_data, text=True, capture_output=True, check=False)
+              if proc.returncode != 0:
+                  raise RuntimeError(f"gh api {method} {endpoint} failed (exit {proc.returncode}): {proc.stderr.strip()}")
+              return proc.stdout
+
+
+          title = os.environ.get("ISSUE_TITLE", "")
+          body = os.environ.get("ISSUE_BODY", "")
+          existing_issue_labels: set[str] = set()
+
+          issue_data = json.loads(gh_api(f"repos/{repo}/issues/{issue_number}"))
+          if "pull_request" in issue_data:
+              print(f"Skipping #{issue_number}: target is a pull request, not an issue.")
+              sys.exit(0)
+          if (issue_data.get("user") or {}).get("type") == "Bot":
+              print(f"Skipping #{issue_number}: authored by a bot.")
+              sys.exit(0)
+
+          if not title:
+              title = issue_data.get("title") or ""
+          if not body:
+              body = issue_data.get("body") or ""
+          existing_issue_labels = {lbl["name"].lower() for lbl in issue_data.get("labels", []) if lbl.get("name")}
+
+          repo_labels_raw = json.loads(gh_api(f"repos/{repo}/labels?per_page=100"))
+          repo_label_map = {lbl["name"].lower(): lbl["name"] for lbl in repo_labels_raw if lbl.get("name")}
+
+          text = f"{title}\n{body}".lower()
+
+          candidate_rules = [
+              ("bug", r"\b(bug|crash|error|exception|panic|broken|regression|fail(?:ed|ure|ing)?|defect|npe|nullpointer|stacktrace)\b"),
+              ("enhancement", r"\b(feature|enhancement|proposal|support for|request|improve|improvement|add support)\b"),
+              ("documentation", r"\b(doc|docs|documentation|readme|wiki|typo|guide|llms\.txt|storybook doc)\b"),
+              ("question", r"\b(question|how to|how do i|clarif(?:y|ication)|usage help)\b"),
+          ]
+
+          matched_labels: list[str] = []
+          for label_key, pattern in candidate_rules:
+              if label_key in repo_label_map and re.search(pattern, text):
+                  if label_key not in existing_issue_labels:
+                      matched_labels.append(repo_label_map[label_key])
+
+          if matched_labels:
+              gh_api(f"repos/{repo}/issues/{issue_number}/labels", method="POST", payload={"labels": matched_labels})
+
+          security_hit = bool(re.search(r"\b(vulnerability|cve-|exploit|xss|ssrf|rce|auth bypass|secret leak|security issue)\b", text))
+
+          area_hints: list[str] = []
+          area_rules = [
+              ("KMP Core / State / Room 3 Database (`kmp/{core,state,analytics,database}`)", r"\b(core|state|analytics|database|room\s*3|sqlite|keychain|keystore|biometric|offline)\b"),
+              ("Design Tokens, Wire Contracts & UI Atoms (`kmp/{design-tokens,sdui-contracts,ui-atoms,storybook}`)", r"\b(atom|ui-atoms|design-tokens|sdui-contracts|storybook|compose|a11y|accessibility|contrast|motion)\b"),
+              ("Action Engine & Network (`kmp/{action-engine,network}`)", r"\b(action-engine|action|ktor|network|sse|hmac|pinning|csrf|http)\b"),
+              ("SDUI Layout, Wearables & Host Glue (`kmp/{sdui-layout,watch-companion,platforms,sample-app}`)", r"\b(sdui-layout|snippet|watch-companion|wear|watchos|ios|macos|android|aar|xcframework|swiftpm|sample-app)\b"),
+              ("Go SDUI BFF (`bff/`)", r"\b(bff|golang|go-libs|go\.mod|gin|golden|openapi|manifest|sse)\b"),
+              ("CI/CD, Workflows & Docs (`.github/`, `scripts/`, `docs/`)", r"\b(workflow|github actions|codeql|scorecard|ci/cd|gradle|bom|catalog|codegraph|llms)\b"),
+          ]
+          for area_label, pattern in area_rules:
+              if re.search(pattern, text):
+                  area_hints.append(area_label)
+
+          lines = [
+              MARKER,
+              "Thanks for opening an issue in **`abeta-dev/kmp`**!",
+              "",
+          ]
+          if matched_labels:
+              lines.append("- **Applied labels**: " + ", ".join(f"`{lbl}`" for lbl in matched_labels))
+          if area_hints:
+              lines.append("- **Detected area(s)**: " + "; ".join(area_hints))
+          if security_hit:
+              lines.extend([
+                  "",
+                  "> [!CAUTION]",
+                  f"> If this report describes a live security vulnerability, please do not disclose exploit details publicly. Report it privately via [GitHub Security Advisories](https://github.com/{repo}/security/advisories/new) (see [SECURITY.md](https://github.com/{repo}/blob/main/SECURITY.md)).",
+              ])
+
+          lines.extend([
+              "",
+              "### Helpful Repository References",
+              f"- **Agent & Contributor Guide**: [AGENTS.md](https://github.com/{repo}/blob/main/AGENTS.md)",
+              f"- **LLM / Context Index**: [llms.txt](https://github.com/{repo}/blob/main/llms.txt)",
+              f"- **Architecture & Dependency Rules**: [docs/architecture.md](https://github.com/{repo}/blob/main/docs/architecture.md)",
+              f"- **Security Policy**: [SECURITY.md](https://github.com/{repo}/blob/main/SECURITY.md)",
+          ])
+          comment_body = "\n".join(lines) + "\n"
+
+          comments = json.loads(gh_api(f"repos/{repo}/issues/{issue_number}/comments?per_page=100"))
+          existing_id = next((c["id"] for c in comments if MARKER in (c.get("body") or "")), None)
+          if existing_id is not None:
+              gh_api(f"repos/{repo}/issues/comments/{existing_id}", method="PATCH", payload={"body": comment_body})
+          else:
+              gh_api(f"repos/{repo}/issues/{issue_number}/comments", method="POST", payload={"body": comment_body})
+          PY

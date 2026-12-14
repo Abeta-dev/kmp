@@ -1,0 +1,91 @@
+name: Bug Report
+description: Report a defect in a KMP module, Compose UI atom/snippet, Go SDUI BFF, or CI/tooling.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **Abeta KMP Kit (`abeta-dev/kmp`)**.
+        If this is a **security vulnerability**, please do **not** open a public issue—report it privately via [GitHub Security Advisories](https://github.com/Abeta-dev/kmp/security/advisories/new).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Module / Area
+      description: Select the primary module or layer where the issue occurs.
+      options:
+        - kmp/core
+        - kmp/state
+        - kmp/analytics
+        - kmp/database (Room 3)
+        - kmp/design-tokens
+        - kmp/sdui-contracts
+        - kmp/ui-atoms
+        - kmp/action-engine
+        - kmp/network
+        - kmp/sdui-layout
+        - kmp/watch-companion
+        - kmp/storybook
+        - kmp/sample-app
+        - kmp/platforms (Android / Wear OS / Apple / Web host glue)
+        - bff (Go SDUI BFF)
+        - CI/CD, Gradle BOM/Catalog, or Documentation
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version & Target Platform
+      description: Specify the KMP/BFF version and affected target(s).
+      placeholder: "e.g., KMP v0.11.0 / bff@v0.11.2, Android SDK 37.2 / iOS arm64 / WasmJS / JVM"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear, concise summary of what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal steps, command, or JSON payload that reproduces the issue.
+      placeholder: |
+        1. Configure ...
+        2. Execute ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, Stack Trace, or Minimal Snippet
+      description: Paste relevant output (redact any secrets or local machine paths).
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I confirmed this is not a security vulnerability (security issues belong in GitHub Private Vulnerability Reporting).
+          required: true
+        - label: I searched existing issues and reviewed `docs/architecture.md` / `AGENTS.md`.
+          required: false

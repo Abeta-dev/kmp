@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability
+    url: https://github.com/Abeta-dev/kmp/security/advisories/new
+    about: Privately report security vulnerabilities via GitHub Private Vulnerability Reporting instead of public issues.
+  - name: Documentation, Storybook & API Portal
+    url: https://abeta-dev.github.io/kmp/
+    about: Browse architecture docs, interactive WasmJS Storybook, Dokka API docs, and llms.txt manifests.
