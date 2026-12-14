@@ -375,4 +375,45 @@ class BidirectionalLwwSyncEngineTest {
         val decoded = json.decodeFromString(SyncEntityEnvelope.serializer(), encoded)
         assertEquals(envelope, decoded)
     }
+
+    @Test
+    fun mergeConvergesCommutativelyWhenTimestampDeletedAndOriginDeviceTie() {
+        val peerARecord =
+            SyncEntityEnvelope(
+                syncId = "shared-1",
+                entityType = "note",
+                payloadJson = """{"v":1}""",
+                updatedAtMs = 9_000L,
+                deleted = false,
+                originDeviceId = "",
+            )
+        val peerBRecord =
+            SyncEntityEnvelope(
+                syncId = "shared-1",
+                entityType = "note",
+                payloadJson = """{"v":2}""",
+                updatedAtMs = 9_000L,
+                deleted = false,
+                originDeviceId = "",
+            )
+
+        val mergeOnA =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf(peerARecord.syncId to peerARecord),
+                incoming = listOf(peerBRecord),
+                deviceId = "peer-b",
+                sinceCursorMs = 0L,
+            )
+        val mergeOnB =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf(peerBRecord.syncId to peerBRecord),
+                incoming = listOf(peerARecord),
+                deviceId = "peer-a",
+                sinceCursorMs = 0L,
+            )
+
+        assertEquals(peerBRecord, mergeOnA.merged["shared-1"])
+        assertEquals(peerBRecord, mergeOnB.merged["shared-1"])
+        assertEquals(mergeOnA.merged, mergeOnB.merged)
+    }
 }

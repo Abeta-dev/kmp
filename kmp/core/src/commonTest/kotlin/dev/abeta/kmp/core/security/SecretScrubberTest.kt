@@ -93,4 +93,64 @@ class SecretScrubberTest {
         assertEquals("", result.text)
         assertEquals(0, result.redactedCount)
     }
+
+    @Test
+    fun scrubsStandaloneJwtsUrlEncodedBearerAndFineGrainedPatKeys() {
+        val jwt =
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+                "eyJzdWIiOiIxMjM0NTY3ODkwIn0." +
+                "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+        val text =
+            "id_token=$jwt " +
+                "auth=Bearer%20abcdefghij0123456789xyz " +
+                "header=bearer short12345%2B67890abcdefghij%3D " +
+                "openai=sk-proj-abc1234567890- " +
+                "pat=github_pat_11ABCDEFG0123456789_abcdefg"
+
+        val result = SecretScrubber.scrubOtpsAndSecrets(text)
+
+        assertFalse(result.text.contains("eyJhbGci"))
+        assertFalse(result.text.contains("abcdefghij0123456789xyz"))
+        assertFalse(result.text.contains("short12345"))
+        assertFalse(result.text.contains("%3D"))
+        assertFalse(result.text.contains("sk-proj-"))
+        assertFalse(result.text.contains("github_pat_"))
+        assertTrue(result.text.contains("Bearer%20[REDACTED]"))
+        assertTrue(result.text.contains("bearer [REDACTED]"))
+        assertEquals(5, result.redactedCount)
+
+        // Bearer-prefixed JWT is redacted once rather than double-counted.
+        val bearerJwt = SecretScrubber.scrubOtpsAndSecrets("Authorization: Bearer $jwt")
+        assertEquals("Authorization: Bearer [REDACTED]", bearerJwt.text)
+        assertEquals(1, bearerJwt.redactedCount)
+    }
+
+    @Test
+    fun scrubsQuotedAndJsonCredentialsWhileProtectingLeadingCurrencyBeforeKeywords() {
+        val jsonPayload = """{"otp": "482910", "cvv": "987", "cvc": 321, "note": "Paid Rs. 1500 pin charge"}"""
+        val result = SecretScrubber.scrubOtpsAndSecrets(jsonPayload)
+
+        assertFalse(result.text.contains("482910"))
+        assertFalse(result.text.contains("987"))
+        assertFalse(result.text.contains("321"))
+        assertTrue(result.text.contains("Paid Rs. 1500 pin charge"))
+        assertEquals(3, result.redactedCount)
+
+        val leadingCurrency = SecretScrubber.scrubOtpsAndSecrets("Paid INR 4500 pin and USD 1200 PIN.")
+        assertEquals("Paid INR 4500 pin and USD 1200 PIN.", leadingCurrency.text)
+        assertEquals(0, leadingCurrency.redactedCount)
+
+        val quotedLeading = SecretScrubber.scrubOtpsAndSecrets("""Use "654321" is your login code.""")
+        assertEquals("""Use "[REDACTED]" is your login code.""", quotedLeading.text)
+        assertEquals(1, quotedLeading.redactedCount)
+    }
+
+    @Test
+    fun handlesAdversarialWhitespaceWithoutQuadraticBacktracking() {
+        val adversarial = "OTP" + " ".repeat(20_000) + "X CVV" + " ".repeat(20_000) + "Y"
+        val result = SecretScrubber.scrubOtpsAndSecrets(adversarial)
+
+        assertEquals(adversarial, result.text)
+        assertEquals(0, result.redactedCount)
+    }
 }

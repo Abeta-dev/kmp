@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,12 +103,12 @@ private fun UiStreamingIndicator() {
     val typography = ThemeTokens.typography
     val motion = ThemeTokens.motion
 
-    val dotAlpha =
+    val dotAlphaState =
         if (motion.reducedMotion) {
-            PULSE_MAX_ALPHA
+            null
         } else {
             val transition = rememberInfiniteTransition(label = "streaming_indicator_pulse")
-            val animated by transition.animateFloat(
+            transition.animateFloat(
                 initialValue = PULSE_MIN_ALPHA,
                 targetValue = PULSE_MAX_ALPHA,
                 animationSpec =
@@ -119,7 +118,6 @@ private fun UiStreamingIndicator() {
                     ),
                 label = "streaming_dot_alpha",
             )
-            animated
         }
 
     Row(
@@ -137,9 +135,9 @@ private fun UiStreamingIndicator() {
             modifier =
                 Modifier
                     .size(STREAM_DOT_SIZE_DP.dp)
-                    .graphicsLayer { alpha = dotAlpha }
+                    .graphicsLayer { alpha = dotAlphaState?.value ?: PULSE_MAX_ALPHA }
                     .clip(CircleShape)
-                    .background(colors.brand.primary, CircleShape),
+                    .background(colors.icon.brand, CircleShape),
         )
         Text(
             text = "Streaming…",

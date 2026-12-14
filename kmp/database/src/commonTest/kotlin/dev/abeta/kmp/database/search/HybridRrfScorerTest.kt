@@ -78,6 +78,59 @@ class HybridRrfScorerTest {
         assertTrue(HybridRrfScorer.fuseReciprocalRank(listOf("a"), listOf("b"), limit = 0).isEmpty())
     }
 
+    @Test
+    fun cosineSimilarityReturnsZeroForNonFiniteInputs() {
+        assertEquals(0.0, HybridRrfScorer.cosineSimilarity(floatArrayOf(Float.NaN, 1f), floatArrayOf(1f, 1f)))
+        assertEquals(
+            0.0,
+            HybridRrfScorer.cosineSimilarity(floatArrayOf(Float.POSITIVE_INFINITY, 1f), floatArrayOf(1f, 1f)),
+        )
+        assertEquals(
+            0.0,
+            HybridRrfScorer.cosineSimilarity(floatArrayOf(Float.NEGATIVE_INFINITY, 1f), floatArrayOf(0f, 1f)),
+        )
+    }
+
+    @Test
+    fun sanitizeFtsQueryNeutralizesComplexFts5InjectionPayloads() {
+        assertEquals(
+            "near milk bread 5",
+            HybridRrfScorer.sanitizeFtsQuery("NEAR(milk bread, 5)"),
+        )
+        assertEquals(
+            "col1 col2 term not secret",
+            HybridRrfScorer.sanitizeFtsQuery("-{col1 col2}:term NOT \"secret"),
+        )
+    }
+
+    @Test
+    fun fuseReciprocalRankClampsNegativeOrNonFiniteWeightsAndNonPositiveK() {
+        val negativeWeights =
+            HybridRrfScorer.fuseReciprocalRank(
+                lexicalIds = listOf("doc-1", "doc-2"),
+                vectorIds = listOf("doc-2", "doc-3"),
+                k = 0,
+                lexicalWeight = -2.0,
+                vectorWeight = 1.0,
+            )
+        // Negative lexical weight is clamped to 0.0; k=0 is clamped to 1; no ranking inversion occurs.
+        assertEquals(listOf("doc-2", "doc-3", "doc-1"), negativeWeights.map { it.id })
+        assertTrue(negativeWeights.all { it.score.isFinite() && it.score >= 0.0 })
+        assertClose(1.0 / 2.0, negativeWeights[0].score)
+        assertClose(1.0 / 3.0, negativeWeights[1].score)
+        assertClose(0.0, negativeWeights[2].score)
+
+        val nonFiniteWeights =
+            HybridRrfScorer.fuseReciprocalRank(
+                lexicalIds = listOf("lex-a"),
+                vectorIds = listOf("vec-b"),
+                k = -10,
+                lexicalWeight = Double.NaN,
+                vectorWeight = Double.POSITIVE_INFINITY,
+            )
+        assertTrue(nonFiniteWeights.all { it.score.isFinite() && it.score == 0.0 })
+    }
+
     private fun assertClose(
         expected: Double,
         actual: Double,

@@ -1,6 +1,8 @@
 package dev.abeta.kmp.network.auth
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 
 /**
@@ -36,12 +38,14 @@ object RouteFailoverResolver {
     private suspend fun probeSafely(
         candidate: RouteCandidate,
         probe: suspend (RouteCandidate) -> Boolean,
-    ): Boolean =
-        try {
+    ): Boolean {
+        currentCoroutineContext().ensureActive()
+        return try {
             probe(candidate)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (_: Throwable) {
             false
         }
+    }
 }

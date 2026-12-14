@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,11 +115,12 @@ private fun UiExpandableCardHeader(
     val sizing = ThemeTokens.sizing
     val motion = ThemeTokens.motion
     val haptic = LocalUiHapticFeedback.current
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) EXPANDED_ROTATION_DEG else COLLAPSED_ROTATION_DEG,
-        animationSpec = if (motion.reducedMotion) snap() else tween(durationMillis = motion.fastMs),
-        label = "expandable_card_chevron",
-    )
+    val chevronRotationState =
+        animateFloatAsState(
+            targetValue = if (expanded) EXPANDED_ROTATION_DEG else COLLAPSED_ROTATION_DEG,
+            animationSpec = if (motion.reducedMotion) snap() else tween(durationMillis = motion.fastMs),
+            label = "expandable_card_chevron",
+        )
 
     Row(
         modifier =
@@ -148,7 +148,7 @@ private fun UiExpandableCardHeader(
         )
         trailingHeader?.invoke()
         Box(
-            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+            modifier = Modifier.graphicsLayer { rotationZ = chevronRotationState.value },
             contentAlignment = Alignment.Center,
         ) {
             UiIcon(
