@@ -80,8 +80,8 @@ What `check_architecture_and_owners.sh` enforces automatically:
 git tag -a v0.11.0 -m "Release v0.11.0"
 git push origin v0.11.0
 # For Go BFF module proxy (proxy.golang.org):
-git tag -a bff/v0.11.1 -m "Release Go BFF v0.11.1"
-git push origin bff/v0.11.1
+git tag -a bff/v0.11.2 -m "Release Go BFF v0.11.2"
+git push origin bff/v0.11.2
 ```
 
 ## 5. CI Troubleshooting Notes
