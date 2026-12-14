@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [bff/v0.11.3] - 2026-12-14
+
+> KMP Kit remains at **`v0.11.1`** (already live on Maven Central & SwiftPM `Abeta-dev/kmp-spm`).
+
+### Changed & Security
+
+- **Go BFF Companion Dependency & Security Upgrade (`bff/go.mod`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.8.1` → **`v0.10.0`**, adding `fieldcrypto`, `urlguard`, `markdownutil`, `configlayer`, and `sse.Hub`, plus `httputil` CORS/URL/filename hardening, `cryptoutil` AEAD / `ginmw` / `tenantguard` / `httpmw` timeout / `piimask` / `logger` security hardening, `securityheaders.WithCSPResolver`, and `recovery.WithPanicHook`, while retaining `golang.org/x/net` **`v0.64.0`** (`GO-2026-7051` fix) and `golang.org/x/crypto` **`v0.60.0`**.
+  - Synchronized `go-libs@v0.10.0` and `bff@v0.11.3` across `README.md`, `PRODUCT.md`, `SECURITY.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt`, `docs/site/index.html`, docs, wiki, skills, agents, and rules.
+
+---
+
 ## [0.11.1] - 2026-12-14
 
 > Go BFF remains at **`bff@v0.11.2`** (already published on `proxy.golang.org` and GitHub Releases; 100% binary and wire compatible with `v0.11.0`).

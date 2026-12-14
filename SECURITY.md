@@ -6,7 +6,7 @@ The `abeta-dev/kmp` maintainers provide security updates for the latest minor re
 
 | Version | Supported |
 | :--- | :--- |
-| `0.11.x` (currently `v0.11.1` / `bff@v0.11.2`) | Yes (Active / Current) |
+| `0.11.x` (currently `v0.11.1` / `bff@v0.11.3`) | Yes (Active / Current) |
 | `< 0.11.0` | No |
 
 ---
@@ -39,4 +39,4 @@ Instead, please report them privately using **GitHub Private Vulnerability Repor
 - **Pure Wire Contracts**: `sdui-contracts` carries declarative data only—no executable code or implicit side effects.
 - **Client Transport & Storage Hardening (`kmp/core`, `kmp/state`, `kmp/network`)**: Supports TLS HTTP/2 ALPN, bearer token refresh via `AuthTokenProvider`, hostname SHA-256 certificate pinning via `NetworkConfig.certificatePins` (`CertificatePinMatcher` shared across Android/JVM OkHttp `CertificatePinner` and Apple Darwin `NSURLSession` `PlatformHttpEngine.apple.kt` on iOS, macOS, and watchOS), pure-Kotlin `HmacRequestSigner` (`signRequest`, `verifyRequest`, `constantTimeEquals`, rejecting CR/LF line breaks in canonical request components against CWE-347 delimiter smuggling), WasmJS-safe linear-time `SecretScrubber` (JWT, `Bearer`, API key, OTP/CVV redaction), `SecureKeyValueStore` (`AndroidKeyStore`, `AppleKeychain` `SecItem*` w/ `NSLock`, JVM `0600`/`0700` file-backed AES-256-GCM, WasmJS `sessionStorage`, exposed via `createSecurePersistentKeyValueStore(namespace)` in `state`), and `BiometricAuthenticator` (`LAContext` on Apple).
 - **No Committed Secrets & Supply-Chain Controls**: `.gitignore` blocks `.env*`, keystores, and credentials; CI workflows (`quality-security.yml`, `codeql.yml`, `scorecard.yml`, `ai-pr-review.yml`) run `gitleaks`, CodeQL (`actions` + `go`), OpenSSF Scorecard, brand/path hygiene checks, and CVE-2026-54316-hardened PR automation.
-- **BFF Hardening (`bff/`)**: Leverages `github.com/abeta-dev/go-libs@v0.8.1` middleware for request IDs, structured logging, recovery, security headers, optional `ginmw.GlobalRateLimit()`, optional `ginmw.AuthMiddleware()` (`AUTH_REQUIRED=true` + fail-closed `JWT_SECRET` check), and explicit CSP headers on `/docs`.
+- **BFF Hardening (`bff/`)**: Leverages `github.com/abeta-dev/go-libs@v0.10.0` middleware for request IDs, structured logging, recovery, security headers, optional `ginmw.GlobalRateLimit()`, optional `ginmw.AuthMiddleware()` (`AUTH_REQUIRED=true` + fail-closed `JWT_SECRET` check), and explicit CSP headers on `/docs`.
