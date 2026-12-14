@@ -99,7 +99,7 @@ Run only the checks relevant to your changes—or the full suite before release/
 ./scripts/check_docs_and_llms_freshness.py
 ./scripts/generate_codegraph.py --check
 
-# 2. KMP formatting, static analysis, ABI apiCheck, compilation & tests (Java 21, Gradle 9.9.3)
+# 2. KMP formatting, static analysis, ABI apiCheck, compilation & tests (Java 21, Gradle 9.9.4)
 (cd kmp && ./gradlew check)
 
 # 3. Sample app headless smoke check (home, form-demo, containers, store-home + celebration)

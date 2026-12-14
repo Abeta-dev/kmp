@@ -33,7 +33,7 @@ The Abeta Server-Driven UI (SDUI) Platform spans three coordinated open-source r
    - Multi-tenant production Go SDUI BFF importing `github.com/abeta-dev/kmp/bff@v0.11.1` to serve live vertical screens and interactive mutations for all 7 Super-App verticals (`abeta-fresh`, `abeta-bites`, `abeta-pulse`, `abeta-mart`, `abeta-spark`, `abeta-trade`, `abeta-pay`).
 
 ### Core Toolchain Versions (`kmp/dependencyManagement/gradle/libs.versions.toml` & `bff/go.mod`)
-- **Kotlin**: `2.5.0` | **Compose Multiplatform**: `1.13.0` (Material 3 `1.13.0`) | **AGP (`com.android.kotlin.multiplatform.library`)**: `9.5.3` (`compileSdk = 37.2`, `minSdk = 24`) | **Gradle**: `9.9.3` (JDK 21)
+- **Kotlin**: `2.5.0` | **Compose Multiplatform**: `1.13.0` (Material 3 `1.13.0`) | **AGP (`com.android.kotlin.multiplatform.library`)**: `9.5.3` (`compileSdk = 37.2`, `minSdk = 24`) | **Gradle**: `9.9.4` (JDK 21)
 - **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.8.0`, Immutable Collections `0.5.2`
 - **Networking / DI / Settings**: Ktor `3.6.2`, `org.brotli:dec:0.1.2`, Koin `4.2.2`, Kermit `2.2.1`, `multiplatform-settings:1.3.0`
 - **Local Database**: AndroidX Room 3 `3.0.3`, SQLite Bundled `2.7.1`, SQLite Web `2.7.1`, KSP `2.3.15`

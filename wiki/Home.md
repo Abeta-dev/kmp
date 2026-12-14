@@ -2,7 +2,7 @@
 
 **Abeta KMP Kit (`dev.abeta.kmp`)** is an open-source Server-Driven UI (SDUI) monorepo combining:
 
-- **`kmp/`**: A 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI UI, Wearable & Local Database Kit (**11 publishable library modules** including Room 3 `database` & native `-android` `.aar` targets via AGP `9.5.3`, plus `kmp-bom` and `dependencyManagement`, `Kotlin 2.5.0`, `Compose Multiplatform 1.13.0`, `Ktor 3.6.2`, `Koin 4.2.2`, `Gradle 9.9.3`, `JDK 21`):
+- **`kmp/`**: A 4-layer **Kotlin Multiplatform + Compose Multiplatform** SDUI UI, Wearable & Local Database Kit (**11 publishable library modules** including Room 3 `database` & native `-android` `.aar` targets via AGP `9.5.3`, plus `kmp-bom` and `dependencyManagement`, `Kotlin 2.5.0`, `Compose Multiplatform 1.13.0`, `Ktor 3.6.2`, `Koin 4.2.2`, `Gradle 9.9.4`, `JDK 21`):
   - Headless/contract publishable modules (`core`, `state`, `analytics`, `database`, `sdui-contracts`, `action-engine`, `network`, `watch-companion`) target native **`android` `.aar`** (`compileSdk = 37.2`, `minSdk = 24`), `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, and `wasmJs`.
   - Compose UI publishable modules (`design-tokens`, `ui-atoms`, `sdui-layout`) target native **`android` `.aar`**, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, and `wasmJs`; `storybook` targets `jvm`, `ios*`, `macosArm64`, and `wasmJs`.
   - Android & Wear OS apps call `AbetaAndroidContext.initialize(applicationContext)` once at startup so native `androidMain` actuals activate immediately; optional host templates live in `kmp/platforms/` (`android/`, `wearos/`, `apple/`, `web/`).

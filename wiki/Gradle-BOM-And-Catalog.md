@@ -3,7 +3,7 @@
 `abeta-dev/kmp` uses two Gradle artifacts on Maven Central (Kotlin package namespace remains `dev.abeta.kmp.*`) to standardize versions across internal modules and external consumers:
 
 1. **`io.github.abeta-dev:bom:0.11.0`** (`kmp/kmp-bom/build.gradle.kts`) — Java Platform BOM (`allowDependencies()` enabled) constraining all **11 publishable `io.github.abeta-dev:*` library modules** (including native `*-android` `.aar` targets via AGP `9.5.3` and Room 3 `database` schema v2) + `dependencies` (**13 Maven Central artifacts** total).
-2. **`io.github.abeta-dev:dependencies:0.11.0`** (`kmp/dependencyManagement/build.gradle.kts`) — Gradle Version Catalog generated from `kmp/dependencyManagement/gradle/libs.versions.toml` (Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Compose Material3 `1.13.0`, Gradle `9.9.3`, Ktor `3.6.2`, KSP `2.3.15`, Dokka `2.3.1`).
+2. **`io.github.abeta-dev:dependencies:0.11.0`** (`kmp/dependencyManagement/build.gradle.kts`) — Gradle Version Catalog generated from `kmp/dependencyManagement/gradle/libs.versions.toml` (Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, Compose Material3 `1.13.0`, Gradle `9.9.4`, Ktor `3.6.2`, KSP `2.3.15`, Dokka `2.3.1`).
 
 ---
 
