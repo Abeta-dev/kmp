@@ -37,7 +37,7 @@ The Abeta Server-Driven UI (SDUI) Platform spans three coordinated open-source r
 - **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.8.0`, Immutable Collections `0.5.2`
 - **Networking / DI / Settings**: Ktor `3.6.2`, `org.brotli:dec:0.1.2`, Koin `4.2.2`, Kermit `2.2.1`, `multiplatform-settings:1.3.0`
 - **Local Database**: AndroidX Room 3 `3.0.3`, SQLite Bundled `2.7.1`, SQLite Web `2.7.1`, KSP `2.3.15`
-- **Quality & Publishing**: Spotless `8.12.0`, Detekt `2.0.0-alpha.7`, Dokka `2.3.1`, Binary Compatibility Validator `0.18.2`, Vanniktech Maven Publish `0.37.0`
+- **Quality & Publishing**: Spotless `8.12.0`, Detekt `2.0.0-alpha.8`, Dokka `2.3.1`, Binary Compatibility Validator `0.18.2`, Vanniktech Maven Publish `0.37.0`
 - **Go BFF**: Go `1.26.0`, Gin `v1.12.0`, `github.com/abeta-dev/go-libs@v0.7.1`, `github.com/andybalholm/brotli@v1.3.0`
 
 ---
