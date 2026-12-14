@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.11.1] - 2026-12-14
+
+> Go BFF remains at **`bff@v0.11.2`** (already published on `proxy.golang.org` and GitHub Releases; 100% binary and wire compatible with `v0.11.0`).
+
+### Fixed & Security Hardening
+
+- **HMAC Request Signing & Route Failover (`kmp/network` — `#28`)**:
+  - Hardened `HmacRequestSigner.signRequest` and `HmacRequestSigner.verifyRequest` to reject CR/LF (`\r`, `\n`) line breaks in canonical request components (`method`, `path`, `timestamp`, `nonce`), mitigating CWE-347 canonical delimiter smuggling and nonce replay bypasses.
+  - Added cooperative coroutine cancellation checks in `RouteFailoverResolver.resolveFirstHealthy`.
+- **WasmJS Regex Compatibility, ReDoS Elimination & Expanded Redaction (`kmp/core` — `#28`)**:
+  - Replaced inline `(?i)` regex flags in `SecretScrubber` with `RegexOption.IGNORE_CASE`, fixing a WasmJS `RegExp` `SyntaxError` runtime crash.
+  - Eliminated quadratic `O(N^2)` ReDoS whitespace backtracking in CVV/OTP regexes.
+  - Expanded redaction coverage for standalone JWTs, URL-encoded `Bearer` tokens, trailing-hyphen API keys, GitHub fine-grained PATs, and JSON/quoted OTP/CVV values while guarding leading OTP matches against currency-prefix false positives (`Rs.`, `INR`, `USD`).
+- **Deterministic Total-Order CRDT Convergence (`kmp/state` — `#28`)**:
+  - Extended `BidirectionalLwwSyncEngine` precedence tie-breaking into a strict total order (`entityType`, `payloadJson`) so concurrent peers with tied `updatedAtMs`/`deleted`/`originDeviceId` converge commutatively instead of diverging permanently.
+- **Hybrid RRF Weight Guard (`kmp/database` — `#28`)**:
+  - Hardened `HybridRrfScorer.fuseReciprocalRank` to clamp negative and non-finite (`NaN`, `±Infinity`) weights to `0.0`, preventing ranking inversion and JSON serialization failures.
+- **WCAG 2.1 AA Contrast & Zero-Recomposition Animation Frames (`kmp/ui-atoms` — `#28`)**:
+  - Updated `UiStreamingText` streaming indicator color to `colors.icon.brand` to meet WCAG 2.1 AA `3.0:1` non-text contrast across all 6 theme presets and polarities (fixing `2.33:1` in Indigo Dark).
+  - Deferred animated `State<Float>` reads in `UiStreamingText` and `UiInlineExpandableCard` into `graphicsLayer` so animation frames skip recomposition.
+
+### Added & Changed
+
+- **GitHub Custom Agents, Copilot Setup, Security Workflows & Issue Templates (`.github/` — `#27`)**:
+  - Added GitHub Copilot custom agents (`.github/agents/{pr-reviewer,security-auditor,docs-sync,kmp-sdui-architect}.agent.md`), `.github/workflows/copilot-setup-steps.yml`, CVE-2026-54316-hardened maintainer `/ai-review` (`.github/workflows/ai-pr-review.yml`), zero-secret `.github/workflows/issue-triage.yml`, CodeQL (`.github/workflows/codeql.yml`), OpenSSF Scorecard (`.github/workflows/scorecard.yml`), and structured `.github/ISSUE_TEMPLATE/` forms.
+- **Toolchain Patch Upgrades (`kmp/` — `#25`, `#26`)**:
+  - Upgraded Gradle Wrapper `9.9.3` → **`9.9.4`** (`#25`) and Detekt `2.0.0-alpha.7` → **`2.0.0-alpha.8`** (`#26`).
+
+---
+
 ## [bff/v0.11.2] - 2026-12-14
 
 > KMP Kit remains at **`v0.11.0`** (already live on Maven Central & SwiftPM `Abeta-dev/kmp-spm`).
