@@ -1,0 +1,59 @@
+name: Feature Request
+description: Propose a new KMP capability, Compose UI atom/snippet, OCP action, or Go BFF enhancement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for suggesting an improvement to **Abeta KMP Kit (`abeta-dev/kmp`)**.
+        Please keep the 4-layer Uncle Bob Dependency Rule and 1:1 KMP↔Go BFF wire parity in mind (see `AGENTS.md` and `docs/architecture.md`).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Layer / Module
+      options:
+        - Layer 0 — core / state / analytics / database
+        - Layer 1 — design-tokens / sdui-contracts / ui-atoms
+        - Layer 2 — action-engine / network
+        - Layer 3 — sdui-layout / watch-companion / storybook / sample-app / platforms
+        - Go SDUI BFF (bff/pkg/sdui/* or internal/*)
+        - Cross-Stack (KMP + Go BFF wire parity)
+        - Tooling, CI/CD, Docs, or AI Agents
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What user or developer problem does this feature solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution & Contract Impact
+      description: Describe the proposed API, wire DTOs, Compose UI behavior, or Go BFF changes. Note any ABI (`apiCheck`), golden fixture, or Storybook impact.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you evaluated.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: parity
+    attributes:
+      label: Architecture & Parity Scope
+      options:
+        - label: Requires 1:1 KMP (`sdui-contracts` / `action-engine`) and Go BFF (`bff/pkg/sdui/*`) wire parity + golden JSON fixtures.
+          required: false
+        - label: Adds or modifies a public Compose UI atom requiring Storybook coverage and WCAG AA / TalkBack accessibility tests.
+          required: false

@@ -31,9 +31,10 @@ jobs:
 
       - name: Run deterministic architecture, BOM, wire-parity & module-owner gate
         id: arch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
         run: |
-          BASE_REF="${{ github.event.pull_request.base.sha }}"
-          if [ -n "$BASE_REF" ]; then
+          if [ -n "${BASE_REF:-}" ]; then
             ./scripts/check_architecture_and_owners.sh --pr-diff "$BASE_REF" --report-out module-owner-report.md
           else
             ./scripts/check_architecture_and_owners.sh --report-out module-owner-report.md
