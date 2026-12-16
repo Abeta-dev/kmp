@@ -18,13 +18,13 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 
 | Dimension | Count |
 | :--- | ---: |
-| KMP Modules (`kmp/*/build.gradle.kts`) | 15 |
+| KMP Modules (`kmp/*/build.gradle.kts`) | 16 |
 | Go BFF Packages (`bff/{cmd,internal,pkg}`) | 13 |
 | SwiftPM Targets (`kmp/platforms/apple/Sources/*`) | 2 |
-| Kotlin Public Symbols (410 prod files) | 774 |
+| Kotlin Public Symbols (427 prod files) | 822 |
 | Go Exported Symbols (55 prod files) | 643 |
 | Swift Public Symbols (2 prod files) | 26 |
-| **Total Indexed Symbols** | **1443** |
+| **Total Indexed Symbols** | **1491** |
 
 ## KMP Module Dependency Graph
 
@@ -36,15 +36,16 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | Layer 0 | `state` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 62 |
 | Layer 1 | `design-tokens` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | — | 36 |
 | Layer 1 | `sdui-contracts` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | — | 106 |
-| Layer 1 | `ui-atoms` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `design-tokens`, `sdui-contracts` | 92 |
+| Layer 1 | `ui-atoms` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `design-tokens`, `sdui-contracts` | 100 |
 | Layer 2 | `action-engine` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core`, `sdui-contracts` | 36 |
 | Layer 2 | `network` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 35 |
+| Layer 2 | `push` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core`, `network` | 39 |
 | Layer 3 | `sample-app` | `jvm` | `action-engine`, `analytics`, `core`, `design-tokens`, `kmp-bom`, `network`, `sdui-contracts`, `sdui-layout`, `state`, `ui-atoms` | 9 |
 | Layer 3 | `sdui-layout` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `design-tokens`, `network`, `sdui-contracts`, `state`, `ui-atoms` | 41 |
-| Layer 3 | `storybook` | `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `design-tokens`, `network`, `sdui-contracts`, `sdui-layout`, `ui-atoms` | 28 |
+| Layer 3 | `storybook` | `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `design-tokens`, `network`, `sdui-contracts`, `sdui-layout`, `ui-atoms` | 29 |
 | Layer 3 | `watch-companion` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `network`, `sdui-contracts`, `state` | 17 |
 | BOM | `dependencyManagement` | — | — | 0 |
-| BOM | `kmp-bom` | — | constrains: `action-engine`, `analytics`, `core`, `database`, `dependencyManagement`, `design-tokens`, `network`, `sdui-contracts`, `sdui-layout`, `state`, `ui-atoms`, `watch-companion` | 0 |
+| BOM | `kmp-bom` | — | constrains: `action-engine`, `analytics`, `core`, `database`, `dependencyManagement`, `design-tokens`, `network`, `push`, `sdui-contracts`, `sdui-layout`, `state`, `ui-atoms`, `watch-companion` | 0 |
 
 ## Platform Reference Hosts & SwiftPM Targets
 
@@ -109,8 +110,11 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | `ui-atoms` | `composable fun` | `UiQrCode` | `kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms/UiQrCode.kt:63` |
 | `ui-atoms` | `composable fun` | `UiMediaPager` | `kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms/UiMediaPager.kt:70` |
 | `ui-atoms` | `composable fun` | `UiCelebrationOverlay` | `kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms/UiCelebrationBurst.kt:96` |
+| `ui-atoms` | `composable fun` | `UiPushPermissionBanner` | `kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms/UiPushPermissionBanner.kt:68` |
+| `ui-atoms` | `composable fun` | `UiNotificationPreferencesCard` | `kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms/UiNotificationPreferencesCard.kt:59` |
+| `ui-atoms` | `composable fun` | `UiNotificationInboxRow` | `kmp/ui-atoms/src/commonMain/kotlin/dev/abeta/kmp/atoms/atoms/UiNotificationInboxRow.kt:56` |
 
-### Layer 2 — Action Engine & Network Client
+### Layer 2 — Action Engine, Network Client & Push Notifications
 
 | Module / Package | Kind | Symbol | Location |
 | :--- | :--- | :--- | :--- |
@@ -123,6 +127,10 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | `network` | `object` | `HttpClientFactory` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/client/HttpClientFactory.kt:100` |
 | `network` | `class` | `KtorHttpTransport` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/client/KtorHttpTransport.kt:37` |
 | `network` | `class` | `KtorSseTransport` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/sse/KtorSseTransport.kt:47` |
+| `push` | `interface` | `PushGateway` | `kmp/push/src/commonMain/kotlin/dev/abeta/kmp/push/PushGateway.kt:10` |
+| `push` | `class` | `HttpPushGateway` | `kmp/push/src/commonMain/kotlin/dev/abeta/kmp/push/HttpPushGateway.kt:31` |
+| `push` | `class` | `PushCoordinator` | `kmp/push/src/commonMain/kotlin/dev/abeta/kmp/push/PushCoordinator.kt:74` |
+| `push` | `object` | `PushClickPathSanitizer` | `kmp/push/src/commonMain/kotlin/dev/abeta/kmp/push/PushContracts.kt:361` |
 
 ### Layer 3 — SDUI Layout, Watch Companion, Storybook & Sample App
 

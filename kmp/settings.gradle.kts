@@ -40,6 +40,7 @@ include(":sdui-contracts")
 include(":ui-atoms")
 include(":action-engine")
 include(":network")
+include(":push")
 include(":sdui-layout")
 include(":watch-companion")
 include(":storybook")
@@ -61,6 +62,7 @@ if (useLocalBom) {
         "$group:ui-atoms" to ":ui-atoms",
         "$group:action-engine" to ":action-engine",
         "$group:network" to ":network",
+        "$group:push" to ":push",
         "$group:sdui-layout" to ":sdui-layout",
         "$group:watch-companion" to ":watch-companion",
         "$group:bom" to ":kmp-bom",

@@ -26,9 +26,10 @@ dependencies {
         api(internal.kmp.sduiContracts)
         api(internal.kmp.uiAtoms)
 
-        // Layer 2: Isolated Action Engine & Protocol-Complete Network Client
+        // Layer 2: Isolated Action Engine, Protocol-Complete Network Client & Multi-Platform Push
         api(internal.kmp.actionEngine)
         api(internal.kmp.network)
+        api(internal.kmp.push)
 
         // Layer 3: SDUI Layout Orchestrator & Wearable Companion
         api(internal.kmp.sduiLayout)

@@ -497,6 +497,7 @@ private fun StoryStage(
         StoryCatalog.STORY_SELECTION_OTP -> ExtendedAtomSelectionStory(onAction)
         StoryCatalog.STORY_COMMERCE_FINTECH -> ExtendedAtomCommerceStory(onAction)
         StoryCatalog.STORY_FEEDBACK_TELEMETRY -> ExtendedAtomTelemetryStory(onAction)
+        StoryCatalog.STORY_PUSH_NOTIFICATIONS -> PushNotificationsStory(onAction)
         else -> PlaygroundAndSnippetStage(storyId = storyId, onAction = onAction)
     }
 }

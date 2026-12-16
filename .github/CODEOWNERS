@@ -19,9 +19,10 @@
 /kmp/sdui-contracts/        @abeta-dev/kmp-contracts-owners      # Agent: agents/owners/sdui-contracts-owner.md
 /kmp/ui-atoms/              @abeta-dev/kmp-ui-owners             # Agent: agents/owners/ui-atoms-owner.md
 
-# --- Layer 2: OCP Action Engine & Network Transport ---
+# --- Layer 2: OCP Action Engine, Network Transport & Multi-Platform Push ---
 /kmp/action-engine/         @abeta-dev/kmp-actions-owners        # Agent: agents/owners/action-engine-owner.md
 /kmp/network/               @abeta-dev/kmp-network-owners        # Agent: agents/owners/network-owner.md
+/kmp/push/                  @abeta-dev/kmp-network-owners        # Agent: agents/owners/push-owner.md
 
 # --- Layer 3: SDUI Layout, Wearables, Explorer, Demo & Native Host Glue ---
 /kmp/sdui-layout/           @abeta-dev/kmp-layout-owners         # Agent: agents/owners/sdui-layout-owner.md

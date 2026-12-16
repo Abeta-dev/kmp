@@ -56,6 +56,7 @@ ALLOWED_PROJECT_DEPS = {
     "ui-atoms": {"designTokens", "sduiContracts"},
     "action-engine": {"core", "sduiContracts"},
     "network": {"core"},
+    "push": {"core", "network"},
     "sdui-layout": {
         "core", "state", "analytics", "database",
         "designTokens", "sduiContracts", "uiAtoms",
@@ -87,6 +88,7 @@ PUBLISHABLE_LIBS = [
     "ui-atoms",
     "action-engine",
     "network",
+    "push",
     "sdui-layout",
     "watch-companion",
 ]
@@ -155,6 +157,13 @@ LAYER1_FORBIDDEN_IMPORTS = {
         "dev.abeta.kmp.database.",
         "dev.abeta.kmp.actions.",
         "dev.abeta.kmp.network.",
+        "dev.abeta.kmp.layout.",
+        "io.ktor.",
+    ),
+    "push": (
+        "androidx.compose.",
+        "dev.abeta.kmp.tokens.",
+        "dev.abeta.kmp.atoms.",
         "dev.abeta.kmp.layout.",
         "io.ktor.",
     ),
@@ -420,6 +429,7 @@ OWNER_MAPPING = [
     ("kmp/ui-atoms/", "agents/owners/ui-atoms-owner.md", "ui-atoms-owner"),
     ("kmp/action-engine/", "agents/owners/action-engine-owner.md", "action-engine-owner"),
     ("kmp/network/", "agents/owners/network-owner.md", "network-owner"),
+    ("kmp/push/", "agents/owners/push-owner.md", "push-owner"),
     ("kmp/sdui-layout/", "agents/owners/sdui-layout-owner.md", "sdui-layout-owner"),
     ("kmp/watch-companion/", "agents/owners/watch-companion-owner.md", "watch-companion-owner"),
     ("kmp/storybook/", "agents/owners/storybook-owner.md", "storybook-owner"),

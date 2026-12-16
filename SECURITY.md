@@ -6,7 +6,7 @@ The `abeta-dev/kmp` maintainers provide security updates for the latest minor re
 
 | Version | Supported |
 | :--- | :--- |
-| `0.11.x` (currently `v0.11.1` / `bff@v0.11.3`) | Yes (Active / Current) |
+| `0.12.x` (currently `v0.12.0` / `bff@v0.11.3`) | Yes (Active / Current) |
 | `< 0.11.0` | No |
 
 ---
