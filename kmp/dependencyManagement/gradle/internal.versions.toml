@@ -1,18 +1,19 @@
 [versions]
-kmpBom = "0.11.1"
-kmpDependencies = "0.11.1"
+kmpBom = "0.12.0"
+kmpDependencies = "0.12.0"
 
-core = "0.11.1"
-state = "0.11.1"
-analytics = "0.11.1"
-database = "0.11.1"
-designTokens = "0.11.1"
-sduiContracts = "0.11.1"
-uiAtoms = "0.11.1"
-actionEngine = "0.11.1"
-network = "0.11.1"
-sduiLayout = "0.11.1"
-watchCompanion = "0.11.1"
+core = "0.12.0"
+state = "0.12.0"
+analytics = "0.12.0"
+database = "0.12.0"
+designTokens = "0.12.0"
+sduiContracts = "0.12.0"
+uiAtoms = "0.12.0"
+actionEngine = "0.12.0"
+network = "0.12.0"
+push = "0.12.0"
+sduiLayout = "0.12.0"
+watchCompanion = "0.12.0"
 
 [libraries]
 kmp-bom = { group = "io.github.abeta-dev", name = "bom", version.ref = "kmpBom" }
@@ -27,5 +28,6 @@ kmp-sduiContracts = { group = "io.github.abeta-dev", name = "sdui-contracts", ve
 kmp-uiAtoms = { group = "io.github.abeta-dev", name = "ui-atoms", version.ref = "uiAtoms" }
 kmp-actionEngine = { group = "io.github.abeta-dev", name = "action-engine", version.ref = "actionEngine" }
 kmp-network = { group = "io.github.abeta-dev", name = "network", version.ref = "network" }
+kmp-push = { group = "io.github.abeta-dev", name = "push", version.ref = "push" }
 kmp-sduiLayout = { group = "io.github.abeta-dev", name = "sdui-layout", version.ref = "sduiLayout" }
 kmp-watchCompanion = { group = "io.github.abeta-dev", name = "watch-companion", version.ref = "watchCompanion" }

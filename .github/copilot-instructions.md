@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — `abeta-dev/kmp`
 
-You are working on **Abeta KMP Kit (`abeta-dev/kmp`)**, a monorepo combining a 4-layer Kotlin Multiplatform + Compose Multiplatform SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11** publishable modules incl. native `-android` `.aar` targets via AGP `9.5.3` + BOM + Version Catalog = **13** Maven Central artifacts at **`0.11.1`**) with a Go 1.26.0 Clean Architecture SDUI BFF (`bff/` — **`bff@v0.11.3`**).
+You are working on **Abeta KMP Kit (`abeta-dev/kmp`)**, a monorepo combining a 4-layer Kotlin Multiplatform + Compose Multiplatform SDUI, Wearable & Room 3 Database Kit (`kmp/`, **11** publishable modules incl. native `-android` `.aar` targets via AGP `9.5.3` + BOM + Version Catalog = **13** Maven Central artifacts at **`0.12.0`**) with a Go 1.26.0 Clean Architecture SDUI BFF (`bff/` — **`bff@v0.11.3`**).
 
 Always follow [AGENTS.md](../AGENTS.md), the per-module Code Owner personas in `agents/owners/`, the custom GitHub Agents in `.github/agents/` (`pr-reviewer`, `security-auditor`, `docs-sync`, `kmp-sdui-architect`), and the skills in `skills/`. The Copilot coding agent environment is pre-configured by `.github/workflows/copilot-setup-steps.yml`, and maintainers can trigger read-only advisory PR reviews via `/ai-review` (`.github/workflows/ai-pr-review.yml`).
 

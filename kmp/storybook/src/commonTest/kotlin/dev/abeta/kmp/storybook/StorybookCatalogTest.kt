@@ -44,6 +44,7 @@ class StorybookCatalogTest {
                 StoryCatalog.STORY_SELECTION_OTP,
                 StoryCatalog.STORY_COMMERCE_FINTECH,
                 StoryCatalog.STORY_FEEDBACK_TELEMETRY,
+                StoryCatalog.STORY_PUSH_NOTIFICATIONS,
                 StoryCatalog.STORY_SNIPPETS,
                 StoryCatalog.STORY_PLAYGROUND,
                 StoryCatalog.STORY_MOTION_STORE,
@@ -54,13 +55,14 @@ class StorybookCatalogTest {
                 StoryCatalog.STORY_SNIPPET_CRAFTER,
                 StoryCatalog.STORY_E2E_JOURNEYS,
             )
-        assertEquals(20, entries.size)
+        assertEquals(21, entries.size)
         assertEquals(expectedIds, uniqueIds)
         val atomStoryIds = entries.filter { it.category == StoryCategory.ATOMS }.map { it.id }.toSet()
-        assertEquals(8, atomStoryIds.size)
+        assertEquals(9, atomStoryIds.size)
         assertTrue(StoryCatalog.STORY_SELECTION_OTP in atomStoryIds)
         assertTrue(StoryCatalog.STORY_COMMERCE_FINTECH in atomStoryIds)
         assertTrue(StoryCatalog.STORY_FEEDBACK_TELEMETRY in atomStoryIds)
+        assertTrue(StoryCatalog.STORY_PUSH_NOTIFICATIONS in atomStoryIds)
         assertEquals(StoryCatalog.STORY_INTRODUCTION, StoryCatalog.findById("unknown").id)
         assertEquals("7-in-1 Super-App Demos", StoryCatalog.findById(StoryCatalog.STORY_SUPER_APP_DEMOS).title)
     }

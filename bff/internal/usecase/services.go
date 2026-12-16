@@ -19,7 +19,7 @@ import (
 
 const (
 	// DefaultAppVersion is the fallback app_version stamped on screens and manifests.
-	DefaultAppVersion = "0.11.1"
+	DefaultAppVersion = "0.12.0"
 
 	maxValidationRules    = 64
 	maxValidationRegexLen = 256

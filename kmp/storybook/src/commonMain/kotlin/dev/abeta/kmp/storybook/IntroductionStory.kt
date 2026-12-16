@@ -51,7 +51,7 @@ fun IntroductionStory() {
                 horizontalArrangement = Arrangement.spacedBy(spacing.space8),
                 verticalArrangement = Arrangement.spacedBy(spacing.space8),
             ) {
-                UiTag(TagAtom(label = "v0.11.1", variant = TagVariant.BRAND))
+                UiTag(TagAtom(label = "v0.12.0", variant = TagVariant.BRAND))
                 UiTag(TagAtom(label = "Kotlin 2.5.0", variant = TagVariant.BRAND))
                 UiTag(TagAtom(label = "Compose 1.13.0", variant = TagVariant.SUCCESS))
                 UiTag(TagAtom(label = "Desktop + Wasm + Mobile", variant = TagVariant.INFO))
@@ -71,7 +71,8 @@ private fun ArchitectureLayersCard() {
             "Layer 0 · Foundation" to
                 "core, state, analytics, database — zero UI dependencies, Room 3 SQLite, offline queue",
             "Layer 1 · Design & Contracts" to "design-tokens, sdui-contracts, ui-atoms — stateless atoms & tokens",
-            "Layer 2 · Capabilities" to "action-engine, network — OCP action handlers, OkHttp HTTP/2 + Brotli",
+            "Layer 2 · Capabilities" to
+                "action-engine, network, push — OCP actions, OkHttp HTTP/2 + Brotli, multi-platform push & SSE inbox",
             "Layer 3 · Orchestration" to
                 "sdui-layout, watch-companion, storybook, sample-app — SDUI engine, wearables & live catalogs",
         )

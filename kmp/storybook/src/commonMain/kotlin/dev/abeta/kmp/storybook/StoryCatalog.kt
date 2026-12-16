@@ -39,6 +39,7 @@ object StoryCatalog {
     const val STORY_SELECTION_OTP = "atom-selection-otp"
     const val STORY_COMMERCE_FINTECH = "atom-commerce-fintech"
     const val STORY_FEEDBACK_TELEMETRY = "atom-feedback-telemetry"
+    const val STORY_PUSH_NOTIFICATIONS = "atom-push-notifications"
     const val STORY_SNIPPETS = "sdui-snippets"
     const val STORY_PLAYGROUND = "sdui-playground"
     const val STORY_MOTION_STORE = "motion-store"
@@ -138,6 +139,15 @@ object StoryCatalog {
                         "undo toasts, expandable cards, and streaming inline Markdown text.",
             ),
             StoryEntry(
+                id = STORY_PUSH_NOTIFICATIONS,
+                title = "Push & Notification Inbox",
+                category = StoryCategory.ATOMS,
+                subtitle = "UiPushPermissionBanner, UiNotificationPreferencesCard & UiNotificationInboxRow",
+                description =
+                    "Soft-ask push permission banners, locked security preference switches with quiet hours, " +
+                        "and durable notification inbox rows.",
+            ),
+            StoryEntry(
                 id = STORY_SNIPPETS,
                 title = "All 23 Snippets",
                 category = StoryCategory.SNIPPETS,
@@ -195,7 +205,7 @@ object StoryCatalog {
                 category = StoryCategory.PLAYGROUND,
                 subtitle = "36 ComposedNodeKinds · Express Box Overlays · Live Wire JSON",
                 description =
-                    "Mold unlimited server-driven snippets from 36 stateless atoms and containers " +
+                    "Mold unlimited server-driven snippets from 37 stateless atoms and containers " +
                         "with zero app releases.",
             ),
             StoryEntry(

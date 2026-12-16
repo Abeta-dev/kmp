@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.12.0] - 2026-12-16
+
+> Go BFF remains at **`bff@v0.11.3`** (100% binary and wire compatible with `v0.12.0`; default `APP_VERSION` updated to `0.12.0`).
+
+### Added
+
+- **New Layer 2 Publishable KMP Module `:push` (`io.github.abeta-dev:push`)**:
+  - Multiplatform push notification contracts, gateway, and coordinator aligned 1:1 with `Abeta-dev/sdui-bff@v0.6.0`, `Abeta-dev/go-app-kit@v0.11.0`, and `@abeta.dev/push@v0.26.0` across all 9 KMP targets (`android`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs`).
+  - `PushGateway` & `HttpPushGateway` (backed by `:network` `HttpTransport` and `SseTransport` — zero direct Ktor or Compose imports) covering `/api/v1/push/{config,devices,preferences,receipts}` and `/api/v1/notifications{/read,/stream}`.
+  - `PushCoordinator` with single-flight `Mutex`, OS permission/token registration, token rotation (`onTokenRotated`), shared-device logout revocation (`revokeOnLogout`), preference updates, durable inbox state, and live SSE notification ingestion.
+  - `PushClickPathSanitizer` open-redirect guard (rejecting `//`, backslashes, external schemes, and ASCII control chars) bridged directly to `:core`'s `DeepLinkParser`.
+  - Platform helpers: `AndroidPushChannelHelper` (Android O+ NotificationChannels & API-33 `POST_NOTIFICATIONS` check), `ApplePushTokenFormatter` (APNs hex token encoding & `UNNotificationInterruptionLevel` mapping), and `DesktopNotificationStreamBridge` (JVM SSE stream bridge).
+  - Registered in `settings.gradle.kts`, `kmp-bom`, `dependencyManagement/gradle/internal.versions.toml`, `scripts/check_architecture_and_owners.sh`, `.github/CODEOWNERS`, `agents/owners/push-owner.md`, and BCV ABI baseline `kmp/push/api/jvm/push.api`.
+- **3 New Stateless WCAG AA Compose Multiplatform UI Atoms (`kmp/ui-atoms`) & Interactive Storybook Story (`kmp/storybook`)**:
+  - `UiPushPermissionBanner`: soft-ask and denied-recovery banner with `LiveRegionMode.Polite`, remembered shapes, semantic tokens, and `>=48dp` touch targets.
+  - `UiNotificationPreferencesCard`: per-category `Role.Switch` controls with locked security alerts and quiet-hours scheduling toggle.
+  - `UiNotificationInboxRow`: durable notification inbox row with semantic unread indicator, `semantics(mergeDescendants = true)` + `stateDescription`, and `>=48dp` touch height.
+  - Added interactive `PushNotificationsStory` (`STORY_PUSH_NOTIFICATIONS`, 21 live Storybook stories total) and `PushAtomsComposeTest` Compose UI accessibility tests.
+
+---
+
 ## [bff/v0.11.3] - 2026-12-14
 
 > KMP Kit remains at **`v0.11.1`** (already live on Maven Central & SwiftPM `Abeta-dev/kmp-spm`).

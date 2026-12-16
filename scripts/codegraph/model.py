@@ -39,6 +39,7 @@ KMP_MODULE_LAYERS: dict[str, str] = {
     "ui-atoms": "1",
     "action-engine": "2",
     "network": "2",
+    "push": "2",
     "sdui-layout": "3",
     "watch-companion": "3",
     "storybook": "3",
@@ -101,10 +102,13 @@ KEY_ENTRYPOINTS: list[tuple[str, list[tuple[str, str, str | None]]]] = [
             ("kotlin", "UiQrCode", "ui-atoms"),
             ("kotlin", "UiMediaPager", "ui-atoms"),
             ("kotlin", "UiCelebrationOverlay", "ui-atoms"),
+            ("kotlin", "UiPushPermissionBanner", "ui-atoms"),
+            ("kotlin", "UiNotificationPreferencesCard", "ui-atoms"),
+            ("kotlin", "UiNotificationInboxRow", "ui-atoms"),
         ],
     ),
     (
-        "Layer 2 — Action Engine & Network Client",
+        "Layer 2 — Action Engine, Network Client & Push Notifications",
         [
             ("kotlin", "ActionTypes", "action-engine"),
             ("kotlin", "ActionDecoderRegistry", "action-engine"),
@@ -115,6 +119,10 @@ KEY_ENTRYPOINTS: list[tuple[str, list[tuple[str, str, str | None]]]] = [
             ("kotlin", "HttpClientFactory", "network"),
             ("kotlin", "KtorHttpTransport", "network"),
             ("kotlin", "KtorSseTransport", "network"),
+            ("kotlin", "PushGateway", "push"),
+            ("kotlin", "HttpPushGateway", "push"),
+            ("kotlin", "PushCoordinator", "push"),
+            ("kotlin", "PushClickPathSanitizer", "push"),
         ],
     ),
     (

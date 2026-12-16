@@ -15,6 +15,7 @@ on:
       - "kmp/database/**"
       - "kmp/action-engine/**"
       - "kmp/network/**"
+      - "kmp/push/**"
       - "kmp/watch-companion/**"
       - "kmp/gradle.properties"
       - "kmp/dependencyManagement/**"
@@ -91,6 +92,7 @@ jobs:
             :ui-atoms:dokkaGenerateHtml \
             :action-engine:dokkaGenerateHtml \
             :network:dokkaGenerateHtml \
+            :push:dokkaGenerateHtml \
             :sdui-layout:dokkaGenerateHtml \
             :watch-companion:dokkaGenerateHtml \
             --no-daemon
@@ -117,6 +119,7 @@ jobs:
             ui-atoms
             action-engine
             network
+            push
             sdui-layout
             watch-companion
           )

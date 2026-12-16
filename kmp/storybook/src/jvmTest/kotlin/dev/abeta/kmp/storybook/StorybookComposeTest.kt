@@ -94,8 +94,8 @@ class StorybookComposeTest {
         }
 
     @Test
-    fun allTwentyStoriesRenderCleanlyInStorybook() {
-        assertEquals(20, StoryCatalog.entries.size)
+    fun allTwentyOneStoriesRenderCleanlyInStorybook() {
+        assertEquals(21, StoryCatalog.entries.size)
         StoryCatalog.entries.forEach { entry ->
             runComposeUiTest {
                 setContent {

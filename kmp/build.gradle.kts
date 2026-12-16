@@ -24,6 +24,7 @@ val publishableModules = setOf(
     "ui-atoms",
     "action-engine",
     "network",
+    "push",
     "sdui-layout",
     "watch-companion",
     "kmp-bom",
