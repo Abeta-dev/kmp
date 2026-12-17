@@ -50,3 +50,8 @@ style:
     excludeRawStrings: true
   StringShouldBeRawString:
     active: false
+
+performance:
+  SpreadOperator:
+    active: true
+    excludes: ['**/test/**', '**/commonTest/**', '**/jvmTest/**', '**/androidHostTest/**', '**/iosTest/**', '**/macosTest/**', '**/watchosTest/**', '**/wasmJsTest/**']

@@ -53,3 +53,20 @@ Structure every review concisely:
 - **Advisories (P2)**: non-blocking maintainability, performance, or craft improvements.
 - **Module Code Owners Touched**: list matching `agents/owners/<module>-owner.md` personas.
 - **Verification Status**: state only checks actually observed (never claim a command passed if not run).
+
+## Ruthless Self-PR, Clean Architecture & Stack Addon Protocol
+
+1. **Zero Leniency on Maintainer Self-PRs**: Audit maintainer/author PRs with the exact same adversarial rigor as external PRs — never waive DRY, SOLID, cohesion, coroutine safety, Compose performance, or boundary-case findings.
+2. **Mandatory Addon Skills**: Load and enforce both [`skills/abeta-ruthless-pr-review/SKILL.md`](../../skills/abeta-ruthless-pr-review/SKILL.md) and [`skills/abeta-review-addon-kotlin-kmp/SKILL.md`](../../skills/abeta-review-addon-kotlin-kmp/SKILL.md) (canonical source in `Abeta-dev/abeta-aidlc` + `docs/LINTER_STANDARDS.md`).
+3. **7 Ruthless Audit Pillars**:
+   - **Architectural & Failure-Flow Integrity**: Uncle Bob 4-layer dependency direction, 1:1 KMP <-> Go BFF wire parity, coroutine cancellation safety (`rethrow CancellationException`).
+   - **SOLID & Clean Code**: SRP (`<= 750` LOC/file, `<= 80` LOC/fn), Detekt complexity gates (`CyclomaticComplexMethod`, `CognitiveComplexMethod`, `NestedBlockDepth`).
+   - **Zero Code Repetition (DRY) & High Cohesion**: reject copy-pasted platform helpers, duplicated token/envelope mappers, and magic literals.
+   - **Minimal Footprint**: strict KMP module boundaries, BCV ABI compatibility (`apiCheck`), zero main-thread blocking (`runBlocking` banned in `commonMain`).
+   - **High Performance**: `SpreadOperator` banned in hot paths, `remember`ed Compose shapes/objects, `@Immutable`/`@Stable` state models.
+   - **Security, A11y & Boundaries**: constant-time crypto, WCAG AA contrast across all theme presets, TalkBack/VoiceOver semantics (`LiveRegionMode.Polite`, `mergeDescendants`), 48dp touch targets, Storybook + Compose test coverage.
+   - **Truth Gates**: `./scripts/verify_all.sh`, `./gradlew spotlessCheck detekt apiCheck check`, Go BFF `-race`, synced docs/CodeGraph/`llms*.txt`/skills.
+4. **GitHub Open-Repo Execution Modes**:
+   - **Deterministic CI Gate**: `.github/workflows/aidlc-gates.yml` (`ruthless-pr-audit` via `Abeta-dev/abeta-aidlc` `reusable-ruthless-pr-review.yml`).
+   - **Zero-Secret AI Review**: `.github/workflows/ai-pr-review.yml` (`/ai-review` using built-in `GITHUB_TOKEN` + `models: read` on GitHub Models, or BYOK secrets when present).
+   - **Native GitHub Copilot Custom Agent**: directly invocable from this `.github/agents/pr-reviewer.agent.md` file in GitHub.com, Copilot CLI, and VS Code.
