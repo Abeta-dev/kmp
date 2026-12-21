@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 # Construct patterns via concatenation so this script itself never embeds forbidden literals.
-FORBIDDEN_BRAND_REGEX="$(printf '%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s' \
+FORBIDDEN_BRAND_REGEX="$(printf '%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s' \
   'blin' 'kit' \
   'grof' 'er' \
   'eter' 'nal' \
@@ -23,7 +23,10 @@ FORBIDDEN_BRAND_REGEX="$(printf '%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s%s|%s
   'zep' 'to' \
   'insta' 'mart' \
   'dun' 'zo' \
-  'flip' 'kart')"
+  'flip' 'kart' \
+  'tata cor' 'us' \
+  'ada' 'ni' \
+  'info' 'sys')"
 
 # Case-sensitive standalone brand acronym check so lowercase substrings in normal English words never false-positive.
 FORBIDDEN_BRAND_CS_REGEX="$(printf '(^|[^A-Za-z0-9_])%s%s([^A-Za-z0-9_]|$)' 'U' 'H')"
