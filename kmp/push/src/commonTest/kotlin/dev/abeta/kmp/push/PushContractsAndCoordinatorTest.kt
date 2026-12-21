@@ -46,7 +46,7 @@ class PushContractsAndCoordinatorTest {
     }
 
     @Test
-    fun wireContractsSerializeMatchingSduiBffV060Schema() {
+    fun wireContractsSerializeMatchingSduiBffPushSchema() {
         val reg =
             PushDeviceRegistration(
                 deviceId = "dev_android_1",

@@ -607,8 +607,8 @@ if pr_diff_base:
         report_lines.append("| :--- | :--- | :--- |")
         for agent_rel, files in sorted(matched_agents.items()):
             agent_text = read_text(agent_rel) if os.path.isfile(os.path.join(root, agent_rel)) else ""
-            cmd_match = re.search(r'verification_command:\s*"([^"]+)"', agent_text)
-            cmd = cmd_match.group(1) if cmd_match else "./scripts/verify_all.sh"
+            cmd_match = re.search(r'verification_command:\s*"((?:[^"\\]|\\.)*)"', agent_text)
+            cmd = cmd_match.group(1).replace('\\"', '"') if cmd_match else "./scripts/verify_all.sh"
             sample = ", ".join(f"`{f}`" for f in files[:3])
             if len(files) > 3:
                 sample += f" (+{len(files) - 3} more)"
@@ -646,6 +646,8 @@ if warnings:
 if not violations:
     report_lines.append("### Verdict")
     report_lines.append("✅ **PASSED** — Dependency Rule, BOM/Catalog/ABI parity, 1:1 KMP/Go wire parity, Code Owner coverage, and Grounding/CodeGraph freshness all succeeded.")
+    report_lines.append("")
+    report_lines.append("> **Note:** Deterministic architecture/parity gate only — does not approve PRs or waive open review threads, active `CHANGES_REQUESTED`, or blocking review findings.")
 
 report_md = "\n".join(report_lines) + "\n"
 if report_out:

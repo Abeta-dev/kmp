@@ -290,7 +290,7 @@ class SduiScreenComposeTest {
         }
 
     @Test
-    fun nudgesAndComposedGoldenScreenRendersAllWave6SnippetsAndFloatingCartNudge() =
+    fun nudgesAndComposedGoldenScreenRendersAllSnippetsAndFloatingCartNudge() =
         runComposeUiTest {
             val page = readGoldenPage("nudges_and_composed_screen.json")
             val registry = BuiltInSnippetModule.createDefaultRegistry()

@@ -441,7 +441,7 @@ class SampleWiringTest {
             .id
 
     @Test
-    fun wave6ExpressCommercePrimitivesPopulateFreshAndStoreHome() =
+    fun expressCommercePrimitivesPopulateFreshAndStoreHome() =
         runTest {
             val pages = SampleScreens.allPages()
             for (screenId in listOf("fresh-home", "store-home")) {
@@ -481,7 +481,7 @@ class SampleWiringTest {
         }
 
     @Test
-    fun wave6OrderTrackerNudgesAndMoldedBlocksPopulateVerticalScreens() =
+    fun orderTrackerNudgesAndMoldedBlocksPopulateVerticalScreens() =
         runTest {
             val pages = SampleScreens.allPages()
             val bitesTrack = assertNotNull(pages["bites-order-track"])

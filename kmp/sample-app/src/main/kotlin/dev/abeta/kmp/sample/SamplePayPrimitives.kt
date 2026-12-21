@@ -56,7 +56,7 @@ private val payMarqueeLayout =
     )
 
 /**
- * Reusable Wave 6 primitives (marquee perks, cashback nudge, molded Metal Card, and `#PAY-3081`
+ * Reusable Abeta Pay primitives (marquee perks, cashback nudge, molded Metal Card, and `#PAY-3081`
  * 4-stage settlement tracker) shared by [SamplePayVertical].
  */
 @Suppress("MagicNumber")
