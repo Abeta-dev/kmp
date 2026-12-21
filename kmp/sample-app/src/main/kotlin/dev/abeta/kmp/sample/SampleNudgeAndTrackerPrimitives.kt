@@ -37,7 +37,7 @@ private const val ICON_SM = 16
 private const val ICON_MD = 20
 
 /**
- * Reusable Wave 6 nudge bars, marquee tickers, floating cart docks, and live order trackers
+ * Reusable express commerce nudge bars, marquee tickers, floating cart docks, and live order trackers
  * for offline `sample-app` store and vertical showcase screens.
  */
 @Suppress("MagicNumber", "TooManyFunctions")

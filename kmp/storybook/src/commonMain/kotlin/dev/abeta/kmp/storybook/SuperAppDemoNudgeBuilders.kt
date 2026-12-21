@@ -26,7 +26,7 @@ import dev.abeta.kmp.contracts.TagVariant
 import dev.abeta.kmp.contracts.TypographyTokenRef
 
 /**
- * Pure Kotlin Multiplatform builders for Wave 6 nudge bars, marquees, order trackers,
+ * Pure Kotlin Multiplatform builders for express nudge bars, marquees, order trackers,
  * molded `composed_block` recipes, and threshold floating cart docks in Storybook demos.
  */
 @Suppress("MagicNumber", "LongParameterList")
