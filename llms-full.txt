@@ -34,7 +34,7 @@ The Abeta Server-Driven UI (SDUI) Platform spans three coordinated open-source r
 
 ### Core Toolchain Versions (`kmp/dependencyManagement/gradle/libs.versions.toml` & `bff/go.mod`)
 - **Kotlin**: `2.5.0` | **Compose Multiplatform**: `1.13.0` (Material 3 `1.13.0`) | **AGP (`com.android.kotlin.multiplatform.library`)**: `9.5.3` (`compileSdk = 37.2`, `minSdk = 24`) | **Gradle**: `9.9.4` (JDK 21)
-- **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.8.0`, Immutable Collections `0.5.2`
+- **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.9.1`, Immutable Collections `0.5.2`
 - **Networking / DI / Settings**: Ktor `3.6.3`, `org.brotli:dec:0.1.2`, Koin `4.2.2`, Kermit `2.2.1`, `multiplatform-settings:1.3.0`
 - **Local Database**: AndroidX Room 3 `3.0.3`, SQLite Bundled `2.7.1`, SQLite Web `2.7.1`, KSP `2.3.16`
 - **Quality & Publishing**: Spotless `8.12.0`, Detekt `2.0.0-alpha.8`, Dokka `2.3.1`, Binary Compatibility Validator `0.18.2`, Vanniktech Maven Publish `0.37.0`
