@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [0.13.0] / [bff/v0.11.4] - 2026-12-28
+
+> KMP Kit **`v0.13.0`** (12 publishable modules + BOM + Version Catalog = 14 Maven Central artifacts, 4 Apple SwiftPM products) paired with Go BFF **`bff@v0.11.4`** (upgraded to `go-libs@v0.24.0`, `APP_VERSION=0.13.0`).
 
 ### Added & Security Hardening
 
@@ -27,6 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Go BFF Dependency & CI Workflow Upgrade (`bff/go.mod`, `.github/workflows/`)**:
   - Upgraded `github.com/abeta-dev/go-libs` `v0.17.0` → **`v0.24.0`** (updating `golang.org/x/crypto` `v0.61.0` → **`v0.62.0`** and `golang.org/x/net` `v0.64.0` → **`v0.65.0`**) in `bff/go.mod` and synchronized `go-libs@v0.24.0` across `.github/agents/*`, `PRODUCT.md`, `SECURITY.md`, `agents/bff-go-engineer.md`, `docs/bff-integration.md`, `llms.txt`, `llms-full.txt`, `skills/abeta-kmp-bff/SKILL.md`, `wiki/Go-BFF-Guide.md`, and `wiki/Home.md`.
   - Pinned `Abeta-dev/abeta-aidlc` reusable workflows and `harness_ref` in `.github/workflows/ai-pr-review.yml` and `.github/workflows/aidlc-gates.yml` to `e5275ff777f550369bcbf28e985b96800914688e` (`# v0.6.10`).
+- **KotlinX DateTime & Release Version Alignment (`kmp/dependencyManagement/gradle/libs.versions.toml`, `bff/`)**:
+  - Upgraded `org.jetbrains.kotlinx:kotlinx-datetime` `0.8.0` → **`0.9.1`** in `kmp/dependencyManagement/gradle/libs.versions.toml` and bumped BFF `DefaultAppVersion` (`bff/internal/usecase/services.go`) and `bff/.env.example` `APP_VERSION` to **`0.13.0`** (`bff/v0.11.4`).
+  - Synchronized `v0.13.0` and `bff@v0.11.4` across manifests, docs, `llms*.txt`, Storybook, docs portal, `.impeccable/design.json`, platform templates, skills, rules, and agent specs.
 
 ---
 
