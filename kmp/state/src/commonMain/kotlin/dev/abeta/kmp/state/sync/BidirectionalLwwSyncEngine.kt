@@ -34,7 +34,22 @@ data class LwwMergeStats(
     @SerialName("kept_local")
     val keptLocal: Int,
     val rejected: Int,
-)
+    val clamped: Int = 0,
+) {
+    @Deprecated(message = "Binary compatibility constructor", level = DeprecationLevel.HIDDEN)
+    constructor(
+        acceptedIncoming: Int,
+        deduped: Int,
+        keptLocal: Int,
+        rejected: Int,
+    ) : this(
+        acceptedIncoming = acceptedIncoming,
+        deduped = deduped,
+        keptLocal = keptLocal,
+        rejected = rejected,
+        clamped = 0,
+    )
+}
 
 /**
  * Deterministic output of [BidirectionalLwwSyncEngine.merge], including the merged snapshot,
@@ -47,7 +62,23 @@ data class BidirectionalLwwMergeResult(
     @SerialName("next_cursor_ms")
     val nextCursorMs: Long,
     val stats: LwwMergeStats,
-)
+    @SerialName("clamped_count")
+    val clampedCount: Int = stats.clamped,
+) {
+    @Deprecated(message = "Binary compatibility constructor", level = DeprecationLevel.HIDDEN)
+    constructor(
+        merged: Map<String, SyncEntityEnvelope>,
+        outgoing: List<SyncEntityEnvelope>,
+        nextCursorMs: Long,
+        stats: LwwMergeStats,
+    ) : this(
+        merged = merged,
+        outgoing = outgoing,
+        nextCursorMs = nextCursorMs,
+        stats = stats,
+        clampedCount = stats.clamped,
+    )
+}
 
 /**
  * Pure multiplatform deterministic Last-Write-Wins (LWW) bidirectional delta-sync engine.
@@ -61,28 +92,74 @@ data class BidirectionalLwwMergeResult(
  */
 object BidirectionalLwwSyncEngine {
     /**
-     * Merges [incoming] envelopes from [deviceId] into [local] using deterministic LWW conflict
-     * resolution, computes echo-suppressed [BidirectionalLwwMergeResult.outgoing] deltas newer than
-     * [sinceCursorMs], and advances [BidirectionalLwwMergeResult.nextCursorMs].
-     *
-     * When [allowedEntityTypes] is non-empty, incoming envelopes whose [SyncEntityEnvelope.entityType]
-     * is not in [allowedEntityTypes] are rejected and counted in [LwwMergeStats.rejected].
+     * Default maximum forward clock skew (5 minutes) permitted on incoming
+     * [SyncEntityEnvelope.updatedAtMs] values before clamping when `nowEpochMs` is provided.
      */
+    const val DEFAULT_MAX_CLOCK_SKEW_MS: Long = 300_000L
+
+    @Deprecated(message = "Binary compatibility overload", level = DeprecationLevel.HIDDEN)
     fun merge(
         local: Map<String, SyncEntityEnvelope>,
         incoming: List<SyncEntityEnvelope>,
         deviceId: String,
         sinceCursorMs: Long,
         allowedEntityTypes: Set<String> = emptySet(),
+    ): BidirectionalLwwMergeResult =
+        merge(
+            local = local,
+            incoming = incoming,
+            deviceId = deviceId,
+            sinceCursorMs = sinceCursorMs,
+            allowedEntityTypes = allowedEntityTypes,
+            nowEpochMs = null,
+            maxClockSkewMs = DEFAULT_MAX_CLOCK_SKEW_MS,
+            stampOriginDeviceId = false,
+        )
+
+    /**
+     * Merges [incoming] envelopes from [deviceId] into [local] using deterministic LWW conflict
+     * resolution, computes echo-suppressed [BidirectionalLwwMergeResult.outgoing] deltas newer than
+     * [sinceCursorMs], and advances [BidirectionalLwwMergeResult.nextCursorMs].
+     *
+     * When [allowedEntityTypes] is non-empty, incoming envelopes whose [SyncEntityEnvelope.entityType]
+     * is not in [allowedEntityTypes] are rejected and counted in [LwwMergeStats.rejected].
+     *
+     * When [nowEpochMs] is non-null and [maxClockSkewMs] is positive, incoming timestamps greater
+     * than `nowEpochMs + maxClockSkewMs` are clamped down to that ceiling (counted in both
+     * [LwwMergeStats.clamped] and [BidirectionalLwwMergeResult.clampedCount]) prior to conflict
+     * resolution so a peer with a far-future clock cannot win conflicts or poison
+     * [BidirectionalLwwMergeResult.nextCursorMs].
+     *
+     * When [stampOriginDeviceId] is `true` and [deviceId] is non-blank, valid incoming envelopes
+     * have their [SyncEntityEnvelope.originDeviceId] stamped to [deviceId] prior to conflict
+     * resolution so peers cannot spoof another device identity to win ties or bypass echo
+     * suppression.
+     */
+    @Suppress("LongParameterList")
+    fun merge(
+        local: Map<String, SyncEntityEnvelope>,
+        incoming: List<SyncEntityEnvelope>,
+        deviceId: String,
+        sinceCursorMs: Long,
+        allowedEntityTypes: Set<String> = emptySet(),
+        nowEpochMs: Long? = null,
+        maxClockSkewMs: Long = DEFAULT_MAX_CLOCK_SKEW_MS,
+        stampOriginDeviceId: Boolean = false,
     ): BidirectionalLwwMergeResult {
         val merged = LinkedHashMap<String, SyncEntityEnvelope>(local)
         val counters = MutableMergeCounters()
+        val policy =
+            MergeNormalizationPolicy(
+                maxAllowedTimestampMs = computeMaxAllowedTimestampMs(nowEpochMs, maxClockSkewMs),
+                stampedOriginDeviceId = deviceId.takeIf { stampOriginDeviceId && it.isNotBlank() },
+            )
 
         for (envelope in incoming) {
             applyIncomingEnvelope(
                 merged = merged,
                 envelope = envelope,
                 allowedEntityTypes = allowedEntityTypes,
+                policy = policy,
                 counters = counters,
             )
         }
@@ -96,12 +173,14 @@ object BidirectionalLwwSyncEngine {
 
         val maxUpdatedMs = merged.values.maxOfOrNull { it.updatedAtMs } ?: sinceCursorMs
         val nextCursorMs = maxOf(sinceCursorMs, maxUpdatedMs)
+        val stats = counters.toStats()
 
         return BidirectionalLwwMergeResult(
             merged = merged.toMap(),
             outgoing = outgoing,
             nextCursorMs = nextCursorMs,
-            stats = counters.toStats(),
+            stats = stats,
+            clampedCount = stats.clamped,
         )
     }
 
@@ -121,6 +200,7 @@ object BidirectionalLwwSyncEngine {
         merged: MutableMap<String, SyncEntityEnvelope>,
         envelope: SyncEntityEnvelope,
         allowedEntityTypes: Set<String>,
+        policy: MergeNormalizationPolicy,
         counters: MutableMergeCounters,
     ) {
         if (!isValidIncoming(envelope, allowedEntityTypes)) {
@@ -128,17 +208,18 @@ object BidirectionalLwwSyncEngine {
             return
         }
 
-        val existing = merged[envelope.syncId]
+        val normalized = normalizeIncoming(envelope, policy, counters)
+        val existing = merged[normalized.syncId]
         if (existing == null) {
-            merged[envelope.syncId] = envelope
+            merged[normalized.syncId] = normalized
             counters.acceptedIncoming++
             return
         }
 
-        val precedence = comparePrecedence(incoming = envelope, existing = existing)
+        val precedence = comparePrecedence(incoming = normalized, existing = existing)
         when {
             precedence > 0 -> {
-                merged[envelope.syncId] = envelope
+                merged[normalized.syncId] = normalized
                 counters.acceptedIncoming++
             }
 
@@ -146,7 +227,7 @@ object BidirectionalLwwSyncEngine {
                 counters.keptLocal++
             }
 
-            existing == envelope -> {
+            existing == normalized -> {
                 counters.deduped++
             }
 
@@ -154,6 +235,42 @@ object BidirectionalLwwSyncEngine {
                 counters.keptLocal++
             }
         }
+    }
+
+    private fun normalizeIncoming(
+        envelope: SyncEntityEnvelope,
+        policy: MergeNormalizationPolicy,
+        counters: MutableMergeCounters,
+    ): SyncEntityEnvelope {
+        val clampedTimestamp =
+            if (policy.maxAllowedTimestampMs != null && envelope.updatedAtMs > policy.maxAllowedTimestampMs) {
+                counters.clamped++
+                policy.maxAllowedTimestampMs
+            } else {
+                envelope.updatedAtMs
+            }
+        val resolvedOrigin = policy.stampedOriginDeviceId ?: envelope.originDeviceId
+        return if (clampedTimestamp == envelope.updatedAtMs && resolvedOrigin == envelope.originDeviceId) {
+            envelope
+        } else {
+            envelope.copy(updatedAtMs = clampedTimestamp, originDeviceId = resolvedOrigin)
+        }
+    }
+
+    private fun computeMaxAllowedTimestampMs(
+        nowEpochMs: Long?,
+        maxClockSkewMs: Long,
+    ): Long? {
+        if (nowEpochMs == null || maxClockSkewMs <= 0L) {
+            return null
+        }
+        val ceiling =
+            if (nowEpochMs > Long.MAX_VALUE - maxClockSkewMs) {
+                Long.MAX_VALUE
+            } else {
+                nowEpochMs + maxClockSkewMs
+            }
+        return ceiling.coerceAtLeast(0L)
     }
 
     private fun isValidIncoming(
@@ -181,11 +298,17 @@ object BidirectionalLwwSyncEngine {
         }
     }
 
+    private data class MergeNormalizationPolicy(
+        val maxAllowedTimestampMs: Long?,
+        val stampedOriginDeviceId: String?,
+    )
+
     private class MutableMergeCounters {
         var acceptedIncoming: Int = 0
         var deduped: Int = 0
         var keptLocal: Int = 0
         var rejected: Int = 0
+        var clamped: Int = 0
 
         fun toStats(): LwwMergeStats =
             LwwMergeStats(
@@ -193,6 +316,7 @@ object BidirectionalLwwSyncEngine {
                 deduped = deduped,
                 keptLocal = keptLocal,
                 rejected = rejected,
+                clamped = clamped,
             )
     }
 }

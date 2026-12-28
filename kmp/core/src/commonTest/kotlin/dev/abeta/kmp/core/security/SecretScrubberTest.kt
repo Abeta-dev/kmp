@@ -1,5 +1,6 @@
 package dev.abeta.kmp.core.security
 
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -152,5 +153,98 @@ class SecretScrubberTest {
 
         assertEquals(adversarial, result.text)
         assertEquals(0, result.redactedCount)
+    }
+
+    @Test
+    fun scrubsHttpBasicAuthCredentialsWhilePreservingOrdinaryBasicPhrases() {
+        for (credPair in listOf("alice:s3cret!", "a:123", ":api_secret", "user:pass")) {
+            val encoded = Base64.Default.encode(credPair.encodeToByteArray())
+            val input = "Authorization: Basic $encoded sent"
+            val result = SecretScrubber.scrubOtpsAndSecrets(input)
+
+            assertEquals(1, result.redactedCount, "Expected redaction for $credPair")
+            assertFalse(result.text.contains(encoded), "Credential leaked in ${result.text}")
+            assertEquals("Authorization: Basic [REDACTED_TOKEN] sent", result.text)
+        }
+
+        val lowercaseBasic = Base64.Default.encode("admin:topsecret".encodeToByteArray())
+        val lowerResult = SecretScrubber.scrubOtpsAndSecrets("header=basic $lowercaseBasic")
+        assertEquals("header=Basic [REDACTED_TOKEN]", lowerResult.text)
+        assertEquals(1, lowerResult.redactedCount)
+
+        val urlEncodedSpace = SecretScrubber.scrubOtpsAndSecrets("auth=Basic%20$lowercaseBasic")
+        assertEquals("auth=Basic [REDACTED_TOKEN]", urlEncodedSpace.text)
+        assertEquals(1, urlEncodedSpace.redactedCount)
+
+        val controlByteCred = Base64.Default.encode("user:\u0000pass".encodeToByteArray())
+        val preservePhrases =
+            listOf(
+                "Basic plan",
+                "Basic membership plan",
+                "Basic Optional settings",
+                "Basic plan: Rs. 199",
+                "Basic !!notbase64!!",
+                "Basic $controlByteCred",
+            )
+        for (phrase in preservePhrases) {
+            val result = SecretScrubber.scrubOtpsAndSecrets(phrase)
+            assertEquals(phrase, result.text, "Ordinary phrase modified: $phrase")
+            assertEquals(0, result.redactedCount)
+        }
+    }
+
+    @Test
+    fun scrubHeadersRedactsSensitiveKeysCaseInsensitivelyAndScrubsRemainingValues() {
+        val basicCred = Base64.Default.encode("alice:s3cret!".encodeToByteArray())
+        val original =
+            linkedMapOf(
+                "Authorization" to "Bearer abcdefghijklmnopqrstuvwxyz",
+                "Proxy-Authorization" to "Basic $basicCred",
+                "Cookie" to "session=abc123",
+                "Set-Cookie" to "sid=xyz; HttpOnly",
+                "X-Api-Key" to "live_key_value",
+                "x-auth-token" to "tok-123",
+                "X-Session-Token" to "sess-456",
+                "X-CSRF-Token" to "csrf-789",
+                "X-Client-Secret" to "shh",
+                "X-Password" to "hunter2",
+                "X-Amz-Credential" to "aws-cred",
+                "X-Custom-Session-Id" to "sid-999",
+                "X-Request-Id" to "req-1",
+                "Content-Type" to "application/json",
+                "X-Note" to "Your OTP is 482913",
+                "X-Upstream-Debug" to "Sent Basic $basicCred",
+            )
+        val snapshotBefore = original.toMap()
+
+        val scrubbed = SecretScrubber.scrubHeaders(original)
+
+        // Input map must never be mutated.
+        assertEquals(snapshotBefore, original)
+
+        val sensitiveKeys =
+            listOf(
+                "Authorization",
+                "Proxy-Authorization",
+                "Cookie",
+                "Set-Cookie",
+                "X-Api-Key",
+                "x-auth-token",
+                "X-Session-Token",
+                "X-CSRF-Token",
+                "X-Client-Secret",
+                "X-Password",
+                "X-Amz-Credential",
+                "X-Custom-Session-Id",
+            )
+        for (key in sensitiveKeys) {
+            assertEquals(SecretScrubber.REDACTED_PLACEHOLDER, scrubbed[key], "Expected $key redacted")
+        }
+
+        assertEquals("req-1", scrubbed["X-Request-Id"])
+        assertEquals("application/json", scrubbed["Content-Type"])
+        assertEquals("Your OTP is [REDACTED]", scrubbed["X-Note"])
+        assertEquals("Sent Basic [REDACTED_TOKEN]", scrubbed["X-Upstream-Debug"])
+        assertTrue(SecretScrubber.scrubHeaders(emptyMap()).isEmpty())
     }
 }

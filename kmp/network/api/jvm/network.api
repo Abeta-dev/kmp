@@ -43,6 +43,90 @@ public final class dev/abeta/kmp/network/auth/RouteFailoverResolver {
 	public final fun resolveFirstHealthy (Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/abeta/kmp/network/cache/CacheEpochHeader {
+	public static final field DEFAULT_CACHE_EPOCH_HEADER Ljava/lang/String;
+	public static final field INSTANCE Ldev/abeta/kmp/network/cache/CacheEpochHeader;
+	public final fun format (Ldev/abeta/kmp/network/cache/CacheEpochs;)Ljava/lang/String;
+	public final fun formatGlobal (J)Ljava/lang/String;
+	public final fun parse (Ljava/lang/String;)Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public final fun parseFromHeaders (Ljava/util/Map;Ljava/lang/String;)Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public static synthetic fun parseFromHeaders$default (Ldev/abeta/kmp/network/cache/CacheEpochHeader;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/network/cache/CacheEpochs;
+}
+
+public final class dev/abeta/kmp/network/cache/CacheEpochInvalidation {
+	public fun <init> (ZZLdev/abeta/kmp/network/cache/CacheEpochs;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public final fun copy (ZZLdev/abeta/kmp/network/cache/CacheEpochs;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;ZZLdev/abeta/kmp/network/cache/CacheEpochs;ILjava/lang/Object;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCurrent ()Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public final fun getInvalidateGlobal ()Z
+	public final fun getInvalidateUser ()Z
+	public final fun getShouldInvalidate ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/abeta/kmp/network/cache/CacheEpochKt {
+	public static final field DEFAULT_CACHE_EPOCH_HEADER Ljava/lang/String;
+}
+
+public final class dev/abeta/kmp/network/cache/CacheEpochTracker {
+	public static final field Companion Ldev/abeta/kmp/network/cache/CacheEpochTracker$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/abeta/kmp/network/cache/CacheEpochs;)V
+	public synthetic fun <init> (Ldev/abeta/kmp/network/cache/CacheEpochs;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCurrent ()Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public final fun getEpochs ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun observe (Ldev/abeta/kmp/network/cache/CacheEpochs;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public final fun observeHeader (Ljava/lang/String;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public final fun observeHeaders (Ljava/util/Map;Ljava/lang/String;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public static synthetic fun observeHeaders$default (Ldev/abeta/kmp/network/cache/CacheEpochTracker;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public final fun reset (Ldev/abeta/kmp/network/cache/CacheEpochs;)V
+	public static synthetic fun reset$default (Ldev/abeta/kmp/network/cache/CacheEpochTracker;Ldev/abeta/kmp/network/cache/CacheEpochs;ILjava/lang/Object;)V
+	public final fun resetUserEpoch ()V
+}
+
+public final class dev/abeta/kmp/network/cache/CacheEpochTracker$Companion {
+	public final fun observe (Ldev/abeta/kmp/network/cache/CacheEpochs;Ldev/abeta/kmp/network/cache/CacheEpochs;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+}
+
+public final class dev/abeta/kmp/network/cache/CacheEpochs {
+	public static final field Companion Ldev/abeta/kmp/network/cache/CacheEpochs$Companion;
+	public fun <init> ()V
+	public fun <init> (JJ)V
+	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun copy (JJ)Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/network/cache/CacheEpochs;JJILjava/lang/Object;)Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun formatGlobalHeader ()Ljava/lang/String;
+	public final fun formatHeader ()Ljava/lang/String;
+	public final fun getGlobalEpoch ()J
+	public final fun getUserEpoch ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/abeta/kmp/network/cache/CacheEpochs$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/abeta/kmp/network/cache/CacheEpochs$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/abeta/kmp/network/cache/CacheEpochs;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/abeta/kmp/network/cache/CacheEpochs$Companion {
+	public final fun getZERO ()Ldev/abeta/kmp/network/cache/CacheEpochs;
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class dev/abeta/kmp/network/client/BrotliContentEncoder : io/ktor/util/ContentEncoder {
 	public static final field INSTANCE Ldev/abeta/kmp/network/client/BrotliContentEncoder;
 	public fun decode (Lio/ktor/utils/io/ByteReadChannel;Lkotlin/coroutines/CoroutineContext;)Lio/ktor/utils/io/ByteReadChannel;

@@ -417,14 +417,18 @@ public final class dev/abeta/kmp/state/storage/SettingsKeyValueStoreKt {
 
 public final class dev/abeta/kmp/state/sync/BidirectionalLwwMergeResult {
 	public static final field Companion Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$Companion;
-	public fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)V
+	public fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;I)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/Map;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()J
 	public final fun component4 ()Ldev/abeta/kmp/state/sync/LwwMergeStats;
-	public final fun copy (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
-	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public final fun component5 ()I
+	public final fun copy (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;I)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;IILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClampedCount ()I
 	public final fun getMerged ()Ljava/util/Map;
 	public final fun getNextCursorMs ()J
 	public final fun getOutgoing ()Ljava/util/List;
@@ -449,9 +453,12 @@ public final class dev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$Companio
 }
 
 public final class dev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine {
+	public static final field DEFAULT_MAX_CLOCK_SKEW_MS J
 	public static final field INSTANCE Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;
-	public final fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public final synthetic fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public final fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;Ljava/lang/Long;JZ)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
 	public static synthetic fun merge$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public static synthetic fun merge$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;Ljava/lang/Long;JZILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
 	public final fun pruneTombstones (Ljava/util/Map;J)Ljava/util/Map;
 }
 
@@ -472,15 +479,19 @@ public final class dev/abeta/kmp/state/sync/FlushReport {
 
 public final class dev/abeta/kmp/state/sync/LwwMergeStats {
 	public static final field Companion Ldev/abeta/kmp/state/sync/LwwMergeStats$Companion;
-	public fun <init> (IIII)V
+	public synthetic fun <init> (IIII)V
+	public fun <init> (IIIII)V
+	public synthetic fun <init> (IIIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
 	public final fun component4 ()I
-	public final fun copy (IIII)Ldev/abeta/kmp/state/sync/LwwMergeStats;
-	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/LwwMergeStats;IIIIILjava/lang/Object;)Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public final fun component5 ()I
+	public final fun copy (IIIII)Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/LwwMergeStats;IIIIIILjava/lang/Object;)Ldev/abeta/kmp/state/sync/LwwMergeStats;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcceptedIncoming ()I
+	public final fun getClamped ()I
 	public final fun getDeduped ()I
 	public final fun getKeptLocal ()I
 	public final fun getRejected ()I

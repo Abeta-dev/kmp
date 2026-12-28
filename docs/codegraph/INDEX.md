@@ -21,10 +21,10 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | KMP Modules (`kmp/*/build.gradle.kts`) | 16 |
 | Go BFF Packages (`bff/{cmd,internal,pkg}`) | 13 |
 | SwiftPM Targets (`kmp/platforms/apple/Sources/*`) | 2 |
-| Kotlin Public Symbols (427 prod files) | 822 |
+| Kotlin Public Symbols (428 prod files) | 826 |
 | Go Exported Symbols (55 prod files) | 643 |
 | Swift Public Symbols (2 prod files) | 26 |
-| **Total Indexed Symbols** | **1491** |
+| **Total Indexed Symbols** | **1495** |
 
 ## KMP Module Dependency Graph
 
@@ -38,7 +38,7 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | Layer 1 | `sdui-contracts` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | — | 106 |
 | Layer 1 | `ui-atoms` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `design-tokens`, `sdui-contracts` | 100 |
 | Layer 2 | `action-engine` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core`, `sdui-contracts` | 36 |
-| Layer 2 | `network` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 35 |
+| Layer 2 | `network` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core` | 39 |
 | Layer 2 | `push` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `watchosSimulatorArm64`, `watchosDeviceArm64`, `wasmJs` | `core`, `network` | 39 |
 | Layer 3 | `sample-app` | `jvm` | `action-engine`, `analytics`, `core`, `design-tokens`, `kmp-bom`, `network`, `sdui-contracts`, `sdui-layout`, `state`, `ui-atoms` | 9 |
 | Layer 3 | `sdui-layout` | `androidLibrary`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `wasmJs` | `action-engine`, `analytics`, `core`, `design-tokens`, `network`, `sdui-contracts`, `state`, `ui-atoms` | 41 |

@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added & Security Hardening
+
+- **LWW Delta-Sync Clock-Skew Clamping & Origin Stamping (`kmp/state` — `dev.abeta.kmp.state.sync`)**:
+  - Added `BidirectionalLwwSyncEngine.DEFAULT_MAX_CLOCK_SKEW_MS` (`300_000L`, 5 minutes) and backwards-compatible optional parameters `nowEpochMs: Long? = null`, `maxClockSkewMs: Long = DEFAULT_MAX_CLOCK_SKEW_MS`, and `stampOriginDeviceId: Boolean = false` on `BidirectionalLwwSyncEngine.merge` (retaining hidden binary-compatibility overloads and constructors).
+  - When `nowEpochMs != null && maxClockSkewMs > 0L`, clamps incoming `updatedAtMs` exceeding `nowEpochMs + maxClockSkewMs` (overflow-safe) prior to LWW conflict resolution, reporting clamped counts via `LwwMergeStats.clamped` and `BidirectionalLwwMergeResult.clampedCount` while preventing cursor poisoning.
+  - When `stampOriginDeviceId = true` and `deviceId.isNotBlank()`, stamps incoming records' `originDeviceId` to `deviceId` prior to tie-breaking and echo suppression, matching `Abeta-dev/go-libs/deltasync`.
+- **`X-Cache-Epoch` Invalidation Protocol (`kmp/network` — `dev.abeta.kmp.network.cache`)**:
+  - Added `DEFAULT_CACHE_EPOCH_HEADER` (`"X-Cache-Epoch"`), `CacheEpochs` (`formatHeader()`, `formatGlobalHeader()`), `CacheEpochInvalidation`, `CacheEpochHeader` (`parse`, `format`, `formatGlobal`, `parseFromHeaders`), and lock-free pure-KMP `CacheEpochTracker` (`observe`, `observeHeader`, `observeHeaders`, `reset`, `resetUserEpoch`, `epochs: StateFlow<CacheEpochs>`, plus stateless `CacheEpochTracker.observe(previous, observed)`).
+  - Strict parser accepts canonical `"g:<global>:u:<user>"` and global-only `"g:<global>"` wire formats with 1:1 parity against `Abeta-dev/go-libs/cacheepoch`, rejecting negative values, leading zeros, whitespace/CR/LF injection, malformed tags, and `Long` overflow while enforcing monotonic high-water marks against out-of-order responses.
+- **HTTP Basic Auth & Header Map Scrubbing (`kmp/core` — `dev.abeta.kmp.core.security`)**:
+  - Extended `SecretScrubber.scrubOtpsAndSecrets` to redact RFC 7617 HTTP `Basic` credentials (valid Base64-encoded printable UTF-8 `user:password` payloads) to `Basic [REDACTED_TOKEN]` (`SecretScrubber.REDACTED_BASIC_PLACEHOLDER`) using WasmJS-safe, ReDoS-free regexes while preserving ordinary phrases such as `"Basic plan"` and `"Basic membership plan"`.
+  - Added `SecretScrubber.scrubHeaders(headers: Map<String, String>): Map<String, String>` for case-insensitive redaction of sensitive HTTP header keys (`authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-auth-token`, `x-session-token`, `x-csrf-token`, plus `token`/`secret`/`password`/`credential`/`api-key`/`cookie`/`session`/`authorization` substrings) and OTP/secret scrubbing of remaining header values, matching `Abeta-dev/go-libs/piimask`.
+
+---
+
 ## [0.12.0] - 2026-12-16
 
 > Go BFF remains at **`bff@v0.11.3`** (100% binary and wire compatible with `v0.12.0`; default `APP_VERSION` updated to `0.12.0`).

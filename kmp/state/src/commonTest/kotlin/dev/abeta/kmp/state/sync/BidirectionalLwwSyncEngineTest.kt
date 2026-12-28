@@ -416,4 +416,205 @@ class BidirectionalLwwSyncEngineTest {
         assertEquals(peerBRecord, mergeOnB.merged["shared-1"])
         assertEquals(mergeOnA.merged, mergeOnB.merged)
     }
+
+    @Test
+    fun mergeClampsFarFutureTimestampsAndPreventsCursorPoisoning() {
+        val nowMs = 1_000_000_000L
+        val skewMs = 60_000L
+        val ceiling = nowMs + skewMs
+        val localHonest =
+            SyncEntityEnvelope("a", "note", """{"v":"honest"}""", nowMs - 10L, originDeviceId = "dev-a")
+        val incomingFarFuture =
+            SyncEntityEnvelope(
+                syncId = "a",
+                entityType = "note",
+                payloadJson = """{"v":"future"}""",
+                updatedAtMs = nowMs + 31_536_000_000L,
+                originDeviceId = "dev-skewed",
+            )
+        val incomingWithinSkew =
+            SyncEntityEnvelope("b", "note", """{"v":"within"}""", nowMs + 1_000L, originDeviceId = "dev-b")
+
+        val result =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf("a" to localHonest),
+                incoming = listOf(incomingFarFuture, incomingWithinSkew),
+                deviceId = "dev-skewed",
+                sinceCursorMs = 0L,
+                nowEpochMs = nowMs,
+                maxClockSkewMs = skewMs,
+            )
+
+        assertEquals(1, result.clampedCount)
+        assertEquals(1, result.stats.clamped)
+        assertEquals(ceiling, result.merged.getValue("a").updatedAtMs)
+        assertEquals(nowMs + 1_000L, result.merged.getValue("b").updatedAtMs)
+        assertEquals(ceiling, result.nextCursorMs)
+
+        // A later honest edit after the clamp ceiling cleanly supersedes the clamped record.
+        val laterHonest =
+            SyncEntityEnvelope("a", "note", """{"v":"recovered"}""", ceiling + 1L, originDeviceId = "dev-a")
+        val recovery =
+            BidirectionalLwwSyncEngine.merge(
+                local = result.merged,
+                incoming = listOf(laterHonest),
+                deviceId = "dev-a",
+                sinceCursorMs = 0L,
+                nowEpochMs = ceiling + 5L,
+            )
+        assertEquals("""{"v":"recovered"}""", recovery.merged.getValue("a").payloadJson)
+        assertEquals(0, recovery.clampedCount)
+    }
+
+    @Test
+    fun mergeAppliesDefaultFiveMinuteSkewAndDisablesClampingWhenSkewNonPositiveOrNowNull() {
+        assertEquals(300_000L, BidirectionalLwwSyncEngine.DEFAULT_MAX_CLOCK_SKEW_MS)
+
+        val nowMs = 5_000_000L
+        val farFuture = nowMs + 86_400_000L
+        val record =
+            SyncEntityEnvelope(
+                syncId = "skew-1",
+                entityType = "note",
+                payloadJson = "{}",
+                updatedAtMs = farFuture,
+                originDeviceId = "dev-1",
+            )
+
+        val defaultSkewResult =
+            BidirectionalLwwSyncEngine.merge(
+                local = emptyMap(),
+                incoming = listOf(record),
+                deviceId = "dev-1",
+                sinceCursorMs = 0L,
+                nowEpochMs = nowMs,
+            )
+        assertEquals(1, defaultSkewResult.clampedCount)
+        assertEquals(
+            nowMs + BidirectionalLwwSyncEngine.DEFAULT_MAX_CLOCK_SKEW_MS,
+            defaultSkewResult.merged.getValue("skew-1").updatedAtMs,
+        )
+
+        val disabledByZeroSkew =
+            BidirectionalLwwSyncEngine.merge(
+                local = emptyMap(),
+                incoming = listOf(record),
+                deviceId = "dev-1",
+                sinceCursorMs = 0L,
+                nowEpochMs = nowMs,
+                maxClockSkewMs = 0L,
+            )
+        assertEquals(0, disabledByZeroSkew.clampedCount)
+        assertEquals(farFuture, disabledByZeroSkew.merged.getValue("skew-1").updatedAtMs)
+
+        val disabledByNullNow =
+            BidirectionalLwwSyncEngine.merge(
+                local = emptyMap(),
+                incoming = listOf(record),
+                deviceId = "dev-1",
+                sinceCursorMs = 0L,
+            )
+        assertEquals(0, disabledByNullNow.clampedCount)
+        assertEquals(farFuture, disabledByNullNow.merged.getValue("skew-1").updatedAtMs)
+    }
+
+    @Test
+    fun mergeStampsOriginDeviceIdAndPreventsIdentitySpoofingWhenEnabled() {
+        val spoofed =
+            SyncEntityEnvelope(
+                syncId = "s-1",
+                entityType = "note",
+                payloadJson = """{"v":"spoof"}""",
+                updatedAtMs = 5_000L,
+                originDeviceId = "zzz-spoofed",
+            )
+        val localHonest =
+            SyncEntityEnvelope(
+                syncId = "s-tie",
+                entityType = "note",
+                payloadJson = """{"v":"honest"}""",
+                updatedAtMs = 5_000L,
+                originDeviceId = "dev-m",
+            )
+        val spoofedTie =
+            SyncEntityEnvelope(
+                syncId = "s-tie",
+                entityType = "note",
+                payloadJson = """{"v":"spoof-tie"}""",
+                updatedAtMs = 5_000L,
+                originDeviceId = "zzz-spoofed",
+            )
+
+        val stamped =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf("s-tie" to localHonest),
+                incoming = listOf(spoofed, spoofedTie),
+                deviceId = "dev-a",
+                sinceCursorMs = 0L,
+                stampOriginDeviceId = true,
+            )
+
+        assertEquals("dev-a", stamped.merged.getValue("s-1").originDeviceId)
+        // Because s-tie was stamped to "dev-a" (< "dev-m"), the spoofed device ID cannot win the tie.
+        assertEquals(localHonest, stamped.merged.getValue("s-tie"))
+        // Stamped record s-1 is echo-suppressed; only localHonest (origin "dev-m") goes out.
+        assertEquals(listOf(localHonest), stamped.outgoing)
+
+        // Blank deviceId leaves incoming originDeviceId untouched even when stampOriginDeviceId is true.
+        val blankDevice =
+            BidirectionalLwwSyncEngine.merge(
+                local = emptyMap(),
+                incoming = listOf(spoofed),
+                deviceId = "   ",
+                sinceCursorMs = 0L,
+                stampOriginDeviceId = true,
+            )
+        assertEquals("zzz-spoofed", blankDevice.merged.getValue("s-1").originDeviceId)
+    }
+
+    @Test
+    fun mergeHandlesTimestampAdditionOverflowAndInvalidRecordsWithoutClamping() {
+        val invalid =
+            SyncEntityEnvelope(
+                syncId = " ",
+                entityType = "note",
+                payloadJson = "{}",
+                updatedAtMs = Long.MAX_VALUE,
+                originDeviceId = "dev-1",
+            )
+        val maxTs =
+            SyncEntityEnvelope(
+                syncId = "max-1",
+                entityType = "note",
+                payloadJson = "{}",
+                updatedAtMs = Long.MAX_VALUE,
+                originDeviceId = "dev-1",
+            )
+
+        val result =
+            BidirectionalLwwSyncEngine.merge(
+                local = emptyMap(),
+                incoming = listOf(invalid, maxTs),
+                deviceId = "dev-1",
+                sinceCursorMs = 0L,
+                nowEpochMs = Long.MAX_VALUE - 10L,
+                maxClockSkewMs = BidirectionalLwwSyncEngine.DEFAULT_MAX_CLOCK_SKEW_MS,
+            )
+
+        assertEquals(1, result.stats.rejected)
+        assertEquals(0, result.clampedCount)
+        assertEquals(Long.MAX_VALUE, result.merged.getValue("max-1").updatedAtMs)
+    }
+
+    @Test
+    fun mergeResultDeserializesClampedFieldFromWirePayload() {
+        val json = Json { ignoreUnknownKeys = true }
+        val wire =
+            """{"merged":{},"outgoing":[],"next_cursor_ms":100,""" +
+                """"stats":{"accepted_incoming":1,"deduped":0,"kept_local":0,"rejected":0,"clamped":2}}"""
+        val decoded = json.decodeFromString(BidirectionalLwwMergeResult.serializer(), wire)
+
+        assertEquals(2, decoded.stats.clamped)
+        assertEquals(2, decoded.clampedCount)
+    }
 }
