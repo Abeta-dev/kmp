@@ -91,6 +91,7 @@ class SensitiveDataRedactor(
             setOf(
                 "password",
                 "passwd",
+                "passcode",
                 "secret",
                 "token",
                 "access_token",
@@ -98,9 +99,13 @@ class SensitiveDataRedactor(
                 "authorization",
                 "api_key",
                 "apikey",
+                "private_key",
+                "privatekey",
                 "otp",
                 "pin",
+                "mpin",
                 "cvv",
+                "cvc",
                 "ssn",
                 "pan",
                 "aadhaar",
@@ -119,7 +124,7 @@ class SensitiveDataRedactor(
                     "api_key|apikey|otp|authorization)=([^\\s,;]+)",
             )
 
-        private fun tokenizeKey(raw: String): List<String> {
+        internal fun tokenizeKey(raw: String): List<String> {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return emptyList()
             val tokens = mutableListOf<String>()

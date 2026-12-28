@@ -1,5 +1,7 @@
 package dev.abeta.kmp.core.security
 
+import kotlin.io.encoding.Base64
+
 /**
  * Result of scrubbing one-time codes and credentials from free-form text via [SecretScrubber].
  */
@@ -9,11 +11,13 @@ data class ScrubResult(
 )
 
 /**
- * Pure multiplatform utility for scrubbing OTPs, verification codes, bearer tokens, JWTs, and API
- * keys from free-form text while preserving currency amounts, ISO dates, and ordinary numbers.
+ * Pure multiplatform utility for scrubbing OTPs, verification codes, bearer/basic tokens, JWTs,
+ * API keys, and sensitive HTTP headers while preserving currency amounts, ISO dates, and ordinary
+ * numbers.
  */
 object SecretScrubber {
     const val REDACTED_PLACEHOLDER: String = "[REDACTED]"
+    const val REDACTED_BASIC_PLACEHOLDER: String = "Basic [REDACTED_TOKEN]"
 
     private const val OTP_KEYWORDS =
         "(?:otp|one[- ]?time(?:\\s+pass(?:word|code)|\\s+code)?|mpin|m-pin|tpin|" +
@@ -23,6 +27,20 @@ object SecretScrubber {
     private val BEARER_TOKEN_REGEX =
         Regex(
             "(\\bBearer(?:\\s+|%20))((?:[A-Za-z0-9._~+/=-]|%[0-9A-Fa-f]{2}){20,})",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val BASIC_AUTH_REGEX =
+        Regex(
+            "\\bBasic(?:[ \\t]+|%20)" +
+                "((?:[A-Za-z0-9+/]|%2[BbFf]){2,}(?:={0,2}|(?:%3[Dd]){0,2}))" +
+                "(?![A-Za-z0-9+/=]|%2[BbFf]|%3[Dd])",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val URL_CREDENTIALS_REGEX =
+        Regex(
+            "\\b(https?://[^/\\s:@]+:)[^/\\s@\\[\\]]+(?=@)",
             RegexOption.IGNORE_CASE,
         )
 
@@ -77,11 +95,52 @@ object SecretScrubber {
     private val PREFIX_CAPTURE_RULES: List<Regex> =
         listOf(CVV_REGEX, DIRECT_OTP_AFTER_KEYWORD_REGEX, CLAUSE_OTP_AFTER_KEYWORD_REGEX)
 
+    private val SENSITIVE_HEADER_KEY_FRAGMENTS: List<String> =
+        listOf(
+            "authorization",
+            "cookie",
+            "api-key",
+            "api_key",
+            "apikey",
+            "token",
+            "secret",
+            "password",
+            "passwd",
+            "passcode",
+            "credential",
+            "session",
+            "private-key",
+            "private_key",
+            "privatekey",
+        )
+
+    private val SENSITIVE_HEADER_TOKENS: Set<String> =
+        setOf(
+            "otp",
+            "cvv",
+            "cvc",
+            "mpin",
+        )
+
+    private val NON_PRINTABLE_CATEGORIES: Set<CharCategory> =
+        setOf(
+            CharCategory.CONTROL,
+            CharCategory.FORMAT,
+            CharCategory.LINE_SEPARATOR,
+            CharCategory.PARAGRAPH_SEPARATOR,
+            CharCategory.PRIVATE_USE,
+            CharCategory.UNASSIGNED,
+        )
+
+    private val RAW_STD_BASE64: Base64 = Base64.Default.withPadding(Base64.PaddingOption.ABSENT)
+
     /**
      * Redacts Google `G-XXXXXX` codes, context-anchored 4–8 digit OTP/MPIN/CVV/passcode/verification
-     * codes (including JSON/quoted values), `Bearer` tokens (20+ chars, raw or URL-encoded),
-     * standalone JWTs (`eyJ...`), and common API keys (`sk-...`, `AIza...`, `ghp_...`, `github_pat_...`)
-     * while leaving currency amounts, dates, and ordinary numbers intact.
+     * codes (including JSON/quoted values), `Bearer` tokens (20+ chars, raw or URL-encoded), HTTP
+     * `Basic` credentials (valid Base64-encoded printable UTF-8 `user:password` pairs ->
+     * `Basic [REDACTED_TOKEN]`), standalone JWTs (`eyJ...`), and common API keys (`sk-...`,
+     * `AIza...`, `ghp_...`, `github_pat_...`) while leaving currency amounts, dates, ordinary
+     * phrases (such as `"Basic plan"`), and plain numbers intact.
      */
     fun scrubOtpsAndSecrets(input: String): ScrubResult {
         if (input.isEmpty()) {
@@ -94,6 +153,14 @@ object SecretScrubber {
         val bearerResult = replaceCapturingPrefix(current, BEARER_TOKEN_REGEX)
         current = bearerResult.text
         totalRedactions += bearerResult.redactedCount
+
+        val basicResult = replaceBasicAuth(current)
+        current = basicResult.text
+        totalRedactions += basicResult.redactedCount
+
+        val urlCredResult = replaceCapturingPrefix(current, URL_CREDENTIALS_REGEX)
+        current = urlCredResult.text
+        totalRedactions += urlCredResult.redactedCount
 
         for (rule in WHOLE_MATCH_RULES) {
             val result = replaceWholeMatch(current, rule)
@@ -113,6 +180,70 @@ object SecretScrubber {
 
         return ScrubResult(text = current, redactedCount = totalRedactions)
     }
+
+    /**
+     * Returns a copy of [headers] with sensitive HTTP header keys (matched case-insensitively
+     * against authorization, cookie, token, secret, password, credential, session, and API-key
+     * names) replaced by [REDACTED_PLACEHOLDER] and all remaining header values scrubbed via
+     * [scrubOtpsAndSecrets].
+     *
+     * The input [headers] map is never mutated.
+     */
+    fun scrubHeaders(headers: Map<String, String>): Map<String, String> =
+        headers.mapValues { (key, value) ->
+            if (isSensitiveHeaderName(key)) {
+                REDACTED_PLACEHOLDER
+            } else {
+                scrubOtpsAndSecrets(value).text
+            }
+        }
+
+    private fun isSensitiveHeaderName(key: String): Boolean {
+        val normalized = key.trim().lowercase()
+        return normalized.isNotEmpty() &&
+            (
+                SENSITIVE_HEADER_KEY_FRAGMENTS.any { fragment -> normalized.contains(fragment) } ||
+                    SensitiveDataRedactor.tokenizeKey(key).any { token -> token in SENSITIVE_HEADER_TOKENS }
+            )
+    }
+
+    private fun replaceBasicAuth(input: String): ScrubResult {
+        var count = 0
+        val replaced =
+            BASIC_AUTH_REGEX.replace(input) { match ->
+                val raw = match.groupValues[1]
+                val normalized =
+                    if ('%' !in raw) {
+                        raw
+                    } else {
+                        raw
+                            .replace("%2B", "+", ignoreCase = true)
+                            .replace("%2F", "/", ignoreCase = true)
+                            .replace("%3D", "=", ignoreCase = true)
+                    }
+                if (normalized.length >= MIN_BASIC_AUTH_TOKEN_LEN && isBasicAuthPayload(normalized.trimEnd('='))) {
+                    count++
+                    REDACTED_BASIC_PLACEHOLDER
+                } else {
+                    match.value
+                }
+            }
+        return ScrubResult(text = replaced, redactedCount = count)
+    }
+
+    private fun isBasicAuthPayload(rawUnpaddedBase64: String): Boolean {
+        val text =
+            runCatching {
+                RAW_STD_BASE64.decode(rawUnpaddedBase64).decodeToString(throwOnInvalidSequence = true)
+            }.getOrNull()
+        return text != null && ':' in text && text.all(::isPrintableBasicAuthChar)
+    }
+
+    private fun isPrintableBasicAuthChar(ch: Char): Boolean =
+        ch.code >= ASCII_PRINTABLE_MIN &&
+            ch.code != ASCII_DEL &&
+            !ch.isISOControl() &&
+            ch.category !in NON_PRINTABLE_CATEGORIES
 
     private fun replaceWholeMatch(
         input: String,
@@ -176,4 +307,7 @@ object SecretScrubber {
 
     private const val LEADING_OTP_SUFFIX_GROUP = 3
     private const val CURRENCY_LOOKBACK_WINDOW = 8
+    private const val MIN_BASIC_AUTH_TOKEN_LEN = 4
+    private const val ASCII_PRINTABLE_MIN = 0x20
+    private const val ASCII_DEL = 0x7F
 }

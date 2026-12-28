@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added & Security Hardening
+
+- **LWW Delta-Sync Clock-Skew Clamping & Origin Stamping (`kmp/state` — `dev.abeta.kmp.state.sync`)**:
+  - Added `BidirectionalLwwSyncEngine.DEFAULT_MAX_CLOCK_SKEW_MS` (`300_000L`, 5 minutes) and backwards-compatible optional parameters `nowEpochMs: Long = SystemClock().nowEpochMillis()`, `maxClockSkewMs: Long = DEFAULT_MAX_CLOCK_SKEW_MS`, and `stampOriginDeviceId: Boolean = false` on `BidirectionalLwwSyncEngine.merge` (retaining `HIDDEN` binary-compatibility overloads/constructors and `LwwMergeStats.copy(IIII)` + `copy$default` for 100% JVM ABI compatibility).
+  - Fails safe by default: when `maxClockSkewMs > 0L` (pass `<= 0L` to disable), incoming `updatedAtMs` exceeding `nowEpochMs + maxClockSkewMs` (overflow-safe, floored at `0L`) is clamped prior to LWW conflict resolution and counted in `LwwMergeStats.clamped` (exposed via computed `BidirectionalLwwMergeResult.clampedCount` without altering wire JSON, preserving 1:1 Go `deltasync.MergeResult` JSON parity) while preventing cursor poisoning.
+  - When `stampOriginDeviceId = true` and `deviceId.isNotBlank()`, stamps incoming records' `originDeviceId` to `deviceId` prior to tie-breaking and echo suppression, matching `Abeta-dev/go-libs/deltasync`.
+- **`X-Cache-Epoch` Invalidation Protocol & `KtorHttpTransport` Integration (`kmp/network` — `dev.abeta.kmp.network.cache`, `dev.abeta.kmp.network.client`)**:
+  - Added `CacheEpochs` (`formatHeader()`, `formatGlobalHeader()`), `CacheEpochInvalidation`, `CacheEpochHeader` (`DEFAULT_CACHE_EPOCH_HEADER = "X-Cache-Epoch"`, `parse`, `format`, `formatGlobal`, `parseFromHeaders`), and lock-free pure-KMP `CacheEpochTracker` (`headerName`, `observe`, `observeHeader`, `observeHeaderValues`, `observeHeaders`, `reset`, `resetUserEpoch`, `epochs: StateFlow<CacheEpochs>`, plus stateless `CacheEpochTracker.observe(previous, observed)`).
+  - Strict single-value parser accepts canonical `"g:<global>:u:<user>"` and global-only `"g:<global>"` wire formats with 1:1 parity against `Abeta-dev/go-libs/cacheepoch` within Kotlin's `[0, Long.MAX_VALUE]` signed 64-bit interop ceiling (rejecting negative values, leading zeros, whitespace/CR/LF injection, malformed tags, and `Long` overflow above `Long.MAX_VALUE` fail-closed), while `observeHeaderValues` atomically merges duplicate and RFC 9110 comma-folded header values.
+  - Wired optional `cacheEpochTracker: CacheEpochTracker? = null` into `KtorHttpTransport` (preserving a `HIDDEN` 5-arg binary-compatibility constructor) to automatically observe `X-Cache-Epoch` across `2xx`, `304 Not Modified`, and non-`2xx` (including `401`) HTTP responses.
+- **HTTP Basic Auth, URL Userinfo & Header Map Scrubbing (`kmp/core` — `dev.abeta.kmp.core.security`)**:
+  - Extended `SecretScrubber.scrubOtpsAndSecrets` to redact RFC 7617 HTTP `Basic` credentials (including 2-byte payloads such as `Basic YTo=` / `Basic OmE=`, URL-encoded `%2B`/`%2F`/`%3D` tokens, and UTF-8 passwords) to `Basic [REDACTED_TOKEN]` (`SecretScrubber.REDACTED_BASIC_PLACEHOLDER`) and `https?://user:pass@host` URL passwords using WasmJS-safe, ReDoS-free linear regexes while preserving ordinary phrases (`"Basic One"`, `"Basic api"`, `"Basic plan"`).
+  - Added `SecretScrubber.scrubHeaders(headers: Map<String, String>): Map<String, String>` combining case-insensitive substring matching (`authorization`, `cookie`, `api-key`/`apikey`, `token`, `secret`, `password`/`passwd`/`passcode`, `credential`, `session`, `private-key`/`privatekey`) with delimiter/camelCase token-boundary matching (`otp`, `cvv`, `cvc`, `mpin`, sharing `SensitiveDataRedactor.tokenizeKey`) so `X-OTP`, `X-User-OTP`, `X-MPIN`, `X-Card-CVV`, `X-Passcode`, and `X-PrivateKey` are redacted without false-positiving `X-Footprint`, while scrubbing remaining header values via `scrubOtpsAndSecrets`.
+
 ### Changed
 
 - **Go BFF Dependency & CI Workflow Upgrade (`bff/go.mod`, `.github/workflows/`)**:

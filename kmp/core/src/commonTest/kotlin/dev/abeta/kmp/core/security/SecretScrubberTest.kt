@@ -1,5 +1,6 @@
 package dev.abeta.kmp.core.security
 
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -152,5 +153,136 @@ class SecretScrubberTest {
 
         assertEquals(adversarial, result.text)
         assertEquals(0, result.redactedCount)
+    }
+
+    @Test
+    fun scrubsHttpBasicAuthCredentialsWhilePreservingOrdinaryBasicPhrases() {
+        val credPairs =
+            listOf(
+                "alice:s3cret!",
+                "a:123",
+                ":api_secret",
+                "user:pass",
+                "a:",
+                ":a",
+                "alice:pässwörd🔒",
+            )
+        for (credPair in credPairs) {
+            val encoded = Base64.Default.encode(credPair.encodeToByteArray())
+            val input = "Authorization: Basic $encoded sent"
+            val result = SecretScrubber.scrubOtpsAndSecrets(input)
+
+            assertEquals(1, result.redactedCount, "Expected redaction for $credPair")
+            assertFalse(result.text.contains(encoded), "Credential leaked in ${result.text}")
+            assertEquals("Authorization: Basic [REDACTED_TOKEN] sent", result.text)
+        }
+
+        // Explicit 2-byte Base64 credentials ("a:" -> YTo=, ":a" -> OmE=) and URL-encoded %2B/%2F/%3D payloads.
+        val explicitBasicPayloads =
+            listOf(
+                "Basic YTo=",
+                "Basic OmE=",
+                "Basic%20YWI%2FOnNlY3JldA%3D%3D",
+                "Basic%20YWI%2BOnMzY3JldA%3D%3D",
+                "Basic%20YWxpY2U%2FOnBhc3N3b3JkMTIz",
+                "Basic%20YToxMjM%3D",
+                "basic%20YWI%2fOnNlY3JldA%3d%3d",
+            )
+        for (payload in explicitBasicPayloads) {
+            val result = SecretScrubber.scrubOtpsAndSecrets("auth=$payload&ok=1")
+            assertEquals("auth=Basic [REDACTED_TOKEN]&ok=1", result.text, "Failed to scrub $payload")
+            assertEquals(1, result.redactedCount, "Expected 1 redaction for $payload")
+        }
+
+        val lowercaseBasic = Base64.Default.encode("admin:topsecret".encodeToByteArray())
+        val lowerResult = SecretScrubber.scrubOtpsAndSecrets("header=basic $lowercaseBasic")
+        assertEquals("header=Basic [REDACTED_TOKEN]", lowerResult.text)
+        assertEquals(1, lowerResult.redactedCount)
+
+        val urlEncodedSpace = SecretScrubber.scrubOtpsAndSecrets("auth=Basic%20$lowercaseBasic")
+        assertEquals("auth=Basic [REDACTED_TOKEN]", urlEncodedSpace.text)
+        assertEquals(1, urlEncodedSpace.redactedCount)
+
+        val controlByteCred = Base64.Default.encode("user:\u0000pass".encodeToByteArray())
+        val preservePhrases =
+            listOf(
+                "Basic One",
+                "Basic api",
+                "Basic plan",
+                "Basic membership plan",
+                "Basic Optional settings",
+                "Basic plan: Rs. 199",
+                "Basic !!notbase64!!",
+                "Basic $controlByteCred",
+            )
+        for (phrase in preservePhrases) {
+            val result = SecretScrubber.scrubOtpsAndSecrets(phrase)
+            assertEquals(phrase, result.text, "Ordinary phrase modified: $phrase")
+            assertEquals(0, result.redactedCount)
+        }
+    }
+
+    @Test
+    fun scrubHeadersRedactsSensitiveKeysCaseInsensitivelyWithoutMutatingInput() {
+        val basicCred = Base64.Default.encode("alice:s3cret!".encodeToByteArray())
+        val sensitiveHeaders =
+            linkedMapOf(
+                "Authorization" to "Bearer abcdefghijklmnopqrstuvwxyz",
+                "Proxy-Authorization" to "Basic $basicCred",
+                "Cookie" to "session=abc123",
+                "Set-Cookie" to "sid=xyz; HttpOnly",
+                "X-Api-Key" to "live_key_value",
+                "x-auth-token" to "tok-123",
+                "X-Session-Token" to "sess-456",
+                "X-CSRF-Token" to "csrf-789",
+                "X-Client-Secret" to "shh",
+                "X-Password" to "hunter2",
+                "X-Passcode" to "9911",
+                "X-PrivateKey" to "raw-key-material",
+                "X-OTP" to "482910",
+                "X-User-OTP" to "654321",
+                "X-MPIN" to "1234",
+                "X-Card-CVV" to "987",
+                "X-Card-CVC" to "321",
+                "X-Amz-Credential" to "aws-cred",
+                "X-Custom-Session-Id" to "sid-999",
+            )
+        val snapshotBefore = sensitiveHeaders.toMap()
+
+        val scrubbed = SecretScrubber.scrubHeaders(sensitiveHeaders)
+
+        // Input map must never be mutated.
+        assertEquals(snapshotBefore, sensitiveHeaders)
+        for (key in sensitiveHeaders.keys) {
+            assertEquals(SecretScrubber.REDACTED_PLACEHOLDER, scrubbed[key], "Expected $key redacted")
+        }
+        assertTrue(SecretScrubber.scrubHeaders(emptyMap()).isEmpty())
+    }
+
+    @Test
+    fun scrubHeadersScrubsValuesAndPreservesNonSensitiveLookalikeKeys() {
+        val basicCred = Base64.Default.encode("alice:s3cret!".encodeToByteArray())
+        val headers =
+            linkedMapOf(
+                "X-Footprint" to "device-abc",
+                "X-Dumping" to "trace-ok",
+                "X-Request-Id" to "req-1",
+                "Content-Type" to "application/json",
+                "X-Note" to "Your OTP is 482913",
+                "X-Upstream-Debug" to "Sent Basic $basicCred",
+                "Referer" to "https://alice:topsecret@api.abeta.dev/v1/checkout",
+                "X-Profile-Url" to "https://api.abeta.dev:8443/v1/users/bob@example.com",
+            )
+
+        val scrubbed = SecretScrubber.scrubHeaders(headers)
+
+        assertEquals("device-abc", scrubbed["X-Footprint"])
+        assertEquals("trace-ok", scrubbed["X-Dumping"])
+        assertEquals("req-1", scrubbed["X-Request-Id"])
+        assertEquals("application/json", scrubbed["Content-Type"])
+        assertEquals("Your OTP is [REDACTED]", scrubbed["X-Note"])
+        assertEquals("Sent Basic [REDACTED_TOKEN]", scrubbed["X-Upstream-Debug"])
+        assertEquals("https://alice:[REDACTED]@api.abeta.dev/v1/checkout", scrubbed["Referer"])
+        assertEquals("https://api.abeta.dev:8443/v1/users/bob@example.com", scrubbed["X-Profile-Url"])
     }
 }

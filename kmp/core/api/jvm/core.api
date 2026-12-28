@@ -2072,7 +2072,9 @@ public final class dev/abeta/kmp/core/security/ScrubResult {
 
 public final class dev/abeta/kmp/core/security/SecretScrubber {
 	public static final field INSTANCE Ldev/abeta/kmp/core/security/SecretScrubber;
+	public static final field REDACTED_BASIC_PLACEHOLDER Ljava/lang/String;
 	public static final field REDACTED_PLACEHOLDER Ljava/lang/String;
+	public final fun scrubHeaders (Ljava/util/Map;)Ljava/util/Map;
 	public final fun scrubOtpsAndSecrets (Ljava/lang/String;)Ldev/abeta/kmp/core/security/ScrubResult;
 }
 
