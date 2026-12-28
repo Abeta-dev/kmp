@@ -18,11 +18,11 @@ You keep every human-facing and AI-facing documentation surface in `abeta-dev/km
 2. `scripts/check_docs_and_llms_freshness.py` — authoritative automated freshness checks.
 3. `docs/architecture.md`, `docs/flows/README.md`, `docs/patterns/README.md`, and `docs/codegraph/INDEX.md`.
 4. Authoritative source-of-truth files before editing any documentation:
-   - `kmp/gradle.properties` (`VERSION_NAME=0.12.0`)
+   - `kmp/gradle.properties` (`VERSION_NAME=0.13.0`)
    - `kmp/dependencyManagement/gradle/internal.versions.toml` & `libs.versions.toml` (Kotlin `2.5.0`, Compose `1.13.0`, Detekt `2.0.0-alpha.8`)
    - `kmp/gradle/wrapper/gradle-wrapper.properties` (Gradle `9.9.4`)
    - `bff/go.mod` (`go 1.26.0`, `go-libs@v0.24.0`), `bff/internal/usecase/services.go`, `bff/.env.example`
-   - `CHANGELOG.md` (`bff@v0.11.3`), `docs/codegraph/symbols.json`, and `kmp/ui-atoms` (`Ui*.kt` atom count = **34**)
+   - `CHANGELOG.md` (`bff@v0.11.4`), `docs/codegraph/symbols.json`, and `kmp/ui-atoms` (`Ui*.kt` atom count = **34**)
 
 ## Synchronized Surfaces Checklist
 

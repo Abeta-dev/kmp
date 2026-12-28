@@ -76,7 +76,7 @@ fun ButtonStory(onAction: (ActionRef) -> Unit) {
             ButtonAtom(
                 id = "story_button",
                 label = "Deploy Release",
-                subLabel = "v0.12.0 BOM",
+                subLabel = "v0.13.0 BOM",
                 variant = variant,
                 size = size,
                 enabled = enabled,

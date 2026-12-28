@@ -20,13 +20,13 @@ Success means a developer can inspect live interactive components in the browser
 
 ## Positioning
 
-A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity** (verified by 11 golden JSON fixtures and CI gates) across a 4-layer Uncle Bob Clean Architecture KMP kit (`12` publishable library modules incl. `:push` with native `-android` `.aar` artifacts + BOM + Version Catalog = `14` Maven Central coordinates) and an exportable Go 1.26.0 Clean Architecture BFF (`bff@v0.11.3`), backed by zero-auth public registries (Maven Central, SwiftPM mirror, Go Proxy) and a Mandatory Grounding + deterministic CodeGraph workflow for AI coding agents.
+A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity** (verified by 11 golden JSON fixtures and CI gates) across a 4-layer Uncle Bob Clean Architecture KMP kit (`12` publishable library modules incl. `:push` with native `-android` `.aar` artifacts + BOM + Version Catalog = `14` Maven Central coordinates) and an exportable Go 1.26.0 Clean Architecture BFF (`bff@v0.11.4`), backed by zero-auth public registries (Maven Central, SwiftPM mirror, Go Proxy) and a Mandatory Grounding + deterministic CodeGraph workflow for AI coding agents.
 
 ## Operating Context
 
 - **Primary Web Surfaces**: The GitHub Pages developer portal (`docs/site/index.html`), the live Compose Multiplatform WasmJS Storybook (`./storybook/`), and 11 Dokka v2 HTML API reference sites (`./api/<module>/`).
 - **Developer Adoption Flow**: Land on the GitHub Pages portal -> explore live WasmJS Storybook / 7-in-1 Super-App Showcase screenshots -> copy zero-auth Gradle / SwiftPM / Go install snippets -> consult Dokka API docs, `llms.txt` / `llms-full.txt`, or CodeGraph (`docs/codegraph/INDEX.md`).
-- **Build & Distribution Registries**: Maven Central (`io.github.abeta-dev:*:0.12.0`), Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.12.0`), Go Module Proxy (`github.com/abeta-dev/kmp/bff@v0.11.3`), and GitHub Releases (`v0.12.0` Release XCFrameworks + SHA-256 sums).
+- **Build & Distribution Registries**: Maven Central (`io.github.abeta-dev:*:0.13.0`), Apple SwiftPM mirror (`Abeta-dev/kmp-spm` `0.13.0`), Go Module Proxy (`github.com/abeta-dev/kmp/bff@v0.11.4`), and GitHub Releases (`v0.13.0` Release XCFrameworks + SHA-256 sums).
 
 ## Capabilities and Constraints
 
@@ -39,7 +39,7 @@ A single Apache-2.0 monorepo enforcing **1:1 Kotlin-to-Go wire protocol parity**
 
 - **Canonical Brand & Coordinates**: Strictly `Abeta KMP Kit`, `abeta-dev`, `io.github.abeta-dev` (Maven), `github.com/abeta-dev/kmp` (Go & GitHub), `Abeta-dev/kmp-spm` (SwiftPM), and `dev.abeta.kmp` (Kotlin packages).
 - **License**: Apache-2.0 open source, zero-auth public artifact consumption.
-- **Honesty & Verifiability**: Every version number (`v0.12.0` KMP, `bff@v0.11.3` Go), artifact count (`14` Maven Central, `12` Android `.aar`, `4` SwiftPM products, `21` Storybook stories), and capability claim must trace directly to verified repository code and published releases.
+- **Honesty & Verifiability**: Every version number (`v0.13.0` KMP, `bff@v0.11.4` Go), artifact count (`14` Maven Central, `12` Android `.aar`, `4` SwiftPM products, `21` Storybook stories), and capability claim must trace directly to verified repository code and published releases.
 
 ## Evidence on Hand
 
