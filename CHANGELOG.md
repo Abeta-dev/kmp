@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Go BFF Dependency & CI Workflow Upgrade (`bff/go.mod`, `.github/workflows/`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.17.0` → **`v0.24.0`** (updating `golang.org/x/crypto` `v0.61.0` → **`v0.62.0`** and `golang.org/x/net` `v0.64.0` → **`v0.65.0`**) in `bff/go.mod` and synchronized `go-libs@v0.24.0` across `.github/agents/*`, `PRODUCT.md`, `SECURITY.md`, `agents/bff-go-engineer.md`, `docs/bff-integration.md`, `llms.txt`, `llms-full.txt`, `skills/abeta-kmp-bff/SKILL.md`, `wiki/Go-BFF-Guide.md`, and `wiki/Home.md`.
+  - Pinned `Abeta-dev/abeta-aidlc` reusable workflows and `harness_ref` in `.github/workflows/ai-pr-review.yml` and `.github/workflows/aidlc-gates.yml` to `e5275ff777f550369bcbf28e985b96800914688e` (`# v0.6.10`).
+
+---
+
 ## [0.12.0] - 2026-12-16
 
 > Go BFF remains at **`bff@v0.11.3`** (100% binary and wire compatible with `v0.12.0`; default `APP_VERSION` updated to `0.12.0`).
