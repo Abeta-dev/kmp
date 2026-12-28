@@ -7,6 +7,7 @@ import dev.abeta.kmp.core.result.AppResult
 import dev.abeta.kmp.core.result.map
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
+import dev.abeta.kmp.network.cache.CacheEpochTracker
 import dev.abeta.kmp.network.ports.CsrfTokenProvider
 import dev.abeta.kmp.network.ports.NetworkMetric
 import dev.abeta.kmp.network.ports.NetworkTelemetrySink
@@ -32,7 +33,9 @@ import kotlinx.serialization.json.Json
  *
  * Maps HTTP statuses, timeouts, and transport/decoding errors to typed [AppError] subtypes,
  * supports conditional `If-None-Match` / `304 Not Modified` requests, injects CSRF tokens with
- * a single `403` refresh-and-retry cycle, and emits request metrics to an optional [NetworkTelemetrySink].
+ * a single `403` refresh-and-retry cycle, observes `X-Cache-Epoch` headers across all HTTP
+ * responses via an optional [CacheEpochTracker], and emits request metrics to an optional
+ * [NetworkTelemetrySink].
  */
 class KtorHttpTransport(
     private val httpClient: HttpClient,
@@ -40,7 +43,24 @@ class KtorHttpTransport(
     private val telemetrySink: NetworkTelemetrySink? = null,
     private val clock: Clock = SystemClock(),
     private val csrfTokenProvider: CsrfTokenProvider? = null,
+    private val cacheEpochTracker: CacheEpochTracker? = null,
 ) : HttpTransport {
+    @Deprecated(message = "Binary compatibility constructor", level = DeprecationLevel.HIDDEN)
+    constructor(
+        httpClient: HttpClient,
+        json: Json = HttpClientFactory.defaultJson,
+        telemetrySink: NetworkTelemetrySink? = null,
+        clock: Clock = SystemClock(),
+        csrfTokenProvider: CsrfTokenProvider? = null,
+    ) : this(
+        httpClient = httpClient,
+        json = json,
+        telemetrySink = telemetrySink,
+        clock = clock,
+        csrfTokenProvider = csrfTokenProvider,
+        cacheEpochTracker = null,
+    )
+
     override suspend fun <T> request(
         method: HttpMethodType,
         path: String,
@@ -156,10 +176,16 @@ class KtorHttpTransport(
                     spec.queryParams.forEach { (name, value) -> parameter(name, value) }
                     applyBody(json, spec.body)
                 }
+            val tracker = cacheEpochTracker
+            if (tracker != null) {
+                response.headers
+                    .getAll(tracker.headerName)
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let(tracker::observeHeaderValues)
+            }
             AppResult.Success(response)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
         } catch (throwable: Throwable) {
+            if (throwable is CancellationException) throw throwable
             val error = mapTransportThrowable(spec.path, throwable)
             val context =
                 MetricContext(
@@ -270,16 +296,14 @@ private data class MetricContext(
 private suspend fun drainAndCancelResponseSafely(response: HttpResponse) {
     try {
         response.bodyAsChannel().cancel(null)
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Throwable) {
+    } catch (throwable: Throwable) {
+        if (throwable is CancellationException) throw throwable
         // Ignore drain errors while releasing the failed response call.
     }
     try {
         response.call.cancel()
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Throwable) {
+    } catch (throwable: Throwable) {
+        if (throwable is CancellationException) throw throwable
         // Ignore cancellation cleanup errors.
     }
 }
@@ -288,9 +312,8 @@ private suspend fun drainAndCancelResponseSafely(response: HttpResponse) {
 private suspend fun fetchCsrfTokenSafely(block: suspend () -> String?): String? =
     try {
         block()
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Throwable) {
+    } catch (throwable: Throwable) {
+        if (throwable is CancellationException) throw throwable
         null
     }
 
@@ -302,9 +325,8 @@ private suspend fun readBodyText(
 ): AppResult<String> =
     try {
         AppResult.Success(response.bodyAsText())
-    } catch (cancellation: CancellationException) {
-        throw cancellation
     } catch (throwable: Throwable) {
+        if (throwable is CancellationException) throw throwable
         val error =
             NetworkError(
                 statusCode = response.status.value,

@@ -32,7 +32,15 @@ object SecretScrubber {
 
     private val BASIC_AUTH_REGEX =
         Regex(
-            "\\bBasic(?:[ \\t]+|%20)([A-Za-z0-9+/]{4,}={0,2})(?![A-Za-z0-9+/=])",
+            "\\bBasic(?:[ \\t]+|%20)" +
+                "((?:[A-Za-z0-9+/]|%2[BbFf]){2,}(?:={0,2}|(?:%3[Dd]){0,2}))" +
+                "(?![A-Za-z0-9+/=]|%2[BbFf]|%3[Dd])",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val URL_CREDENTIALS_REGEX =
+        Regex(
+            "\\b(https?://[^/\\s:@]+:)[^/\\s@\\[\\]]+(?=@)",
             RegexOption.IGNORE_CASE,
         )
 
@@ -98,10 +106,20 @@ object SecretScrubber {
             "secret",
             "password",
             "passwd",
+            "passcode",
             "credential",
             "session",
             "private-key",
             "private_key",
+            "privatekey",
+        )
+
+    private val SENSITIVE_HEADER_TOKENS: Set<String> =
+        setOf(
+            "otp",
+            "cvv",
+            "cvc",
+            "mpin",
         )
 
     private val NON_PRINTABLE_CATEGORIES: Set<CharCategory> =
@@ -139,6 +157,10 @@ object SecretScrubber {
         val basicResult = replaceBasicAuth(current)
         current = basicResult.text
         totalRedactions += basicResult.redactedCount
+
+        val urlCredResult = replaceCapturingPrefix(current, URL_CREDENTIALS_REGEX)
+        current = urlCredResult.text
+        totalRedactions += urlCredResult.redactedCount
 
         for (rule in WHOLE_MATCH_RULES) {
             val result = replaceWholeMatch(current, rule)
@@ -179,15 +201,27 @@ object SecretScrubber {
     private fun isSensitiveHeaderName(key: String): Boolean {
         val normalized = key.trim().lowercase()
         return normalized.isNotEmpty() &&
-            SENSITIVE_HEADER_KEY_FRAGMENTS.any { fragment -> normalized.contains(fragment) }
+            (
+                SENSITIVE_HEADER_KEY_FRAGMENTS.any { fragment -> normalized.contains(fragment) } ||
+                    SensitiveDataRedactor.tokenizeKey(key).any { token -> token in SENSITIVE_HEADER_TOKENS }
+            )
     }
 
     private fun replaceBasicAuth(input: String): ScrubResult {
         var count = 0
         val replaced =
             BASIC_AUTH_REGEX.replace(input) { match ->
-                val rawToken = match.groupValues[1].trimEnd('=')
-                if (isBasicAuthPayload(rawToken)) {
+                val raw = match.groupValues[1]
+                val normalized =
+                    if ('%' !in raw) {
+                        raw
+                    } else {
+                        raw
+                            .replace("%2B", "+", ignoreCase = true)
+                            .replace("%2F", "/", ignoreCase = true)
+                            .replace("%3D", "=", ignoreCase = true)
+                    }
+                if (normalized.length >= MIN_BASIC_AUTH_TOKEN_LEN && isBasicAuthPayload(normalized.trimEnd('='))) {
                     count++
                     REDACTED_BASIC_PLACEHOLDER
                 } else {
@@ -273,6 +307,7 @@ object SecretScrubber {
 
     private const val LEADING_OTP_SUFFIX_GROUP = 3
     private const val CURRENCY_LOOKBACK_WINDOW = 8
+    private const val MIN_BASIC_AUTH_TOKEN_LEN = 4
     private const val ASCII_PRINTABLE_MIN = 0x20
     private const val ASCII_DEL = 0x7F
 }

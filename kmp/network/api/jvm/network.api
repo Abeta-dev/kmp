@@ -69,19 +69,17 @@ public final class dev/abeta/kmp/network/cache/CacheEpochInvalidation {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class dev/abeta/kmp/network/cache/CacheEpochKt {
-	public static final field DEFAULT_CACHE_EPOCH_HEADER Ljava/lang/String;
-}
-
 public final class dev/abeta/kmp/network/cache/CacheEpochTracker {
 	public static final field Companion Ldev/abeta/kmp/network/cache/CacheEpochTracker$Companion;
 	public fun <init> ()V
-	public fun <init> (Ldev/abeta/kmp/network/cache/CacheEpochs;)V
-	public synthetic fun <init> (Ldev/abeta/kmp/network/cache/CacheEpochs;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ldev/abeta/kmp/network/cache/CacheEpochs;Ljava/lang/String;)V
+	public synthetic fun <init> (Ldev/abeta/kmp/network/cache/CacheEpochs;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCurrent ()Ldev/abeta/kmp/network/cache/CacheEpochs;
 	public final fun getEpochs ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getHeaderName ()Ljava/lang/String;
 	public final fun observe (Ldev/abeta/kmp/network/cache/CacheEpochs;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
 	public final fun observeHeader (Ljava/lang/String;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
+	public final fun observeHeaderValues (Ljava/lang/Iterable;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
 	public final fun observeHeaders (Ljava/util/Map;Ljava/lang/String;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
 	public static synthetic fun observeHeaders$default (Ldev/abeta/kmp/network/cache/CacheEpochTracker;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/network/cache/CacheEpochInvalidation;
 	public final fun reset (Ldev/abeta/kmp/network/cache/CacheEpochs;)V
@@ -246,8 +244,10 @@ public final class dev/abeta/kmp/network/client/HttpTransport$DefaultImpls {
 }
 
 public final class dev/abeta/kmp/network/client/KtorHttpTransport : dev/abeta/kmp/network/client/HttpTransport {
-	public fun <init> (Lio/ktor/client/HttpClient;Lkotlinx/serialization/json/Json;Ldev/abeta/kmp/network/ports/NetworkTelemetrySink;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/network/ports/CsrfTokenProvider;)V
+	public synthetic fun <init> (Lio/ktor/client/HttpClient;Lkotlinx/serialization/json/Json;Ldev/abeta/kmp/network/ports/NetworkTelemetrySink;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/network/ports/CsrfTokenProvider;)V
 	public synthetic fun <init> (Lio/ktor/client/HttpClient;Lkotlinx/serialization/json/Json;Ldev/abeta/kmp/network/ports/NetworkTelemetrySink;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/network/ports/CsrfTokenProvider;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/ktor/client/HttpClient;Lkotlinx/serialization/json/Json;Ldev/abeta/kmp/network/ports/NetworkTelemetrySink;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/network/ports/CsrfTokenProvider;Ldev/abeta/kmp/network/cache/CacheEpochTracker;)V
+	public synthetic fun <init> (Lio/ktor/client/HttpClient;Lkotlinx/serialization/json/Json;Ldev/abeta/kmp/network/ports/NetworkTelemetrySink;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/network/ports/CsrfTokenProvider;Ldev/abeta/kmp/network/cache/CacheEpochTracker;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun request (Ldev/abeta/kmp/network/client/HttpMethodType;Ljava/lang/String;Lkotlinx/serialization/DeserializationStrategy;Ljava/util/Map;Ljava/util/Map;Ldev/abeta/kmp/network/client/HttpRequestBody;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun requestConditional (Ljava/lang/String;Lkotlinx/serialization/DeserializationStrategy;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun requestWithResponse (Ldev/abeta/kmp/network/client/HttpMethodType;Ljava/lang/String;Lkotlinx/serialization/DeserializationStrategy;Ljava/util/Map;Ljava/util/Map;Ldev/abeta/kmp/network/client/HttpRequestBody;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

@@ -1,5 +1,6 @@
 package dev.abeta.kmp.state.sync
 
+import dev.abeta.kmp.core.time.SystemClock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -49,6 +50,21 @@ data class LwwMergeStats(
         rejected = rejected,
         clamped = 0,
     )
+
+    @Deprecated(message = "Binary compatibility copy", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        acceptedIncoming: Int = this.acceptedIncoming,
+        deduped: Int = this.deduped,
+        keptLocal: Int = this.keptLocal,
+        rejected: Int = this.rejected,
+    ): LwwMergeStats =
+        copy(
+            acceptedIncoming = acceptedIncoming,
+            deduped = deduped,
+            keptLocal = keptLocal,
+            rejected = rejected,
+            clamped = this.clamped,
+        )
 }
 
 /**
@@ -62,22 +78,10 @@ data class BidirectionalLwwMergeResult(
     @SerialName("next_cursor_ms")
     val nextCursorMs: Long,
     val stats: LwwMergeStats,
-    @SerialName("clamped_count")
-    val clampedCount: Int = stats.clamped,
 ) {
-    @Deprecated(message = "Binary compatibility constructor", level = DeprecationLevel.HIDDEN)
-    constructor(
-        merged: Map<String, SyncEntityEnvelope>,
-        outgoing: List<SyncEntityEnvelope>,
-        nextCursorMs: Long,
-        stats: LwwMergeStats,
-    ) : this(
-        merged = merged,
-        outgoing = outgoing,
-        nextCursorMs = nextCursorMs,
-        stats = stats,
-        clampedCount = stats.clamped,
-    )
+    /** Convenience count of incoming envelopes whose timestamps were clamped during merge. */
+    val clampedCount: Int
+        get() = stats.clamped
 }
 
 /**
@@ -93,7 +97,7 @@ data class BidirectionalLwwMergeResult(
 object BidirectionalLwwSyncEngine {
     /**
      * Default maximum forward clock skew (5 minutes) permitted on incoming
-     * [SyncEntityEnvelope.updatedAtMs] values before clamping when `nowEpochMs` is provided.
+     * [SyncEntityEnvelope.updatedAtMs] values before clamping against `nowEpochMs`.
      */
     const val DEFAULT_MAX_CLOCK_SKEW_MS: Long = 300_000L
 
@@ -111,7 +115,7 @@ object BidirectionalLwwSyncEngine {
             deviceId = deviceId,
             sinceCursorMs = sinceCursorMs,
             allowedEntityTypes = allowedEntityTypes,
-            nowEpochMs = null,
+            nowEpochMs = SystemClock().nowEpochMillis(),
             maxClockSkewMs = DEFAULT_MAX_CLOCK_SKEW_MS,
             stampOriginDeviceId = false,
         )
@@ -124,11 +128,12 @@ object BidirectionalLwwSyncEngine {
      * When [allowedEntityTypes] is non-empty, incoming envelopes whose [SyncEntityEnvelope.entityType]
      * is not in [allowedEntityTypes] are rejected and counted in [LwwMergeStats.rejected].
      *
-     * When [nowEpochMs] is non-null and [maxClockSkewMs] is positive, incoming timestamps greater
-     * than `nowEpochMs + maxClockSkewMs` are clamped down to that ceiling (counted in both
-     * [LwwMergeStats.clamped] and [BidirectionalLwwMergeResult.clampedCount]) prior to conflict
-     * resolution so a peer with a far-future clock cannot win conflicts or poison
-     * [BidirectionalLwwMergeResult.nextCursorMs].
+     * When [maxClockSkewMs] is positive (default [DEFAULT_MAX_CLOCK_SKEW_MS]), incoming timestamps
+     * greater than `nowEpochMs + maxClockSkewMs` (with [nowEpochMs] defaulting to
+     * [SystemClock.nowEpochMillis]) are clamped down to that ceiling (floored at `0L`, counted in
+     * both [LwwMergeStats.clamped] and [BidirectionalLwwMergeResult.clampedCount]) prior to
+     * conflict resolution so a peer with a far-future clock cannot win conflicts or poison
+     * [BidirectionalLwwMergeResult.nextCursorMs]. Pass `maxClockSkewMs <= 0L` to disable clamping.
      *
      * When [stampOriginDeviceId] is `true` and [deviceId] is non-blank, valid incoming envelopes
      * have their [SyncEntityEnvelope.originDeviceId] stamped to [deviceId] prior to conflict
@@ -142,7 +147,7 @@ object BidirectionalLwwSyncEngine {
         deviceId: String,
         sinceCursorMs: Long,
         allowedEntityTypes: Set<String> = emptySet(),
-        nowEpochMs: Long? = null,
+        nowEpochMs: Long = SystemClock().nowEpochMillis(),
         maxClockSkewMs: Long = DEFAULT_MAX_CLOCK_SKEW_MS,
         stampOriginDeviceId: Boolean = false,
     ): BidirectionalLwwMergeResult {
@@ -180,7 +185,6 @@ object BidirectionalLwwSyncEngine {
             outgoing = outgoing,
             nextCursorMs = nextCursorMs,
             stats = stats,
-            clampedCount = stats.clamped,
         )
     }
 
@@ -258,10 +262,10 @@ object BidirectionalLwwSyncEngine {
     }
 
     private fun computeMaxAllowedTimestampMs(
-        nowEpochMs: Long?,
+        nowEpochMs: Long,
         maxClockSkewMs: Long,
     ): Long? {
-        if (nowEpochMs == null || maxClockSkewMs <= 0L) {
+        if (maxClockSkewMs <= 0L) {
             return null
         }
         val ceiling =

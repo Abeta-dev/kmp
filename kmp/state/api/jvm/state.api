@@ -417,16 +417,13 @@ public final class dev/abeta/kmp/state/storage/SettingsKeyValueStoreKt {
 
 public final class dev/abeta/kmp/state/sync/BidirectionalLwwMergeResult {
 	public static final field Companion Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult$Companion;
-	public synthetic fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)V
-	public fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;I)V
-	public synthetic fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)V
 	public final fun component1 ()Ljava/util/Map;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()J
 	public final fun component4 ()Ldev/abeta/kmp/state/sync/LwwMergeStats;
-	public final fun component5 ()I
-	public final fun copy (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;I)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
-	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;IILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public final fun copy (Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;Ljava/util/Map;Ljava/util/List;JLdev/abeta/kmp/state/sync/LwwMergeStats;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClampedCount ()I
 	public final fun getMerged ()Ljava/util/Map;
@@ -456,9 +453,9 @@ public final class dev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine {
 	public static final field DEFAULT_MAX_CLOCK_SKEW_MS J
 	public static final field INSTANCE Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;
 	public final synthetic fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
-	public final fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;Ljava/lang/Long;JZ)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public final fun merge (Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;JJZ)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
 	public static synthetic fun merge$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
-	public static synthetic fun merge$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;Ljava/lang/Long;JZILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
+	public static synthetic fun merge$default (Ldev/abeta/kmp/state/sync/BidirectionalLwwSyncEngine;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;JLjava/util/Set;JJZILjava/lang/Object;)Ldev/abeta/kmp/state/sync/BidirectionalLwwMergeResult;
 	public final fun pruneTombstones (Ljava/util/Map;J)Ljava/util/Map;
 }
 
@@ -487,8 +484,10 @@ public final class dev/abeta/kmp/state/sync/LwwMergeStats {
 	public final fun component3 ()I
 	public final fun component4 ()I
 	public final fun component5 ()I
+	public final synthetic fun copy (IIII)Ldev/abeta/kmp/state/sync/LwwMergeStats;
 	public final fun copy (IIIII)Ldev/abeta/kmp/state/sync/LwwMergeStats;
 	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/LwwMergeStats;IIIIIILjava/lang/Object;)Ldev/abeta/kmp/state/sync/LwwMergeStats;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/LwwMergeStats;IIIIILjava/lang/Object;)Ldev/abeta/kmp/state/sync/LwwMergeStats;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcceptedIncoming ()I
 	public final fun getClamped ()I

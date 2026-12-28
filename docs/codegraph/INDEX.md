@@ -125,7 +125,7 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | `action-engine` | `sealed interface` | `ActionOutcome` | `kmp/action-engine/src/commonMain/kotlin/dev/abeta/kmp/actions/handler/ActionHandler.kt:43` |
 | `network` | `data class` | `NetworkConfig` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/config/NetworkConfig.kt:36` |
 | `network` | `object` | `HttpClientFactory` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/client/HttpClientFactory.kt:100` |
-| `network` | `class` | `KtorHttpTransport` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/client/KtorHttpTransport.kt:37` |
+| `network` | `class` | `KtorHttpTransport` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/client/KtorHttpTransport.kt:40` |
 | `network` | `class` | `KtorSseTransport` | `kmp/network/src/commonMain/kotlin/dev/abeta/kmp/network/sse/KtorSseTransport.kt:47` |
 | `push` | `interface` | `PushGateway` | `kmp/push/src/commonMain/kotlin/dev/abeta/kmp/push/PushGateway.kt:10` |
 | `push` | `class` | `HttpPushGateway` | `kmp/push/src/commonMain/kotlin/dev/abeta/kmp/push/HttpPushGateway.kt:31` |

@@ -1,21 +1,42 @@
 package dev.abeta.kmp.network.cache
 
+import dev.abeta.kmp.core.error.UnauthorizedError
+import dev.abeta.kmp.core.result.AppResult
+import dev.abeta.kmp.network.client.ConditionalHttpResult
+import dev.abeta.kmp.network.client.HttpClientFactory
+import dev.abeta.kmp.network.client.KtorHttpTransport
+import dev.abeta.kmp.network.client.safeGet
+import dev.abeta.kmp.network.client.safeGetConditional
+import dev.abeta.kmp.network.config.NetworkConfig
+import dev.abeta.kmp.network.config.RetryPolicy
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CacheEpochTest {
+    @Serializable
+    private data class ItemDto(
+        val id: String,
+    )
+
     @Test
     fun formatAndParseRoundTripCanonicalAndGlobalOnlyHeaders() {
-        assertEquals("X-Cache-Epoch", DEFAULT_CACHE_EPOCH_HEADER)
         assertEquals("X-Cache-Epoch", CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER)
 
         val canonicalCases =
@@ -228,4 +249,113 @@ class CacheEpochTest {
         assertTrue(encoded.contains("\"user_epoch\":3"))
         assertEquals(epochs, json.decodeFromString(CacheEpochs.serializer(), encoded))
     }
+
+    @Test
+    fun observeHeaderValuesHandlesDuplicateCommaFoldedAndStrictSingleValues() {
+        assertFailsWith<IllegalArgumentException> { CacheEpochTracker(headerName = "   ") }
+
+        val tracker = CacheEpochTracker()
+        assertFalse(tracker.observeHeaderValues(emptyList()).shouldInvalidate)
+        // Single-value leading whitespace remains rejected strictly.
+        assertFalse(tracker.observeHeaderValues(listOf(" g:9:u:9")).shouldInvalidate)
+        assertEquals(CacheEpochs.ZERO, tracker.current)
+
+        // Duplicate headers atomically advance to element-wise maxima across all valid values.
+        val dup = tracker.observeHeaderValues(listOf("invalid", "g:4:u:2", "g:2:u:7"))
+        assertTrue(dup.invalidateGlobal)
+        assertTrue(dup.invalidateUser)
+        assertEquals(CacheEpochs(globalEpoch = 4L, userEpoch = 7L), dup.current)
+        assertEquals(CacheEpochs(globalEpoch = 4L, userEpoch = 7L), tracker.current)
+
+        // RFC 9110 comma-folded header advances while rejecting CR/LF-injected segments.
+        val folded = tracker.observeHeaderValues(listOf("g:6:u:5, g:9:u:9\r\nX-Evil: 1"))
+        assertTrue(folded.invalidateGlobal)
+        assertFalse(folded.invalidateUser)
+        assertEquals(CacheEpochs(globalEpoch = 6L, userEpoch = 7L), folded.current)
+    }
+
+    private fun buildCacheEpochMockEngine(): MockEngine =
+        MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/v1/ok" -> {
+                    respond(
+                        content = """{"id":"ok"}""",
+                        status = HttpStatusCode.OK,
+                        headers =
+                            headersOf(
+                                HttpHeaders.ContentType to listOf(ContentType.Application.Json.toString()),
+                                CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER to listOf("g:3:u:1"),
+                            ),
+                    )
+                }
+
+                "/v1/not-modified" -> {
+                    respond(
+                        content = "",
+                        status = HttpStatusCode.NotModified,
+                        headers =
+                            headersOf(
+                                HttpHeaders.ETag to listOf("\"v2\""),
+                                "x-cache-epoch" to listOf("g:3:u:4"),
+                            ),
+                    )
+                }
+
+                "/v1/unauthorized" -> {
+                    respond(
+                        content = "Expired",
+                        status = HttpStatusCode.Unauthorized,
+                        headers =
+                            headersOf(
+                                CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER to listOf("g:7:u:4"),
+                            ),
+                    )
+                }
+
+                else -> {
+                    respond(
+                        content = """{"id":"dup"}""",
+                        status = HttpStatusCode.OK,
+                        headers =
+                            headersOf(
+                                HttpHeaders.ContentType to listOf(ContentType.Application.Json.toString()),
+                                CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER to listOf("g:8:u:2", "g:6:u:9"),
+                            ),
+                    )
+                }
+            }
+        }
+
+    @Test
+    fun ktorHttpTransportObservesCacheEpochOn200And304And401AndDuplicateHeaders() =
+        runTest {
+            val tracker = CacheEpochTracker()
+            val config =
+                NetworkConfig(
+                    baseUrl = "https://api.abeta.dev",
+                    retry = RetryPolicy(maxRetries = 0),
+                )
+            val transport =
+                KtorHttpTransport(
+                    httpClient = HttpClientFactory.create(config = config, engine = buildCacheEpochMockEngine()),
+                    cacheEpochTracker = tracker,
+                )
+
+            assertIs<AppResult.Success<ItemDto>>(transport.safeGet<ItemDto>("/v1/ok"))
+            assertEquals(CacheEpochs(globalEpoch = 3L, userEpoch = 1L), tracker.current)
+
+            val cond =
+                assertIs<AppResult.Success<ConditionalHttpResult<ItemDto>>>(
+                    transport.safeGetConditional<ItemDto>("/v1/not-modified", ifNoneMatch = "\"v2\""),
+                )
+            assertIs<ConditionalHttpResult.NotModified>(cond.value)
+            assertEquals(CacheEpochs(globalEpoch = 3L, userEpoch = 4L), tracker.current)
+
+            val unauth = assertIs<AppResult.Failure>(transport.safeGet<ItemDto>("/v1/unauthorized"))
+            assertIs<UnauthorizedError>(unauth.error)
+            assertEquals(CacheEpochs(globalEpoch = 7L, userEpoch = 4L), tracker.current)
+
+            assertIs<AppResult.Success<ItemDto>>(transport.safeGet<ItemDto>("/v1/duplicate"))
+            assertEquals(CacheEpochs(globalEpoch = 8L, userEpoch = 9L), tracker.current)
+        }
 }

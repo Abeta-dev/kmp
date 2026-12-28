@@ -12,14 +12,16 @@ private const val USER_SEPARATOR = ":u:"
 private const val MAX_LONG_DIGITS = 19
 private const val MAX_FORMATTED_HEADER_LEN = 43
 
-/** Canonical HTTP response header carrying encoded global and per-user cache-invalidation epochs. */
-const val DEFAULT_CACHE_EPOCH_HEADER: String = CACHE_EPOCH_HEADER_NAME
-
 /**
  * Global and per-user cache-invalidation epoch pair encoded in `X-Cache-Epoch` headers.
  *
  * Wire format aligns 1:1 with `Abeta-dev/go-libs/cacheepoch`: `"g:<global>:u:<user>"`
  * (or global-only `"g:<global>"` where [userEpoch] defaults to `0L`).
+ *
+ * **Interop ceiling**: Whereas Go `cacheepoch` represents epochs as unsigned `uint64`, Kotlin
+ * multiplatform interop (JVM, Apple, WasmJS) constrains epochs to non-negative signed 64-bit
+ * [Long] values in `[0, Long.MAX_VALUE]` (`9_223_372_036_854_775_807L`). Values above
+ * [Long.MAX_VALUE] fail closed during parsing (`null`) rather than wrapping negative.
  */
 @Serializable
 data class CacheEpochs(
@@ -59,7 +61,10 @@ data class CacheEpochInvalidation(
 }
 
 /**
- * Strict wire-format encoder and parser for the `X-Cache-Epoch` protocol.
+ * Strict single-value wire-format encoder and parser for the `X-Cache-Epoch` protocol.
+ *
+ * Enforces the `[0, Long.MAX_VALUE]` signed 64-bit Kotlin/JVM/WasmJS interop ceiling against
+ * Go `cacheepoch` `uint64` counters; values exceeding [Long.MAX_VALUE] are rejected fail-closed.
  */
 object CacheEpochHeader {
     /** Canonical HTTP response header name (`X-Cache-Epoch`). */
@@ -136,7 +141,12 @@ object CacheEpochHeader {
  */
 class CacheEpochTracker(
     initial: CacheEpochs = CacheEpochs.ZERO,
+    val headerName: String = CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER,
 ) {
+    init {
+        require(headerName.isNotBlank()) { "headerName must not be blank" }
+    }
+
     private val state = MutableStateFlow(initial)
 
     /** Snapshot of the highest global and per-user cache epochs observed so far. */
@@ -164,9 +174,50 @@ class CacheEpochTracker(
      * Parses [rawHeader] via [CacheEpochHeader.parse] and applies it monotonically. Missing or
      * malformed headers fail open without mutating state or triggering invalidations.
      */
-    fun observeHeader(rawHeader: String?): CacheEpochInvalidation {
-        val parsed = CacheEpochHeader.parse(rawHeader)
-        return if (parsed == null) {
+    fun observeHeader(rawHeader: String?): CacheEpochInvalidation = observeParsed(CacheEpochHeader.parse(rawHeader))
+
+    /**
+     * Parses every value in [values] (supporting duplicate header lines and RFC 9110
+     * comma-separated folded values while keeping [CacheEpochHeader.parse] strictly single-value)
+     * and atomically advances tracked high-water marks to the highest valid global and per-user
+     * epochs observed.
+     *
+     * Empty iterables or malformed entries are ignored fail-open without mutating state.
+     */
+    fun observeHeaderValues(values: Iterable<String>): CacheEpochInvalidation {
+        var hasValid = false
+        var maxGlobal = 0L
+        var maxUser = 0L
+        for (raw in values) {
+            for (candidate in splitHeaderCandidates(raw)) {
+                val parsed = CacheEpochHeader.parse(candidate) ?: continue
+                hasValid = true
+                if (parsed.globalEpoch > maxGlobal) maxGlobal = parsed.globalEpoch
+                if (parsed.userEpoch > maxUser) maxUser = parsed.userEpoch
+            }
+        }
+        return if (hasValid) {
+            observe(CacheEpochs(globalEpoch = maxGlobal, userEpoch = maxUser))
+        } else {
+            CacheEpochInvalidation(
+                invalidateGlobal = false,
+                invalidateUser = false,
+                current = state.value,
+            )
+        }
+    }
+
+    /**
+     * Performs a case-insensitive lookup for [headerName] (default [CacheEpochTracker.headerName])
+     * in [headers] via [CacheEpochHeader.parseFromHeaders] and applies it monotonically.
+     */
+    fun observeHeaders(
+        headers: Map<String, String>,
+        headerName: String = this.headerName,
+    ): CacheEpochInvalidation = observeParsed(CacheEpochHeader.parseFromHeaders(headers, headerName))
+
+    private fun observeParsed(parsed: CacheEpochs?): CacheEpochInvalidation =
+        if (parsed == null) {
             CacheEpochInvalidation(
                 invalidateGlobal = false,
                 invalidateUser = false,
@@ -175,20 +226,13 @@ class CacheEpochTracker(
         } else {
             observe(parsed)
         }
-    }
 
-    /**
-     * Performs a case-insensitive lookup for [headerName] (default
-     * [CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER]) in [headers] and applies it via
-     * [observeHeader].
-     */
-    fun observeHeaders(
-        headers: Map<String, String>,
-        headerName: String = CacheEpochHeader.DEFAULT_CACHE_EPOCH_HEADER,
-    ): CacheEpochInvalidation {
-        val raw = headers.entries.firstOrNull { it.key.equals(headerName, ignoreCase = true) }?.value
-        return observeHeader(raw)
-    }
+    private fun splitHeaderCandidates(raw: String): List<String> =
+        if (',' !in raw) {
+            listOf(raw)
+        } else {
+            raw.split(',').map { part -> part.trim { ch -> ch == ' ' || ch == '\t' } }
+        }
 
     /** Resets both global and per-user tracked epochs (e.g. full cache clear or test reset). */
     fun reset(epochs: CacheEpochs = CacheEpochs.ZERO) {
