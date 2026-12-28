@@ -13,7 +13,7 @@ androidx-datastore = "1.3.0"
 # KotlinX
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
-kotlinx-datetime = "0.8.0"
+kotlinx-datetime = "0.9.1"
 kotlinx-collections-immutable = "0.5.2"
 
 # Networking, Compression, DI, Logging & Persistence
