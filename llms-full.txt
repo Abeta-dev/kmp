@@ -34,11 +34,11 @@ The Abeta Server-Driven UI (SDUI) Platform spans three coordinated open-source r
 
 ### Core Toolchain Versions (`kmp/dependencyManagement/gradle/libs.versions.toml` & `bff/go.mod`)
 - **Kotlin**: `2.5.0` | **Compose Multiplatform**: `1.13.0` (Material 3 `1.13.0`) | **AGP (`com.android.kotlin.multiplatform.library`)**: `9.5.3` (`compileSdk = 37.2`, `minSdk = 24`) | **Gradle**: `9.9.4` (JDK 21)
-- **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.8.0`, Immutable Collections `0.5.2`
+- **KotlinX**: Coroutines `1.11.0`, Serialization `1.13.0`, DateTime `0.9.1`, Immutable Collections `0.5.2`
 - **Networking / DI / Settings**: Ktor `3.6.3`, `org.brotli:dec:0.1.2`, Koin `4.2.2`, Kermit `2.2.1`, `multiplatform-settings:1.3.0`
 - **Local Database**: AndroidX Room 3 `3.0.3`, SQLite Bundled `2.7.1`, SQLite Web `2.7.1`, KSP `2.3.16`
 - **Quality & Publishing**: Spotless `8.12.0`, Detekt `2.0.0-alpha.8`, Dokka `2.3.1`, Binary Compatibility Validator `0.18.2`, Vanniktech Maven Publish `0.37.0`
-- **Go BFF**: Go `1.26.0`, Gin `v1.12.0`, `github.com/abeta-dev/go-libs@v0.17.0`, `github.com/andybalholm/brotli@v1.3.0`
+- **Go BFF**: Go `1.26.0`, Gin `v1.12.0`, `github.com/abeta-dev/go-libs@v0.24.0`, `github.com/andybalholm/brotli@v1.3.0`
 
 ---
 
@@ -258,7 +258,7 @@ Companion utilities in `ui-atoms`: `UiCelebrationOverlay`, `UiHapticFeedback` (`
 - `GET /api/v1/catalog/tokens` (ETag `304`) — exports design token catalog metadata
 - `POST /api/v1/analytics/events` & `GET /api/v1/analytics/summary` — batched SDUI client analytics ingestion & telemetry summary
 - Observability & Docs: `GET /healthz`, `GET /readyz`, `GET /metrics`, `GET /openapi.json` (OpenAPI 3.1), `GET /docs` (Scalar UI)
-- Reusable `pkg/sdui/{cache,server,snippets}` & Middleware (`bff@v0.11.3`): `pkg/sdui/cache` (`UpstreamCachedScreenRepository` w/ `singleflight.DoChan` + `WithFetchTimeout(15s)` + panic recovery, bounded manifest LRU `WithMaxManifestEntries(256)` + `singleflight` manifest coalescing, anti-poisoning `invalidationGen`/`structureGen`, prefix/tag/all invalidation, zero-reflection `snippets.ClonePage`, O(1) `BuildManifest`), `pkg/sdui/server` (fail-closed `CORSMiddleware`, `private, no-cache` `ETagMiddleware` w/ SSE bypass & overflow `Cache-Control` restoration honoring `page.ETag` & `X-App-Version`/`X-Page-Version`/`X-Client-App-Version`, level-indexed `LGWin=18` pooled `CompressionMiddleware` `br`/`gzip` skipping pooling above `256 KiB`, per-router `JWTAuthMiddleware`, pooled `HTTPUpstreamFetcher` `MaxIdleConnsPerHost: 64`, `StreamProvider` w/ per-frame write deadlines), pre-normalized O(1) `InMemoryScreenRepository` + `ManifestProvider`, `MaxHeaderBytes: 64 KiB`, plus `go-libs@v0.17.0/ginmw` and `http.Server.Protocols` (`HTTP/1.1` + `h2c` + TLS 1.2+ HTTP/2).
+- Reusable `pkg/sdui/{cache,server,snippets}` & Middleware (`bff@v0.11.3`): `pkg/sdui/cache` (`UpstreamCachedScreenRepository` w/ `singleflight.DoChan` + `WithFetchTimeout(15s)` + panic recovery, bounded manifest LRU `WithMaxManifestEntries(256)` + `singleflight` manifest coalescing, anti-poisoning `invalidationGen`/`structureGen`, prefix/tag/all invalidation, zero-reflection `snippets.ClonePage`, O(1) `BuildManifest`), `pkg/sdui/server` (fail-closed `CORSMiddleware`, `private, no-cache` `ETagMiddleware` w/ SSE bypass & overflow `Cache-Control` restoration honoring `page.ETag` & `X-App-Version`/`X-Page-Version`/`X-Client-App-Version`, level-indexed `LGWin=18` pooled `CompressionMiddleware` `br`/`gzip` skipping pooling above `256 KiB`, per-router `JWTAuthMiddleware`, pooled `HTTPUpstreamFetcher` `MaxIdleConnsPerHost: 64`, `StreamProvider` w/ per-frame write deadlines), pre-normalized O(1) `InMemoryScreenRepository` + `ManifestProvider`, `MaxHeaderBytes: 64 KiB`, plus `go-libs@v0.24.0/ginmw` and `http.Server.Protocols` (`HTTP/1.1` + `h2c` + TLS 1.2+ HTTP/2).
 
 ### 3.7 All 18 Built-In `ActionTypes` (`ActionPayloads.kt` & `pkg/sdui/actions`)
 `ActionRef` / `ActionTrigger` envelope: `id`, `type`, `payload`, `validations` (`[{ field_id, rule, value?, message }]`), `secondary_actions` (`ActionRef[]`).

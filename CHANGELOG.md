@@ -22,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Extended `SecretScrubber.scrubOtpsAndSecrets` to redact RFC 7617 HTTP `Basic` credentials (including 2-byte payloads such as `Basic YTo=` / `Basic OmE=`, URL-encoded `%2B`/`%2F`/`%3D` tokens, and UTF-8 passwords) to `Basic [REDACTED_TOKEN]` (`SecretScrubber.REDACTED_BASIC_PLACEHOLDER`) and `https?://user:pass@host` URL passwords using WasmJS-safe, ReDoS-free linear regexes while preserving ordinary phrases (`"Basic One"`, `"Basic api"`, `"Basic plan"`).
   - Added `SecretScrubber.scrubHeaders(headers: Map<String, String>): Map<String, String>` combining case-insensitive substring matching (`authorization`, `cookie`, `api-key`/`apikey`, `token`, `secret`, `password`/`passwd`/`passcode`, `credential`, `session`, `private-key`/`privatekey`) with delimiter/camelCase token-boundary matching (`otp`, `cvv`, `cvc`, `mpin`, sharing `SensitiveDataRedactor.tokenizeKey`) so `X-OTP`, `X-User-OTP`, `X-MPIN`, `X-Card-CVV`, `X-Passcode`, and `X-PrivateKey` are redacted without false-positiving `X-Footprint`, while scrubbing remaining header values via `scrubOtpsAndSecrets`.
 
+### Changed
+
+- **Go BFF Dependency & CI Workflow Upgrade (`bff/go.mod`, `.github/workflows/`)**:
+  - Upgraded `github.com/abeta-dev/go-libs` `v0.17.0` → **`v0.24.0`** (updating `golang.org/x/crypto` `v0.61.0` → **`v0.62.0`** and `golang.org/x/net` `v0.64.0` → **`v0.65.0`**) in `bff/go.mod` and synchronized `go-libs@v0.24.0` across `.github/agents/*`, `PRODUCT.md`, `SECURITY.md`, `agents/bff-go-engineer.md`, `docs/bff-integration.md`, `llms.txt`, `llms-full.txt`, `skills/abeta-kmp-bff/SKILL.md`, `wiki/Go-BFF-Guide.md`, and `wiki/Home.md`.
+  - Pinned `Abeta-dev/abeta-aidlc` reusable workflows and `harness_ref` in `.github/workflows/ai-pr-review.yml` and `.github/workflows/aidlc-gates.yml` to `e5275ff777f550369bcbf28e985b96800914688e` (`# v0.6.10`).
+
 ---
 
 ## [0.12.0] - 2026-12-16
