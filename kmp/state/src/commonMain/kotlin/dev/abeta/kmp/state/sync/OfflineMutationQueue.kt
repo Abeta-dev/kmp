@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -35,12 +36,17 @@ data class QueuedMutation(
 
 /**
  * Aggregate metrics describing the current [OfflineMutationQueue] backlog.
+ *
+ * @property quarantinedStorageKey Non-null when the persisted queue blob could not be fully decoded at
+ * startup: the original bytes were copied to this [KeyValueStore] key (instead of being silently dropped)
+ * so hosts can surface an error, report it, or attempt recovery. Mutations that still decoded are kept.
  */
 data class OfflineQueueStatus(
     val pendingCount: Int,
     val isFlushing: Boolean = false,
     val lastFlushedEpochMillis: Long? = null,
     val droppedDeadLetters: Int = 0,
+    val quarantinedStorageKey: String? = null,
 )
 
 /**
@@ -69,8 +75,15 @@ class OfflineMutationQueue(
 ) {
     private val mutex = Mutex()
     private val flushMutex = Mutex()
-    private val _queue = MutableStateFlow(loadPersisted())
-    private val _status = MutableStateFlow(OfflineQueueStatus(pendingCount = _queue.value.size))
+    private val initialLoad = loadPersisted()
+    private val _queue = MutableStateFlow(initialLoad.mutations)
+    private val _status =
+        MutableStateFlow(
+            OfflineQueueStatus(
+                pendingCount = initialLoad.mutations.size,
+                quarantinedStorageKey = initialLoad.quarantinedKey,
+            ),
+        )
 
     /** Observable ordered list of pending mutations. */
     val queue: StateFlow<List<QueuedMutation>> = _queue.asStateFlow()
@@ -286,15 +299,39 @@ class OfflineMutationQueue(
         }
     }
 
-    private fun loadPersisted(): List<QueuedMutation> {
-        val raw = backingStore.getString(storageKey) ?: return emptyList()
-        return runCatching { json.decodeFromString<List<QueuedMutation>>(raw) }.getOrElse { emptyList() }
+    /**
+     * Decodes the persisted queue, salvaging every element that still decodes. When the blob is not a
+     * JSON array or any element fails to decode, the raw blob is copied to a quarantine key first, so
+     * queued writes are never silently lost by the next persist.
+     */
+    @Suppress("ReturnCount")
+    private fun loadPersisted(): InitialLoad {
+        val raw = backingStore.getString(storageKey) ?: return InitialLoad(emptyList())
+        val elements = runCatching { json.parseToJsonElement(raw) as? JsonArray }.getOrNull()
+        val decoded =
+            elements?.mapNotNull { element ->
+                runCatching { json.decodeFromJsonElement(QueuedMutation.serializer(), element) }.getOrNull()
+            }
+        if (elements != null && decoded != null && decoded.size == elements.size) {
+            return InitialLoad(decoded)
+        }
+        val quarantineKey = "$storageKey$QUARANTINE_KEY_SUFFIX${clock.nowEpochMillis()}"
+        val quarantined = runCatching { backingStore.putString(quarantineKey, raw) }.isSuccess
+        return InitialLoad(mutations = decoded.orEmpty(), quarantinedKey = quarantineKey.takeIf { quarantined })
     }
+
+    private class InitialLoad(
+        val mutations: List<QueuedMutation>,
+        val quarantinedKey: String? = null,
+    )
 
     companion object {
         const val DEFAULT_MAX_QUEUE_SIZE: Int = 500
         const val DEFAULT_MAX_RETRIES: Int = 5
         const val DEFAULT_STORAGE_KEY: String = "abeta_offline_mutation_queue"
+
+        /** Suffix (followed by an epoch-millis timestamp) of the key holding an undecodable queue blob. */
+        const val QUARANTINE_KEY_SUFFIX: String = ".corrupt."
     }
 }
 

@@ -247,6 +247,41 @@ class BidirectionalLwwClockSkewAndOriginTest {
     }
 
     @Test
+    fun mergeStampsOriginDeviceIdByDefaultAndKeepsItOnlyWhenExplicitlyDisabled() {
+        val localHonest =
+            SyncEntityEnvelope("s", "note", """{"v":"local"}""", 10L, originDeviceId = "dev-m")
+        // Same timestamp and a forged origin that sorts above every real device.
+        val forged =
+            SyncEntityEnvelope("s", "note", """{"v":"forged"}""", 10L, originDeviceId = "zzz")
+        val brandNew =
+            SyncEntityEnvelope("n", "note", """{"v":"new"}""", 20L, originDeviceId = "spoofed")
+
+        val defaults =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf("s" to localHonest),
+                incoming = listOf(forged, brandNew),
+                deviceId = "dev-a",
+                sinceCursorMs = 0L,
+            )
+        assertEquals(localHonest, defaults.merged.getValue("s"))
+        assertEquals("dev-a", defaults.merged.getValue("n").originDeviceId)
+        // Stamped records never echo back to the device that sent them.
+        assertEquals(listOf(localHonest), defaults.outgoing)
+        assertEquals("spoofed", brandNew.originDeviceId)
+
+        val trustedRelay =
+            BidirectionalLwwSyncEngine.merge(
+                local = mapOf("s" to localHonest),
+                incoming = listOf(forged, brandNew),
+                deviceId = "dev-a",
+                sinceCursorMs = 0L,
+                stampOriginDeviceId = false,
+            )
+        assertEquals("""{"v":"forged"}""", trustedRelay.merged.getValue("s").payloadJson)
+        assertEquals("spoofed", trustedRelay.merged.getValue("n").originDeviceId)
+    }
+
+    @Test
     fun mergeHandlesTimestampAdditionOverflowAndInvalidRecordsWithoutClamping() {
         val invalid =
             SyncEntityEnvelope(

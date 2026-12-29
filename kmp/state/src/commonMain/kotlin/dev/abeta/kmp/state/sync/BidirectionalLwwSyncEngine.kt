@@ -117,7 +117,7 @@ object BidirectionalLwwSyncEngine {
             allowedEntityTypes = allowedEntityTypes,
             nowEpochMs = SystemClock().nowEpochMillis(),
             maxClockSkewMs = DEFAULT_MAX_CLOCK_SKEW_MS,
-            stampOriginDeviceId = false,
+            stampOriginDeviceId = true,
         )
 
     /**
@@ -135,10 +135,11 @@ object BidirectionalLwwSyncEngine {
      * conflict resolution so a peer with a far-future clock cannot win conflicts or poison
      * [BidirectionalLwwMergeResult.nextCursorMs]. Pass `maxClockSkewMs <= 0L` to disable clamping.
      *
-     * When [stampOriginDeviceId] is `true` and [deviceId] is non-blank, valid incoming envelopes
-     * have their [SyncEntityEnvelope.originDeviceId] stamped to [deviceId] prior to conflict
-     * resolution so peers cannot spoof another device identity to win ties or bypass echo
-     * suppression.
+     * When [stampOriginDeviceId] is `true` (the default, matching `go-libs` `deltasync`) and [deviceId]
+     * is non-blank, valid incoming envelopes have their [SyncEntityEnvelope.originDeviceId] stamped to
+     * [deviceId] prior to conflict resolution so peers cannot spoof another device identity to win ties
+     * or bypass echo suppression. Pass `false` only when relaying records from a trusted peer that
+     * already set [SyncEntityEnvelope.originDeviceId].
      */
     @Suppress("LongParameterList")
     fun merge(
@@ -149,7 +150,7 @@ object BidirectionalLwwSyncEngine {
         allowedEntityTypes: Set<String> = emptySet(),
         nowEpochMs: Long = SystemClock().nowEpochMillis(),
         maxClockSkewMs: Long = DEFAULT_MAX_CLOCK_SKEW_MS,
-        stampOriginDeviceId: Boolean = false,
+        stampOriginDeviceId: Boolean = true,
     ): BidirectionalLwwMergeResult {
         val merged = LinkedHashMap<String, SyncEntityEnvelope>(local)
         val counters = MutableMergeCounters()
