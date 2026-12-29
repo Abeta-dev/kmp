@@ -10,11 +10,13 @@ import dev.abeta.kmp.contracts.ComposedBlockSnippetData
 import dev.abeta.kmp.contracts.ComposedNode
 import dev.abeta.kmp.contracts.FeedbackEffect
 import dev.abeta.kmp.contracts.FormSnippetData
+import dev.abeta.kmp.contracts.KeyboardKind
 import dev.abeta.kmp.contracts.PageResponse
 import dev.abeta.kmp.contracts.ProductCardSnippetData
 import dev.abeta.kmp.contracts.SduiJson
 import dev.abeta.kmp.contracts.SnippetEnvelope
 import dev.abeta.kmp.contracts.SnippetTypes
+import dev.abeta.kmp.contracts.TextFieldAtom
 import dev.abeta.kmp.core.error.AppError
 import dev.abeta.kmp.core.error.NetworkError
 import dev.abeta.kmp.core.error.OfflineError
@@ -28,6 +30,46 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 internal object LayoutFormSeeder {
+    /**
+     * Returns the field ids whose values must never be persisted: text fields flagged
+     * [TextFieldAtom.sensitive] or using [KeyboardKind.PASSWORD], and every OTP/PIN input.
+     */
+    fun collectSensitiveFieldIds(snippets: List<SnippetEnvelope>): Set<String> {
+        if (snippets.isEmpty()) return emptySet()
+        val ids = linkedSetOf<String>()
+        for (snippet in collectAllEnvelopes(snippets, SduiJson)) {
+            when (snippet.snippetType) {
+                SnippetTypes.FORM -> {
+                    runCatching {
+                        SduiJson.decodeFromJsonElement(FormSnippetData.serializer(), snippet.data)
+                    }.getOrNull()?.fields?.forEach { field ->
+                        if (field.isSensitive()) ids += field.fieldId
+                    }
+                }
+
+                SnippetTypes.COMPOSED_BLOCK -> {
+                    runCatching {
+                        SduiJson.decodeFromJsonElement(ComposedBlockSnippetData.serializer(), snippet.data)
+                    }.getOrNull()?.let { block -> collectSensitiveComposedIds(block.root, 0, ids) }
+                }
+            }
+        }
+        return ids
+    }
+
+    private fun collectSensitiveComposedIds(
+        node: ComposedNode,
+        depth: Int,
+        ids: MutableSet<String>,
+    ) {
+        if (!canRenderComposedDepth(depth)) return
+        node.textField?.takeIf { it.isSensitive() }?.let { ids += it.fieldId }
+        node.otpInput?.let { ids += it.fieldId }
+        node.children.forEach { child -> collectSensitiveComposedIds(child, depth + 1, ids) }
+    }
+
+    private fun TextFieldAtom.isSensitive(): Boolean = sensitive || keyboardType == KeyboardKind.PASSWORD
+
     fun extractInitialFormValues(
         page: PageResponse,
         sessionStore: SessionStore,

@@ -14,6 +14,7 @@ import dev.abeta.kmp.analytics.LoggerAnalyticsTracker
 import dev.abeta.kmp.atoms.atoms.UiImageRenderer
 import dev.abeta.kmp.contracts.SduiJson
 import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
+import dev.abeta.kmp.core.coroutines.ioDispatcher
 import dev.abeta.kmp.core.identity.RandomUuidGenerator
 import dev.abeta.kmp.core.identity.UuidGenerator
 import dev.abeta.kmp.core.logging.AppLogger
@@ -57,6 +58,7 @@ import dev.abeta.kmp.network.client.HttpClientFactory
 import dev.abeta.kmp.network.client.HttpTransport
 import dev.abeta.kmp.network.client.KtorHttpTransport
 import dev.abeta.kmp.network.config.NetworkConfig
+import dev.abeta.kmp.network.ports.AuthTokenProvider
 import dev.abeta.kmp.network.ports.CsrfTokenProvider
 import dev.abeta.kmp.network.sse.KtorSseTransport
 import dev.abeta.kmp.network.sse.SseTransport
@@ -81,6 +83,9 @@ import org.koin.dsl.onClose
 /**
  * Creates a self-contained Koin [Module] wiring Layer 0–3 SDUI components cleanly via
  * constructor injection without global singletons.
+ *
+ * [authTokenProvider] attaches bearer tokens (with single-flight 401 refresh) and [defaultHeaders]
+ * attaches static headers to same-origin BFF requests; [certificatePins] enables SPKI pinning.
  */
 @Suppress("LongParameterList")
 fun createSduiKoinModule(
@@ -106,6 +111,8 @@ fun createSduiKoinModule(
     manifestPath: String? = null,
     useDiskCacheStore: Boolean = true,
     customSlotRegistry: CustomSlotRegistry = CustomSlotRegistry.Empty,
+    authTokenProvider: AuthTokenProvider? = null,
+    defaultHeaders: Map<String, String> = emptyMap(),
 ): Module =
     module {
         registerFoundationBindings(
@@ -130,6 +137,8 @@ fun createSduiKoinModule(
             csrfTokenProvider = csrfTokenProvider,
             appVersion = appVersion,
             manifestPath = manifestPath,
+            authTokenProvider = authTokenProvider,
+            defaultHeaders = defaultHeaders,
         )
         registerOrchestrationBindings(
             navigationListener = navigationListener,
@@ -190,7 +199,16 @@ private fun Module.registerFoundationBindings(
                 createPersistentKeyValueStore()
             }
     }
-    single<SessionStore> { PersistentSessionStore(backingStore = get()) }
+    single<SessionStore> {
+        // Coalesce per-keystroke session writes off the caller's thread; sensitive form fields are
+        // registered as transient by LayoutController and never reach disk.
+        PersistentSessionStore(
+            backingStore = get(),
+            writeScope = CoroutineScope(get<CoroutineScope>().coroutineContext + ioDispatcher),
+        )
+    } onClose {
+        (it as? PersistentSessionStore)?.flush()
+    }
     single<PreferenceStore> { DefaultPreferenceStore(store = get()) }
     single<FeatureFlagProvider> { PersistentFeatureFlagStore(backingStore = get()) }
     single { OfflineMutationQueue(backingStore = get(), clock = get(), uuidGenerator = get()) }
@@ -235,6 +253,8 @@ private fun Module.registerNetworkAndRepositoryBindings(
     csrfTokenProvider: CsrfTokenProvider?,
     appVersion: String?,
     manifestPath: String?,
+    authTokenProvider: AuthTokenProvider?,
+    defaultHeaders: Map<String, String>,
 ) {
     single<HttpClient> {
         HttpClientFactory.create(
@@ -243,7 +263,9 @@ private fun Module.registerNetworkAndRepositoryBindings(
                     baseUrl = baseUrl,
                     isDebug = isDebug,
                     certificatePins = certificatePins,
+                    defaultHeaders = defaultHeaders,
                 ),
+            authTokenProvider = authTokenProvider,
             json = SduiJson,
             engine = httpEngine,
         )
