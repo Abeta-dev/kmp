@@ -8,9 +8,11 @@ import java.util.concurrent.atomic.AtomicReference
  * Thread-safe application [Context] holder used by Android/Wear OS platform actuals across
  * Abeta KMP Kit (`core`, `state`, and `database`).
  *
- * Host applications should call [initialize] once in `Application.onCreate()` (or early in their
- * startup initializer). When running in JVM host unit tests without an Android `Context`,
- * [applicationContextOrNull] returns `null` so platform actuals degrade gracefully.
+ * Host applications must call [initialize] once in `Application.onCreate()` (or early in their
+ * startup initializer). On a device, `createSecureKeyValueStore` throws if this has not happened,
+ * rather than storing secrets without the Android KeyStore. When running in plain-JVM host unit tests
+ * without an Android `Context`, [applicationContextOrNull] returns `null` and the other platform
+ * actuals degrade to test doubles.
  */
 object AbetaAndroidContext {
     private val contextRef = AtomicReference<Context?>(null)

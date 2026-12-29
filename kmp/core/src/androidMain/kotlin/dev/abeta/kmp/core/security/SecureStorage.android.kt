@@ -128,14 +128,35 @@ internal fun sanitizeAndroidSecureServiceName(raw: String): String {
 
 /**
  * Creates an Android [SecureKeyValueStore] backed by Android KeyStore AES-256-GCM and
- * `SharedPreferences` when [AbetaAndroidContext] is initialized, degrading to a restricted
- * AES-256-GCM file-backed store in JVM host unit tests without an Android `Context`.
+ * `SharedPreferences`.
+ *
+ * On a real Android runtime this requires [AbetaAndroidContext.initialize] to have run (typically in
+ * `Application.onCreate()`); otherwise it throws [IllegalStateException] instead of silently degrading
+ * to a software-key file store whose key would sit beside the data. Only plain-JVM Android host unit
+ * tests (no Android runtime, no `Context`) get the restricted AES-256-GCM file-backed test fallback.
+ *
+ * @throws IllegalStateException on an Android device or emulator when [AbetaAndroidContext] is not initialized.
  */
 actual fun createSecureKeyValueStore(serviceName: String): SecureKeyValueStore {
     val context = AbetaAndroidContext.applicationContextOrNull()
-    return if (context != null) {
-        AndroidKeyStoreSecureStore(context = context, serviceName = serviceName)
-    } else {
-        AndroidFileFallbackSecureStore(serviceName = serviceName)
+    if (context != null) {
+        return AndroidKeyStoreSecureStore(context = context, serviceName = serviceName)
     }
+    check(!isAndroidRuntime()) {
+        "createSecureKeyValueStore(\"$serviceName\") was called before AbetaAndroidContext.initialize(context). " +
+            "Call AbetaAndroidContext.initialize(applicationContext) in Application.onCreate() so secrets are " +
+            "sealed by the Android KeyStore; Abeta KMP no longer falls back to a software-key file store on devices."
+    }
+    return AndroidFileFallbackSecureStore(serviceName = serviceName)
 }
+
+/**
+ * `true` on ART/Dalvik (devices and emulators, which report `java.vm.name = "Dalvik"`); `false` on a
+ * plain JVM such as Android host unit tests, where `android.*` classes are stubs and no KeyStore exists.
+ */
+internal fun isAndroidRuntime(
+    vmName: String? = System.getProperty("java.vm.name"),
+    vendor: String? = System.getProperty("java.vendor"),
+): Boolean =
+    vmName.orEmpty().contains("Dalvik", ignoreCase = true) ||
+        vendor.orEmpty().contains("Android", ignoreCase = true)
