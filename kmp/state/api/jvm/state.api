@@ -269,6 +269,7 @@ public final class dev/abeta/kmp/state/session/InMemorySessionStore : dev/abeta/
 	public fun clear ()V
 	public fun get (Ljava/lang/String;)Lkotlinx/serialization/json/JsonElement;
 	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun markTransient (Ljava/util/Collection;)V
 	public fun put (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;)V
 	public fun putAll (Ljava/util/Map;)V
 	public fun remove (Ljava/util/Collection;)V
@@ -361,6 +362,10 @@ public abstract interface class dev/abeta/kmp/state/session/SessionStore {
 	public abstract fun put (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;)V
 	public abstract fun putAll (Ljava/util/Map;)V
 	public abstract fun remove (Ljava/util/Collection;)V
+}
+
+public final class dev/abeta/kmp/state/session/SessionStore$DefaultImpls {
+	public static fun markTransient (Ldev/abeta/kmp/state/session/SessionStore;Ljava/util/Collection;)V
 }
 
 public final class dev/abeta/kmp/state/storage/DataStoreKeyValueStore : dev/abeta/kmp/core/storage/ObservableKeyValueStore {
