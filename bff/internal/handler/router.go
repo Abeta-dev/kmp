@@ -55,6 +55,9 @@ type RouterConfig struct {
 	EnableRateLimit   bool
 	RequireAuth       bool
 	JWTSecret         string
+	// JWTIssuer / JWTAudience, when non-empty, are required to match the token's `iss` / `aud`.
+	JWTIssuer   string
+	JWTAudience string
 }
 
 // NewRouter builds a Gin Engine configured with go-libs/ginmw and pkg/sdui/server middlewares.
@@ -159,7 +162,10 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 		v1.Use(globalRateLimitMiddleware(cfg.TrustedProxies))
 	}
 	if cfg.RequireAuth {
-		v1.Use(server.JWTAuthMiddleware([]byte(cfg.JWTSecret)))
+		v1.Use(server.JWTAuthMiddlewareWithOptions([]byte(cfg.JWTSecret), server.JWTOptions{
+			Issuer:   cfg.JWTIssuer,
+			Audience: cfg.JWTAudience,
+		}))
 	}
 	{
 		v1.GET("/manifest", withETag(h.getScreenManifest)...)

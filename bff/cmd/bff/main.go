@@ -51,6 +51,8 @@ type appConfig struct {
 	RateLimitEnabled   bool
 	RequireAuth        bool
 	JWTSecret          string
+	JWTIssuer          string
+	JWTAudience        string
 }
 
 func splitCSV(raw string) []string {
@@ -95,6 +97,8 @@ func loadConfig() appConfig {
 		RateLimitEnabled:   env.Bool("RATE_LIMIT_ENABLED", false),
 		RequireAuth:        env.Bool("AUTH_REQUIRED", false),
 		JWTSecret:          env.String("JWT_SECRET", ""),
+		JWTIssuer:          env.String("JWT_ISSUER", ""),
+		JWTAudience:        env.String("JWT_AUDIENCE", ""),
 	}
 }
 
@@ -119,6 +123,21 @@ func validateConfig(cfg appConfig) error {
 	return nil
 }
 
+// logInsecureDefaults warns loudly when the BFF serves /api/v1 without authentication or rate
+// limiting (both are opt-in via AUTH_REQUIRED / RATE_LIMIT_ENABLED for local development).
+func logInsecureDefaults(cfg appConfig, log *slog.Logger) {
+	if !cfg.RequireAuth {
+		log.Warn("AUTH_REQUIRED is false: /api/v1 screens, actions, orders and payments are served WITHOUT authentication; " +
+			"set AUTH_REQUIRED=true with JWT_SECRET (and JWT_ISSUER / JWT_AUDIENCE) before exposing this BFF")
+	} else if strings.TrimSpace(cfg.JWTIssuer) == "" || strings.TrimSpace(cfg.JWTAudience) == "" {
+		log.Warn("JWT_ISSUER and/or JWT_AUDIENCE are not set: tokens are checked for signature and exp only; " +
+			"configure both so tokens minted for other services are rejected")
+	}
+	if !cfg.RateLimitEnabled {
+		log.Warn("RATE_LIMIT_ENABLED is false: /api/v1 has no request rate limiting; enable it for internet-facing deployments")
+	}
+}
+
 func resolveReadHeaderTimeout(readTimeout time.Duration) time.Duration {
 	if readTimeout > 0 && readTimeout < defaultReadHeaderTimeout {
 		return readTimeout
@@ -137,6 +156,7 @@ func buildServerWithContext(shutdownCtx context.Context, cfg appConfig, log *slo
 	}
 	gin.SetMode(mode)
 
+	logInsecureDefaults(cfg, log)
 	if cfg.RequireAuth && slices.Contains(cfg.AllowedOrigins, "*") {
 		log.Warn("CORS_ALLOWED_ORIGINS includes wildcard '*' while AUTH_REQUIRED=true; configure explicit origins in production")
 	}
@@ -163,6 +183,8 @@ func buildServerWithContext(shutdownCtx context.Context, cfg appConfig, log *slo
 		EnableRateLimit:   cfg.RateLimitEnabled,
 		RequireAuth:       cfg.RequireAuth,
 		JWTSecret:         cfg.JWTSecret,
+		JWTIssuer:         cfg.JWTIssuer,
+		JWTAudience:       cfg.JWTAudience,
 	})
 
 	protocols := new(http.Protocols)
@@ -208,6 +230,8 @@ func run() error {
 			slog.Bool("etag", cfg.ETagEnabled),
 			slog.Bool("rate_limit", cfg.RateLimitEnabled),
 			slog.Bool("auth_required", cfg.RequireAuth),
+			slog.Bool("jwt_issuer_checked", cfg.RequireAuth && strings.TrimSpace(cfg.JWTIssuer) != ""),
+			slog.Bool("jwt_audience_checked", cfg.RequireAuth && strings.TrimSpace(cfg.JWTAudience) != ""),
 		)
 		var err error
 		if cfg.TLSCertFile != "" {

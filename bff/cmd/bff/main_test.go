@@ -331,3 +331,41 @@ func TestRun_TLS_HTTP2_AndGracefulShutdown(t *testing.T) {
 		t.Fatal("timed out waiting for TLS graceful shutdown")
 	}
 }
+
+func TestLogInsecureDefaultsWarnsLoudly(t *testing.T) {
+	var buf strings.Builder
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+
+	logInsecureDefaults(appConfig{}, log)
+	out := buf.String()
+	if !strings.Contains(out, "AUTH_REQUIRED is false") || !strings.Contains(out, "RATE_LIMIT_ENABLED is false") {
+		t.Fatalf("expected auth and rate-limit warnings, got %q", out)
+	}
+
+	buf.Reset()
+	logInsecureDefaults(appConfig{RequireAuth: true, RateLimitEnabled: true, JWTSecret: strings.Repeat("s", 32)}, log)
+	if out := buf.String(); !strings.Contains(out, "JWT_ISSUER") {
+		t.Fatalf("expected issuer/audience warning when auth is on without iss/aud, got %q", out)
+	}
+
+	buf.Reset()
+	logInsecureDefaults(appConfig{
+		RequireAuth:      true,
+		RateLimitEnabled: true,
+		JWTSecret:        strings.Repeat("s", 32),
+		JWTIssuer:        "https://auth.abeta.dev",
+		JWTAudience:      "abeta-sdui-bff",
+	}, log)
+	if out := buf.String(); out != "" {
+		t.Fatalf("expected no warnings for a hardened config, got %q", out)
+	}
+}
+
+func TestLoadConfigReadsJWTIssuerAndAudience(t *testing.T) {
+	t.Setenv("JWT_ISSUER", "https://auth.abeta.dev")
+	t.Setenv("JWT_AUDIENCE", "abeta-sdui-bff")
+	cfg := loadConfig()
+	if cfg.JWTIssuer != "https://auth.abeta.dev" || cfg.JWTAudience != "abeta-sdui-bff" {
+		t.Fatalf("unexpected issuer/audience: %q %q", cfg.JWTIssuer, cfg.JWTAudience)
+	}
+}
