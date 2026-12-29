@@ -137,12 +137,18 @@ internal fun sanitizeAndroidSecureServiceName(raw: String): String {
  *
  * @throws IllegalStateException on an Android device or emulator when [AbetaAndroidContext] is not initialized.
  */
-actual fun createSecureKeyValueStore(serviceName: String): SecureKeyValueStore {
+actual fun createSecureKeyValueStore(serviceName: String): SecureKeyValueStore =
+    createSecureKeyValueStore(serviceName = serviceName, androidRuntime = isAndroidRuntime())
+
+internal fun createSecureKeyValueStore(
+    serviceName: String,
+    androidRuntime: Boolean,
+): SecureKeyValueStore {
     val context = AbetaAndroidContext.applicationContextOrNull()
     if (context != null) {
         return AndroidKeyStoreSecureStore(context = context, serviceName = serviceName)
     }
-    check(!isAndroidRuntime()) {
+    check(!androidRuntime) {
         "createSecureKeyValueStore(\"$serviceName\") was called before AbetaAndroidContext.initialize(context). " +
             "Call AbetaAndroidContext.initialize(applicationContext) in Application.onCreate() so secrets are " +
             "sealed by the Android KeyStore; Abeta KMP no longer falls back to a software-key file store on devices."

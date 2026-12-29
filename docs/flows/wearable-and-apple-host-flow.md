@@ -74,7 +74,7 @@ sequenceDiagram
 ## Host-by-Host Wiring Details
 
 ### 1. Apple iOS & iPadOS (`AbetaSduiKit.xcframework` + `AbetaSduiSwiftUI`)
-- **XCFramework**: `kmp/sdui-layout/build.gradle.kts` assembles static `AbetaSduiKit.xcframework` for `iosArm64` and `iosSimulatorArm64`.
+- **XCFramework**: `kmp/sdui-layout/build.gradle.kts` assembles `AbetaSduiKit.xcframework` for `iosArm64` and `iosSimulatorArm64`.
 - **Kotlin Entrypoint**: `kmp/sdui-layout/src/iosMain/.../SduiViewController.kt` exposes both `createSduiViewControllerHandle(bffBaseUrl:initialScreenId:initialDarkTheme:offlinePreview:accessTokenProvider:refreshTokenProvider:extraHeaders:certificatePins:)` (a blank `bffBaseUrl` throws unless `offlinePreview = true`; token closures, static headers, and SPKI pins configure the BFF HTTP client; returning `SduiViewControllerHandle` with `viewController`, `navigate(screenId)`, and `handleDeepLink(url)` for in-place updates without Skiko Metal teardown) and legacy `createSduiViewController(...)` overloads, backed by `ComposeUIViewController { SduiHostedRoot(...) }`.
 - **SwiftUI Wrapper**: `kmp/platforms/apple/Sources/AbetaSduiSwiftUI/AbetaSduiSwiftUI.swift` (published in SwiftPM `Abeta-dev/kmp-spm`) exports:
   - `AbetaIosSduiScreenView` (`UIViewControllerRepresentable` with coordinator-retained `SduiViewControllerHandle`) calling `SduiViewControllerKt.createSduiViewControllerHandle(...)` with `bffBaseUrl`, `offlinePreview`, `accessTokenProvider`/`refreshTokenProvider`, `extraHeaders`, and `certificatePins`, and updating screens/deep links in place.

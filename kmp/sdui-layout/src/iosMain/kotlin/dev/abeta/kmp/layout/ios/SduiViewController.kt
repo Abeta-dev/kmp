@@ -3,15 +3,18 @@
 package dev.abeta.kmp.layout.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
+import dev.abeta.kmp.core.coroutines.ioDispatcher
 import dev.abeta.kmp.core.logging.AppLogger
 import dev.abeta.kmp.core.logging.KermitAppLogger
 import dev.abeta.kmp.layout.ui.HostedNetworkOptions
 import dev.abeta.kmp.layout.ui.SduiHandleHostedRoot
 import dev.abeta.kmp.layout.ui.SduiHostedRoot
+import dev.abeta.kmp.layout.ui.resolveHostedBaseUrl
 import dev.abeta.kmp.network.ports.AuthTokenProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import platform.UIKit.UIViewController
 
 /**
@@ -43,9 +46,12 @@ private class ClosureAuthTokenProvider(
     private val accessTokenSource: () -> String?,
     private val refreshTokenSource: (() -> String?)?,
 ) : AuthTokenProvider {
-    override suspend fun accessToken(): String? = accessTokenSource()
+    override suspend fun accessToken(): String? = withContext(ioDispatcher) { accessTokenSource() }
 
-    override suspend fun refreshToken(): String? = refreshTokenSource?.invoke()
+    override suspend fun refreshToken(): String? {
+        val refresh = refreshTokenSource ?: return null
+        return withContext(ioDispatcher) { refresh() }
+    }
 }
 
 private fun hostedNetworkOptions(
@@ -70,8 +76,7 @@ private fun hostedNetworkOptions(
  * [extraHeaders] adds static same-origin headers, and [certificatePins] maps hostnames to
  * `sha256/...` SPKI pins enforced by the Darwin `NSURLSession` engine.
  *
- * @throws IllegalArgumentException when the view is composed with a blank [bffBaseUrl] and
- * [offlinePreview] is `false`.
+ * @throws IllegalArgumentException when [bffBaseUrl] is blank and [offlinePreview] is `false`.
  */
 @Suppress("LongParameterList")
 fun createSduiViewControllerHandle(
@@ -84,6 +89,7 @@ fun createSduiViewControllerHandle(
     extraHeaders: Map<String, String> = emptyMap(),
     certificatePins: Map<String, List<String>> = emptyMap(),
 ): SduiViewControllerHandle {
+    val resolvedBaseUrl = resolveHostedBaseUrl(bffBaseUrl, offlinePreview)
     val sanitizedInitial = initialScreenId.trim().ifEmpty { "home" }
     val screenFlow = MutableStateFlow(sanitizedInitial)
     val deepLinkFlow = MutableStateFlow<Pair<Long, String>?>(null)
@@ -98,7 +104,7 @@ fun createSduiViewControllerHandle(
             SduiHandleHostedRoot(
                 screenFlow = screenFlow,
                 deepLinkFlow = deepLinkFlow,
-                bffBaseUrl = bffBaseUrl,
+                bffBaseUrl = resolvedBaseUrl,
                 logger = logger,
                 platformLabel = "iOS",
                 initialDarkTheme = initialDarkTheme,
@@ -155,19 +161,25 @@ fun createSduiViewController(
  * Creates a self-contained iOS / iPadOS [UIViewController] hosting [dev.abeta.kmp.layout.ui.SduiScreen]
  * themed with [dev.abeta.kmp.tokens.DesignTheme] and wired via an isolated Koin application.
  *
- * [bffBaseUrl] must be non-blank; use [createSduiViewControllerHandle] with `offlinePreview = true`
- * (or auth headers / pins) for previews and authenticated BFFs.
+ * [bffBaseUrl] must be non-blank unless [offlinePreview] is `true`; prefer [createSduiViewControllerHandle]
+ * for in-place navigation, auth headers, and SPKI certificate pinning.
+ *
+ * @throws IllegalArgumentException when [bffBaseUrl] is blank and [offlinePreview] is `false`.
  */
 fun createSduiViewController(
     screenId: String = "home",
-    bffBaseUrl: String? = null,
+    bffBaseUrl: String?,
     logger: AppLogger = KermitAppLogger(),
-): UIViewController =
-    ComposeUIViewController {
+    offlinePreview: Boolean = false,
+): UIViewController {
+    val resolvedBaseUrl = resolveHostedBaseUrl(bffBaseUrl, offlinePreview)
+    return ComposeUIViewController {
         SduiHostedRoot(
             screenId = screenId,
-            bffBaseUrl = bffBaseUrl,
+            bffBaseUrl = resolvedBaseUrl,
             logger = logger,
             platformLabel = "iOS",
+            offlinePreview = offlinePreview,
         )
     }
+}

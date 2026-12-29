@@ -11,7 +11,7 @@
 ```mermaid
 flowchart TB
     subgraph L3["Layer 3 — Orchestration, Wearable & Application"]
-        storybook["storybook\n(20 Stories incl. 8 UI Atom Stories / 34 Atoms, All 23 Snippets & Live 7-in-1 Super-App Demos: Desktop, WasmJS, macOS Cocoa & AbetaStorybookKit)"]
+        storybook["storybook\n(20 Stories incl. 8 UI Atom Stories / 37 Atoms, All 23 Snippets & Live 7-in-1 Super-App Demos: Desktop, WasmJS, macOS Cocoa & AbetaStorybookKit)"]
         sampleApp["sample-app\n(Compose Desktop, 7-in-1 Super-App Showcase + Core Screens & --headless / --verticals / --bff-url)"]
         layout["sdui-layout\n(LayoutController + SSE deltas, PlatformBridgeBundle, AdaptiveScreenContainers, 23 Snippets incl. ComposedBlock 36 NodeKinds, custom_slot & graph_canvas, Koin, Android BitmapFactory, AbetaSduiKit, macOS Cocoa)"]
         watchCompanion["watch-companion\n(Headless WatchCompanionController, WatchScreenMapper, Android/Wear .aar & AbetaWatchKit)"]
@@ -23,7 +23,7 @@ flowchart TB
     end
 
     subgraph L1["Layer 1 — Pure Design System & Wire Contracts"]
-        uiAtoms["ui-atoms\n(34 Stateless Compose Atoms incl. UiMediaPager, ISO 18004 UiQrCode, UiUndoToast, UiInlineExpandableCard & UiStreamingText, MotionModifier + 7 MotionLoopEffects, pressBounce, shakeOnError, UiHapticFeedback, UiCelebrationOverlay)"]
+        uiAtoms["ui-atoms\n(37 Stateless Compose Atoms incl. UiMediaPager, ISO 18004 UiQrCode, UiUndoToast, UiInlineExpandableCard & UiStreamingText, MotionModifier + 7 MotionLoopEffects, pressBounce, shakeOnError, UiHapticFeedback, UiCelebrationOverlay)"]
         sduiContracts["sdui-contracts\n(Pure @Serializable SDUI v1 DTOs: 29 Wire Atoms, 23 Snippets incl. ComposedBlock 36 NodeKinds, custom_slot & graph_canvas, 6 SnippetDeltaOps, MotionSpec, AdaptiveContracts, OsPermissionKind, SduiJson)"]
         designTokens["design-tokens\n(All Design Tokens, ResponsiveTokens & DesignTheme)"]
     end

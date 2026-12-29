@@ -3,6 +3,8 @@ package dev.abeta.kmp.state.session
 import dev.abeta.kmp.core.storage.InMemoryKeyValueStore
 import dev.abeta.kmp.core.storage.KeyValueStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -20,11 +22,15 @@ private class CountingKeyValueStore(
 ) : KeyValueStore by delegate {
     var writes: Int = 0
         private set
+    var failWrites: Boolean = false
 
     override fun putString(
         key: String,
         value: String,
     ) {
+        if (failWrites) {
+            throw IllegalStateException("simulated disk write failure")
+        }
         writes++
         delegate.putString(key, value)
     }
@@ -66,9 +72,41 @@ class PersistentSessionStoreTransientTest {
         val upgraded = PersistentSessionStore(backingStore = backing)
         upgraded.markTransient(setOf("otp"))
 
+        assertNull(upgraded.get("otp"), "legacy disk-hydrated transient key must be evicted from memory")
+        assertEquals("Pune", (upgraded.get("city") as JsonPrimitive).content)
         val raw = backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty()
         assertFalse(raw.contains("123456"))
         assertTrue(raw.contains("Pune"))
+    }
+
+    @Test
+    fun markTransientKeepsInProcessWrittenValueWhileEvictingDiskHydratedSecret() {
+        val backing = InMemoryKeyValueStore()
+        PersistentSessionStore(backingStore = backing).apply {
+            put("password", JsonPrimitive("legacy-disk-pass"))
+            put("otp", JsonPrimitive("legacy-disk-otp"))
+            put("city", JsonPrimitive("Pune"))
+        }
+
+        val upgraded = PersistentSessionStore(backingStore = backing)
+        upgraded.put("otp", JsonPrimitive("fresh-in-process-otp"))
+        upgraded.markTransient(setOf("password", "otp"))
+
+        assertNull(upgraded.get("password"))
+        assertEquals("fresh-in-process-otp", (upgraded.get("otp") as JsonPrimitive).content)
+        val raw = backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty()
+        assertFalse(raw.contains("legacy-disk-pass"))
+        assertFalse(raw.contains("fresh-in-process-otp"))
+        assertTrue(raw.contains("Pune"))
+    }
+
+    @Test
+    fun emptyStoreWithTransientKeysDoesNotWriteEmptyObjectOnInit() {
+        val backing = CountingKeyValueStore()
+        PersistentSessionStore(backingStore = backing, transientKeys = setOf("password", "otp"))
+
+        assertEquals(0, backing.writes)
+        assertNull(backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
     }
 
     @Test
@@ -126,5 +164,59 @@ class PersistentSessionStoreTransientTest {
             writeScope.advanceTimeBy(PersistentSessionStore.DEFAULT_WRITE_DEBOUNCE_MILLIS + 1L)
             writeScope.runCurrent()
             assertEquals(1, backing.writes)
+        }
+
+    @Test
+    fun clearCancelsPendingDebounceAndCleanFlushDoesNotWriteEmptyObject() =
+        runTest {
+            val backing = CountingKeyValueStore()
+            val writeScope = TestScope(StandardTestDispatcher(testScheduler))
+            val store = PersistentSessionStore(backingStore = backing, writeScope = writeScope)
+
+            // Flushing a clean store performs zero disk I/O.
+            store.flush()
+            assertEquals(0, backing.writes)
+            assertNull(backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
+
+            store.put("step", JsonPrimitive(1))
+            store.clear()
+
+            writeScope.advanceTimeBy(PersistentSessionStore.DEFAULT_WRITE_DEBOUNCE_MILLIS + 10L)
+            writeScope.runCurrent()
+            assertEquals(0, backing.writes)
+            assertNull(backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
+
+            // Flushing after clear must not resurrect "{}" on disk.
+            store.flush()
+            assertEquals(0, backing.writes)
+            assertNull(backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
+        }
+
+    @Test
+    fun debouncedWriteFailureDoesNotCrashScopeAndRetriesOnFlush() =
+        runTest {
+            val backing = CountingKeyValueStore().apply { failWrites = true }
+            val parentJob = Job()
+            val writeScope = TestScope(StandardTestDispatcher(testScheduler) + parentJob)
+            val store =
+                PersistentSessionStore(
+                    backingStore = backing,
+                    writeScope = writeScope,
+                    writeDebounceMillis = 100L,
+                )
+
+            store.put("draft", JsonPrimitive("hello"))
+            writeScope.advanceTimeBy(150L)
+            writeScope.runCurrent()
+
+            assertTrue(parentJob.isActive, "I/O error inside debounced write must not crash writeScope")
+            assertEquals(0, backing.writes)
+            assertNull(backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
+
+            backing.failWrites = false
+            store.flush()
+            assertEquals(1, backing.writes)
+            assertTrue(backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty().contains("hello"))
+            parentJob.cancel()
         }
 }

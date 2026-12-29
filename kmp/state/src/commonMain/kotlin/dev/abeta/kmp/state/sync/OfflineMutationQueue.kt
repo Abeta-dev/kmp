@@ -58,6 +58,8 @@ data class FlushReport(
     val droppedDeadLetters: Int,
 )
 
+private const val MAX_QUARANTINE_ENTRIES = 3
+
 /**
  * Local-first durable FIFO mutation queue backed by a [KeyValueStore] and bounded capacity.
  *
@@ -76,6 +78,7 @@ class OfflineMutationQueue(
     private val mutex = Mutex()
     private val flushMutex = Mutex()
     private val initialLoad = loadPersisted()
+    private var unquarantinedRaw: String? = initialLoad.unquarantinedRaw
     private val _queue = MutableStateFlow(initialLoad.mutations)
     private val _status =
         MutableStateFlow(
@@ -117,12 +120,25 @@ class OfflineMutationQueue(
         }
     }
 
-    /** Clears all pending mutations from memory and durable storage. */
+    /** Clears all pending mutations and any quarantined corrupt queue blobs from memory and durable storage. */
     suspend fun clear() {
         mutex.withLock {
+            val quarantinePrefix = "$storageKey$QUARANTINE_KEY_SUFFIX"
+            val currentQuarantinedKey = _status.value.quarantinedStorageKey
             withContext(ioDispatcher) {
                 backingStore.remove(storageKey)
+                val quarantineKeys =
+                    buildSet {
+                        if (currentQuarantinedKey != null && currentQuarantinedKey != storageKey) {
+                            add(currentQuarantinedKey)
+                        }
+                        runCatching { backingStore.keys() }
+                            .getOrDefault(emptySet())
+                            .filterTo(this) { it.startsWith(quarantinePrefix) }
+                    }
+                quarantineKeys.forEach { key -> runCatching { backingStore.remove(key) } }
             }
+            unquarantinedRaw = null
             _queue.value = emptyList()
             _status.value = OfflineQueueStatus(pendingCount = 0)
         }
@@ -278,7 +294,7 @@ class OfflineMutationQueue(
         lastFlushed: Long? = _status.value.lastFlushedEpochMillis,
         droppedIncrement: Int = 0,
     ) {
-        persistMutations(updated)
+        val promotedQuarantineKey = persistMutations(updated)
         _queue.value = updated
         _status.value =
             _status.value.copy(
@@ -286,23 +302,35 @@ class OfflineMutationQueue(
                 isFlushing = isFlushing,
                 lastFlushedEpochMillis = lastFlushed,
                 droppedDeadLetters = _status.value.droppedDeadLetters + droppedIncrement,
+                quarantinedStorageKey = promotedQuarantineKey ?: _status.value.quarantinedStorageKey,
             )
     }
 
-    private suspend fun persistMutations(updated: List<QueuedMutation>) {
+    private suspend fun persistMutations(updated: List<QueuedMutation>): String? =
         withContext(ioDispatcher) {
+            var promotedQuarantineKey: String? = null
+            val pendingRaw = unquarantinedRaw
+            if (pendingRaw != null) {
+                val retryKey = "$storageKey$QUARANTINE_KEY_SUFFIX${clock.nowEpochMillis()}"
+                backingStore.putString(retryKey, pendingRaw)
+                pruneQuarantineEntries(keepKey = retryKey)
+                unquarantinedRaw = null
+                promotedQuarantineKey = retryKey
+            }
             if (updated.isEmpty()) {
                 backingStore.remove(storageKey)
             } else {
                 backingStore.putString(storageKey, json.encodeToString(updated))
             }
+            promotedQuarantineKey
         }
-    }
 
     /**
      * Decodes the persisted queue, salvaging every element that still decodes. When the blob is not a
-     * JSON array or any element fails to decode, the raw blob is copied to a quarantine key first, so
-     * queued writes are never silently lost by the next persist.
+     * JSON array or any element fails to decode, the raw blob is copied to a quarantine key first and
+     * [storageKey] is rewritten with salvaged entries (or removed if empty) so subsequent restarts do not
+     * duplicate quarantine blobs. If quarantining fails, [storageKey] is left untouched and surfaced in
+     * status so later writes retry quarantining before modifying [storageKey].
      */
     @Suppress("ReturnCount")
     private fun loadPersisted(): InitialLoad {
@@ -315,14 +343,49 @@ class OfflineMutationQueue(
         if (elements != null && decoded != null && decoded.size == elements.size) {
             return InitialLoad(decoded)
         }
+        val salvaged = decoded.orEmpty()
         val quarantineKey = "$storageKey$QUARANTINE_KEY_SUFFIX${clock.nowEpochMillis()}"
         val quarantined = runCatching { backingStore.putString(quarantineKey, raw) }.isSuccess
-        return InitialLoad(mutations = decoded.orEmpty(), quarantinedKey = quarantineKey.takeIf { quarantined })
+        if (!quarantined) {
+            return InitialLoad(
+                mutations = salvaged,
+                quarantinedKey = storageKey,
+                unquarantinedRaw = raw,
+            )
+        }
+        pruneQuarantineEntries(keepKey = quarantineKey)
+        runCatching {
+            if (salvaged.isEmpty()) {
+                backingStore.remove(storageKey)
+            } else {
+                backingStore.putString(storageKey, json.encodeToString(salvaged))
+            }
+        }
+        return InitialLoad(mutations = salvaged, quarantinedKey = quarantineKey)
+    }
+
+    private fun pruneQuarantineEntries(keepKey: String) {
+        val prefix = "$storageKey$QUARANTINE_KEY_SUFFIX"
+        val corruptKeys =
+            runCatching { backingStore.keys() }
+                .getOrDefault(emptySet())
+                .filter { it.startsWith(prefix) }
+        if (corruptKeys.size <= MAX_QUARANTINE_ENTRIES) return
+        val sorted =
+            corruptKeys.sortedWith(
+                compareBy<String>({ it.removePrefix(prefix).toLongOrNull() ?: Long.MIN_VALUE }, { it }),
+            )
+        val excess = (corruptKeys.size - MAX_QUARANTINE_ENTRIES).coerceAtLeast(0)
+        sorted
+            .filterNot { it == keepKey }
+            .take(excess)
+            .forEach { oldKey -> runCatching { backingStore.remove(oldKey) } }
     }
 
     private class InitialLoad(
         val mutations: List<QueuedMutation>,
         val quarantinedKey: String? = null,
+        val unquarantinedRaw: String? = null,
     )
 
     companion object {

@@ -306,18 +306,16 @@ class LayoutController(
         return sensitiveFields.withoutSensitive(values)
     }
 
-    /**
-     * Restores persisted form field values into [SessionStore] and active UI state (or queues
-     * them for the next loaded page), supporting Android process-death recovery.
-     */
+    /** Restores persisted form values into [SessionStore] and UI state, queueing until discovery if not ready. */
     fun restoreFormValues(values: Map<String, String>) {
         if (values.isEmpty()) return
-        values.forEach { (fieldId, value) ->
-            sessionStore.put(fieldId, JsonPrimitive(value))
+        if (_uiState.value !is LayoutUiState.Ready) {
+            pendingRestoredFormValues.update { it + values }
+            return
         }
-        pendingRestoredFormValues.update { it + values }
-        updateReady { current ->
-            current.copy(formValues = current.formValues + values)
+        val safeValues = sensitiveFields.restoreIntoSession(values)
+        if (safeValues.isNotEmpty()) {
+            updateReady { it.copy(formValues = it.formValues + safeValues) }
         }
     }
 

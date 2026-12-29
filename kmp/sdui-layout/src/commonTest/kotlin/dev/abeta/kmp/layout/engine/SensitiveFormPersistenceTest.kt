@@ -8,6 +8,7 @@ import dev.abeta.kmp.analytics.RecordingAnalyticsTracker
 import dev.abeta.kmp.contracts.ComposedBlockSnippetData
 import dev.abeta.kmp.contracts.ComposedNode
 import dev.abeta.kmp.contracts.ComposedNodeKind
+import dev.abeta.kmp.contracts.CustomSlotSnippetData
 import dev.abeta.kmp.contracts.FormSnippetData
 import dev.abeta.kmp.contracts.KeyboardKind
 import dev.abeta.kmp.contracts.OtpInputAtom
@@ -85,8 +86,8 @@ class SensitiveFormPersistenceTest {
     private fun controller(
         scope: kotlinx.coroutines.CoroutineScope,
         sessionStore: PersistentSessionStore,
+        page: PageResponse = signInPage(),
     ): LayoutController {
-        val page = signInPage()
         val repository =
             ScreenRepository { id ->
                 if (id == page.pageId) {
@@ -165,5 +166,152 @@ class SensitiveFormPersistenceTest {
             assertEquals("ada@example.com", ready.formValues["email"])
             assertFalse("password" in ready.formValues)
             assertEquals(null, sessionStore.get("password"))
+        }
+
+    @Test
+    fun restoreFormValuesBeforeDiscoveryNeverWritesToDiskEvenIfLoadFails() =
+        runTest(StandardTestDispatcher()) {
+            val backing = InMemoryKeyValueStore()
+            val sessionStore = PersistentSessionStore(backingStore = backing)
+            val controller = controller(this, sessionStore)
+
+            controller.restoreFormValues(mapOf("email" to "ada@example.com", "password" to "legacy-saved-pass"))
+
+            // Nothing reaches sessionStore or disk before the page declares its sensitive fields.
+            assertEquals(null, sessionStore.get("password"))
+            assertEquals(null, backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
+
+            // Even if loadScreen fails, the queued sensitive value never leaks to disk.
+            controller.loadScreen("missing-screen").join()
+            advanceUntilIdle()
+            assertIs<LayoutUiState.Error>(controller.uiState.value)
+            assertEquals(null, backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY))
+
+            // Once the real page loads, safe entries persist and sensitive ones are dropped.
+            controller.loadScreen("sign-in").join()
+            advanceUntilIdle()
+            val ready = assertIs<LayoutUiState.Ready>(controller.uiState.value)
+            assertEquals("ada@example.com", ready.formValues["email"])
+            assertFalse("password" in ready.formValues)
+            val raw = backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty()
+            assertTrue(raw.contains("ada@example.com"))
+            assertFalse(raw.contains("legacy-saved-pass"))
+        }
+
+    @Test
+    fun restoreFormValuesWhileReadyFiltersSensitiveFields() =
+        runTest(StandardTestDispatcher()) {
+            val backing = InMemoryKeyValueStore()
+            val sessionStore = PersistentSessionStore(backingStore = backing)
+            val controller = controller(this, sessionStore)
+
+            controller.loadScreen("sign-in").join()
+            advanceUntilIdle()
+            assertIs<LayoutUiState.Ready>(controller.uiState.value)
+
+            controller.restoreFormValues(
+                mapOf(
+                    "email" to "grace@example.com",
+                    "password" to "ready-restore-secret",
+                    "otp_code" to "654321",
+                ),
+            )
+
+            val ready = assertIs<LayoutUiState.Ready>(controller.uiState.value)
+            assertEquals("grace@example.com", ready.formValues["email"])
+            assertFalse("password" in ready.formValues)
+            assertFalse("otp_code" in ready.formValues)
+            assertEquals(null, sessionStore.get("password"))
+            assertEquals(null, sessionStore.get("otp_code"))
+            val raw = backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty()
+            assertTrue(raw.contains("grace@example.com"))
+            assertFalse(raw.contains("ready-restore-secret"))
+            assertFalse(raw.contains("654321"))
+        }
+
+    @Test
+    fun customSlotFallbackSensitiveFieldsNeverPersist() =
+        runTest(StandardTestDispatcher()) {
+            val fallbackForm =
+                FormSnippetData(
+                    formId = "kyc_fallback",
+                    fields =
+                        listOf(
+                            TextFieldAtom(fieldId = "city", label = "City"),
+                            TextFieldAtom(fieldId = "ssn", label = "SSN", sensitive = true),
+                            TextFieldAtom(fieldId = "pin", label = "PIN", keyboardType = KeyboardKind.PASSWORD),
+                        ),
+                )
+            val customSlot =
+                CustomSlotSnippetData(
+                    slotId = "kyc_slot",
+                    slotType = "unregistered_kyc_widget",
+                    fallback =
+                        SnippetEnvelope(
+                            snippetId = "kyc_form",
+                            snippetType = SnippetTypes.FORM,
+                            data =
+                                SduiJson.encodeToJsonElement(FormSnippetData.serializer(), fallbackForm)
+                                    as JsonObject,
+                        ),
+                )
+            val page =
+                PageResponse(
+                    pageId = "kyc",
+                    title = "KYC",
+                    snippets =
+                        listOf(
+                            SnippetEnvelope(
+                                snippetId = "slot_1",
+                                snippetType = SnippetTypes.CUSTOM_SLOT,
+                                data =
+                                    SduiJson.encodeToJsonElement(CustomSlotSnippetData.serializer(), customSlot)
+                                        as JsonObject,
+                            ),
+                        ),
+                )
+            val backing = InMemoryKeyValueStore()
+            val sessionStore = PersistentSessionStore(backingStore = backing)
+            val controller = controller(this, sessionStore, page = page)
+
+            controller.loadScreen("kyc").join()
+            advanceUntilIdle()
+
+            controller.onFormFieldChanged("city", "Bengaluru")
+            controller.onFormFieldChanged("ssn", "123-45-6789")
+            controller.onFormFieldChanged("pin", "9876")
+
+            val raw = backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty()
+            assertTrue(raw.contains("Bengaluru"))
+            assertFalse(raw.contains("123-45-6789"))
+            assertFalse(raw.contains("9876"))
+
+            val snapshot = controller.currentFormValuesSnapshot()
+            assertEquals("Bengaluru", snapshot["city"])
+            assertFalse("ssn" in snapshot)
+            assertFalse("pin" in snapshot)
+        }
+
+    @Test
+    fun upgradeWithLegacyDiskHydratedPasswordDoesNotPrefillForm() =
+        runTest(StandardTestDispatcher()) {
+            val backing = InMemoryKeyValueStore()
+            PersistentSessionStore(backingStore = backing).apply {
+                put("email", JsonPrimitive("ada@example.com"))
+                put("password", JsonPrimitive("old-build-password"))
+            }
+
+            val upgradedStore = PersistentSessionStore(backingStore = backing)
+            val controller = controller(this, upgradedStore)
+            controller.loadScreen("sign-in").join()
+            advanceUntilIdle()
+
+            val ready = assertIs<LayoutUiState.Ready>(controller.uiState.value)
+            assertEquals("ada@example.com", ready.formValues["email"])
+            assertFalse("password" in ready.formValues, "legacy disk password must not pre-fill form")
+            assertEquals(null, upgradedStore.get("password"))
+            assertFalse(
+                backing.getString(PersistentSessionStore.DEFAULT_STORAGE_KEY).orEmpty().contains("old-build-password"),
+            )
         }
 }

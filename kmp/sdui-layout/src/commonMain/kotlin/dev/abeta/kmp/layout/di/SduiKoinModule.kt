@@ -73,9 +73,14 @@ import dev.abeta.kmp.state.storage.createPersistentKeyValueStore
 import dev.abeta.kmp.state.sync.OfflineMutationQueue
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -199,16 +204,7 @@ private fun Module.registerFoundationBindings(
                 createPersistentKeyValueStore()
             }
     }
-    single<SessionStore> {
-        // Coalesce per-keystroke session writes off the caller's thread; sensitive form fields are
-        // registered as transient by LayoutController and never reach disk.
-        PersistentSessionStore(
-            backingStore = get(),
-            writeScope = CoroutineScope(get<CoroutineScope>().coroutineContext + ioDispatcher),
-        )
-    } onClose {
-        (it as? PersistentSessionStore)?.flush()
-    }
+    registerSessionStoreBinding(logger = logger)
     single<PreferenceStore> { DefaultPreferenceStore(store = get()) }
     single<FeatureFlagProvider> { PersistentFeatureFlagStore(backingStore = get()) }
     single { OfflineMutationQueue(backingStore = get(), clock = get(), uuidGenerator = get()) }
@@ -236,6 +232,40 @@ private fun Module.registerFoundationBindings(
             get<RemoteBffAnalyticsTracker>()
         } else {
             LoggerAnalyticsTracker(logger = get(), clock = get())
+        }
+    }
+}
+
+private fun Module.registerSessionStoreBinding(logger: AppLogger) {
+    val sessionWriteScopes = MutableStateFlow<Map<SessionStore, CoroutineScope>>(emptyMap())
+    single<SessionStore> {
+        val parentScope = get<CoroutineScope>()
+        val appLogger = get<AppLogger>()
+        val exceptionHandler =
+            CoroutineExceptionHandler { _, throwable ->
+                appLogger.warn("PersistentSessionStore", "Failed to persist session state: ${throwable.message}")
+            }
+        val writeScope =
+            CoroutineScope(
+                SupervisorJob(parentScope.coroutineContext[Job]) + ioDispatcher + exceptionHandler,
+            )
+        // Coalesce per-keystroke session writes off the caller's thread; sensitive form fields are
+        // registered as transient by LayoutController and never reach disk.
+        PersistentSessionStore(
+            backingStore = get(),
+            writeScope = writeScope,
+        ).also { store ->
+            sessionWriteScopes.update { it + (store to writeScope) }
+        }
+    } onClose { store ->
+        if (store != null) {
+            sessionWriteScopes.getAndUpdate { it - store }[store]?.cancel()
+            if (store is PersistentSessionStore) {
+                // flush() is a no-op when nothing is dirty, avoiding Main-thread disk I/O on clean closes.
+                runCatching { store.flush() }.onFailure { throwable ->
+                    logger.warn("PersistentSessionStore", "Failed to flush session on close: ${throwable.message}")
+                }
+            }
         }
     }
 }

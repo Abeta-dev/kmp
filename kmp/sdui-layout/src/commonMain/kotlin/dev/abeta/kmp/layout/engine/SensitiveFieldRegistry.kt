@@ -5,6 +5,7 @@ import dev.abeta.kmp.contracts.SnippetEnvelope
 import dev.abeta.kmp.state.session.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Tracks SDUI form field ids whose values must never be persisted (password keyboards, OTP inputs,
@@ -45,6 +46,15 @@ internal class SensitiveFieldRegistry(
         return if (sensitive.isEmpty()) values else values - sensitive
     }
 
+    /** Filters [values] against discovered sensitive ids and writes the safe entries to [sessionStore]. */
+    fun restoreIntoSession(values: Map<String, String>): Map<String, String> {
+        val safe = withoutSensitive(values)
+        if (safe.isNotEmpty()) {
+            sessionStore.putAll(safe.mapValues { (_, value) -> JsonPrimitive(value) })
+        }
+        return safe
+    }
+
     /**
      * Registers a freshly loaded page's sensitive fields, drops sensitive entries an older build may have
      * written into Android `SavedState` from [restored] (and from the session store), then returns the
@@ -55,7 +65,11 @@ internal class SensitiveFieldRegistry(
         restored: Map<String, String>,
     ): Map<String, String> {
         register(snippets)
-        return dropRestored(restored) + LayoutFormSeeder.extractInitialFormValuesFromSnippets(snippets, sessionStore)
+        val safeRestored = dropRestored(restored)
+        if (safeRestored.isNotEmpty()) {
+            sessionStore.putAll(safeRestored.mapValues { (_, value) -> JsonPrimitive(value) })
+        }
+        return safeRestored + LayoutFormSeeder.extractInitialFormValuesFromSnippets(snippets, sessionStore)
     }
 
     private fun dropRestored(restored: Map<String, String>): Map<String, String> {

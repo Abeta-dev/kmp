@@ -7,6 +7,7 @@ import dev.abeta.kmp.core.logging.AppLogger
 import dev.abeta.kmp.core.logging.KermitAppLogger
 import dev.abeta.kmp.layout.snippet.CustomSlotRegistry
 import dev.abeta.kmp.layout.ui.SduiHostedRoot
+import dev.abeta.kmp.layout.ui.resolveHostedBaseUrl
 import dev.abeta.kmp.network.ports.AuthTokenProvider
 
 private const val DEFAULT_WINDOW_WIDTH_DP = 1040
@@ -33,13 +34,14 @@ fun launchMacOsSduiWindow(
     certificatePins: Map<String, List<String>> = emptyMap(),
     offlinePreview: Boolean = false,
 ) {
+    val resolvedBaseUrl = resolveHostedBaseUrl(bffBaseUrl, offlinePreview)
     Window(
         title = title,
         size = DpSize(width = widthDp.dp, height = heightDp.dp),
     ) {
         SduiHostedRoot(
             screenId = screenId,
-            bffBaseUrl = bffBaseUrl,
+            bffBaseUrl = resolvedBaseUrl,
             logger = logger,
             platformLabel = "macOS",
             customSlotRegistry = customSlotRegistry,

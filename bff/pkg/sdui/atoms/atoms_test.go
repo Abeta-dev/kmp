@@ -213,3 +213,32 @@ func TestAtomsJSONWireCompatibility(t *testing.T) {
 	cd.Motion = &atoms.MotionSpec{LoopEffect: atoms.MotionLoopHeartbeat}
 	assertHasKeys(t, cd, "countdown_id", "remaining_seconds", "label", "urgent_threshold_seconds", "show_hours", "expired_text", "on_expire", "motion")
 }
+
+func TestTextFieldAtomSensitiveJSON(t *testing.T) {
+	regular := atoms.TextFieldAtom{FieldID: "email", Label: "Email"}
+	rawRegular, err := json.Marshal(regular)
+	if err != nil {
+		t.Fatalf("marshal regular field: %v", err)
+	}
+	var regularMap map[string]any
+	if err := json.Unmarshal(rawRegular, &regularMap); err != nil {
+		t.Fatalf("unmarshal regular map: %v", err)
+	}
+	if _, exists := regularMap["sensitive"]; exists {
+		t.Fatalf("expected sensitive to be omitted when false, got %s", string(rawRegular))
+	}
+
+	secret := atoms.TextFieldAtom{FieldID: "pan", Label: "Card Number", Sensitive: true}
+	assertHasKeys(t, secret, "field_id", "label", "sensitive")
+	rawSecret, err := json.Marshal(secret)
+	if err != nil {
+		t.Fatalf("marshal sensitive field: %v", err)
+	}
+	var roundTripped atoms.TextFieldAtom
+	if err := json.Unmarshal(rawSecret, &roundTripped); err != nil {
+		t.Fatalf("unmarshal sensitive field: %v", err)
+	}
+	if !roundTripped.Sensitive {
+		t.Fatalf("expected Sensitive=true after round-trip, got %+v", roundTripped)
+	}
+}

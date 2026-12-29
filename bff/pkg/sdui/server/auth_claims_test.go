@@ -104,3 +104,72 @@ func TestJWTAuthMiddlewareWithOptions_LeewayToleratesSmallSkew(t *testing.T) {
 		t.Fatalf("expected leeway to accept 10s-expired token, got %d", code)
 	}
 }
+
+func TestJWTAuthMiddleware_RejectsShortSecrets(t *testing.T) {
+	shortSecrets := [][]byte{
+		nil,
+		[]byte(""),
+		[]byte("                                "), // 32 spaces -> 0 trimmed bytes
+		[]byte("short-secret"),
+		[]byte("thirty-one-byte-secret-key-1234"), // 31 bytes
+		[]byte("  thirty-one-byte-secret-key-1234  "),
+	}
+	claims := &ginmw.Claims{
+		UserID:           uuid.New(),
+		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))},
+	}
+
+	for _, secret := range shortSecrets {
+		if _, err := server.GenerateHS256Token(secret, claims, time.Minute); err == nil {
+			t.Fatalf("GenerateHS256Token accepted short secret (%d bytes)", len(secret))
+		}
+		tok := signClaims(t, secret, claims)
+		r := newAuthRouter(server.JWTAuthMiddleware(secret))
+		if code := authStatus(r, tok); code != http.StatusUnauthorized {
+			t.Fatalf("short secret (%d bytes): expected fail-closed 401, got %d", len(secret), code)
+		}
+	}
+
+	exact32 := []byte("0123456789abcdef0123456789abcdef")
+	tok, err := server.GenerateHS256Token(exact32, &ginmw.Claims{UserID: uuid.New()}, time.Minute)
+	if err != nil {
+		t.Fatalf("32-byte secret should succeed: %v", err)
+	}
+	r := newAuthRouter(server.JWTAuthMiddleware(exact32))
+	if code := authStatus(r, tok); code != http.StatusOK {
+		t.Fatalf("32-byte secret: expected 200, got %d", code)
+	}
+}
+
+func TestJWTAuthMiddlewareWithOptions_ValidatesIssuedAt(t *testing.T) {
+	secret := []byte("iat-validation-secret-key-minimum-32b!")
+	now := time.Now()
+
+	futureToken := signClaims(t, secret, &ginmw.Claims{
+		UserID: uuid.New(),
+		RegisteredClaims: jwt.RegisteredClaims{
+			IssuedAt:  jwt.NewNumericDate(now.Add(2 * time.Minute)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(10 * time.Minute)),
+		},
+	})
+	strictRouter := newAuthRouter(server.JWTAuthMiddleware(secret))
+	if code := authStatus(strictRouter, futureToken); code != http.StatusUnauthorized {
+		t.Fatalf("future iat without leeway: expected 401, got %d", code)
+	}
+
+	leewayRouter := newAuthRouter(server.JWTAuthMiddlewareWithOptions(secret, server.JWTOptions{Leeway: time.Minute}))
+	if code := authStatus(leewayRouter, futureToken); code != http.StatusUnauthorized {
+		t.Fatalf("future iat beyond 1m leeway: expected 401, got %d", code)
+	}
+
+	slightlyAheadToken := signClaims(t, secret, &ginmw.Claims{
+		UserID: uuid.New(),
+		RegisteredClaims: jwt.RegisteredClaims{
+			IssuedAt:  jwt.NewNumericDate(now.Add(10 * time.Second)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(10 * time.Minute)),
+		},
+	})
+	if code := authStatus(leewayRouter, slightlyAheadToken); code != http.StatusOK {
+		t.Fatalf("future iat within 1m leeway: expected 200, got %d", code)
+	}
+}

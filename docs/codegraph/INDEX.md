@@ -86,8 +86,8 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | `core` | `interface` | `SecureKeyValueStore` | `kmp/core/src/commonMain/kotlin/dev/abeta/kmp/core/security/SecureStorage.kt:13` |
 | `core` | `interface` | `BiometricAuthenticator` | `kmp/core/src/commonMain/kotlin/dev/abeta/kmp/core/security/BiometricAuth.kt:47` |
 | `core` | `object` | `DeepLinkParser` | `kmp/core/src/commonMain/kotlin/dev/abeta/kmp/core/platform/DeepLink.kt:23` |
-| `state` | `interface` | `SessionStore` | `kmp/state/src/commonMain/kotlin/dev/abeta/kmp/state/session/SessionStore.kt:24` |
-| `state` | `class` | `OfflineMutationQueue` | `kmp/state/src/commonMain/kotlin/dev/abeta/kmp/state/sync/OfflineMutationQueue.kt:66` |
+| `state` | `interface` | `SessionStore` | `kmp/state/src/commonMain/kotlin/dev/abeta/kmp/state/session/SessionStore.kt:25` |
+| `state` | `class` | `OfflineMutationQueue` | `kmp/state/src/commonMain/kotlin/dev/abeta/kmp/state/sync/OfflineMutationQueue.kt:68` |
 | `analytics` | `interface` | `AnalyticsTracker` | `kmp/analytics/src/commonMain/kotlin/dev/abeta/kmp/analytics/AnalyticsTracker.kt:6` |
 | `database` | `abstract class` | `AbetaDatabase` | `kmp/database/src/commonMain/kotlin/dev/abeta/kmp/database/AbetaDatabase.kt:32` |
 | `database` | `class` | `AbetaLocalDatabase` | `kmp/database/src/commonMain/kotlin/dev/abeta/kmp/database/AbetaLocalDatabase.kt:21` |
@@ -143,8 +143,8 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | `sdui-layout` | `class` | `SnippetRegistry` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/snippet/SnippetRegistry.kt:199` |
 | `sdui-layout` | `class` | `CustomSlotRegistry` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/snippet/CustomSlotRegistry.kt:62` |
 | `sdui-layout` | `data class` | `PlatformBridgeBundle` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/platform/PlatformBridgeBundle.kt:63` |
-| `sdui-layout` | `composable fun` | `SduiHostedRoot` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/ui/SduiHostRoot.kt:98` |
-| `sdui-layout` | `fun` | `createSduiKoinModule` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/di/SduiKoinModule.kt:91` |
+| `sdui-layout` | `composable fun` | `SduiHostedRoot` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/ui/SduiHostRoot.kt:105` |
+| `sdui-layout` | `fun` | `createSduiKoinModule` | `kmp/sdui-layout/src/commonMain/kotlin/dev/abeta/kmp/layout/di/SduiKoinModule.kt:96` |
 | `watch-companion` | `class` | `WatchCompanionController` | `kmp/watch-companion/src/commonMain/kotlin/dev/abeta/kmp/watch/WatchCompanionController.kt:48` |
 | `watch-companion` | `class` | `WatchScreenMapper` | `kmp/watch-companion/src/commonMain/kotlin/dev/abeta/kmp/watch/WatchScreenMapper.kt:41` |
 | `storybook` | `composable fun` | `StorybookApp` | `kmp/storybook/src/commonMain/kotlin/dev/abeta/kmp/storybook/StorybookApp.kt:138` |
@@ -176,6 +176,6 @@ Query any Kotlin, Go, or Swift public symbol in milliseconds without grepping th
 | `pkg/sdui/server` | `func` | `CORSMiddleware` | `bff/pkg/sdui/server/cors.go:62` |
 | `pkg/sdui/server` | `func` | `ETagMiddleware` | `bff/pkg/sdui/server/etag.go:47` |
 | `pkg/sdui/server` | `func` | `CompressionMiddleware` | `bff/pkg/sdui/server/compression.go:247` |
-| `pkg/sdui/server` | `func` | `JWTAuthMiddleware` | `bff/pkg/sdui/server/auth.go:30` |
+| `pkg/sdui/server` | `func` | `JWTAuthMiddleware` | `bff/pkg/sdui/server/auth.go:34` |
 | `pkg/sdui/snippets` | `struct` | `PageResponse` | `bff/pkg/sdui/snippets/snippets.go:144` |
 | `pkg/sdui/actions` | `struct` | `ActionTrigger` | `bff/pkg/sdui/actions/actions.go:52` |

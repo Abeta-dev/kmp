@@ -115,17 +115,29 @@ struct AbetaIosRootAppView: View {
     private let bffBaseUrl: String?
     private let initialDarkTheme: Bool
     private let offlinePreview: Bool
+    private let accessTokenProvider: (() -> String?)?
+    private let refreshTokenProvider: (() -> String?)?
+    private let extraHeaders: [String: String]
+    private let certificatePins: [String: [String]]
 
     init(
         initialScreenId: String = "store-home",
         bffBaseUrl: String? = nil,
         initialDarkTheme: Bool = false,
-        offlinePreview: Bool = false
+        offlinePreview: Bool = false,
+        accessTokenProvider: (() -> String?)? = nil,
+        refreshTokenProvider: (() -> String?)? = nil,
+        extraHeaders: [String: String] = [:],
+        certificatePins: [String: [String]] = [:]
     ) {
         _activeScreenId = State(initialValue: initialScreenId)
         self.bffBaseUrl = bffBaseUrl
         self.initialDarkTheme = initialDarkTheme
         self.offlinePreview = offlinePreview
+        self.accessTokenProvider = accessTokenProvider
+        self.refreshTokenProvider = refreshTokenProvider
+        self.extraHeaders = extraHeaders
+        self.certificatePins = certificatePins
     }
 
     var body: some View {
@@ -135,7 +147,11 @@ struct AbetaIosRootAppView: View {
             initialDarkTheme: initialDarkTheme,
             deepLinkUri: activeDeepLinkUri,
             deepLinkEventId: deepLinkEventId,
-            offlinePreview: offlinePreview
+            offlinePreview: offlinePreview,
+            accessTokenProvider: accessTokenProvider,
+            refreshTokenProvider: refreshTokenProvider,
+            extraHeaders: extraHeaders,
+            certificatePins: certificatePins
         )
         .ignoresSafeArea(.container, edges: .all)
         .onOpenURL { url in

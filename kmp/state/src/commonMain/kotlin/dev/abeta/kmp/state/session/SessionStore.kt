@@ -5,6 +5,7 @@ import dev.abeta.kmp.core.identity.UuidGenerator
 import dev.abeta.kmp.core.storage.KeyValueStore
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,18 +115,26 @@ class PersistentSessionStore(
 ) : SessionStore {
     private val lock = createStateLock()
     private val writeLock = createStateLock()
-    private val transient = MutableStateFlow(transientKeys.toSet())
-    private val writeScheduled = MutableStateFlow(false)
-    private val _state = MutableStateFlow(loadInitial())
+    private var transientSet: Set<String> = transientKeys.toSet()
+    private val diskHydratedKeys = mutableSetOf<String>()
+    private var dirty: Boolean = false
+    private var writeScheduled: Boolean = false
+    private var scheduledToken: Long = 0L
+    private val _state: MutableStateFlow<Map<String, JsonElement>>
+
+    override val state: StateFlow<Map<String, JsonElement>>
 
     init {
         require(writeDebounceMillis >= 0L) { "writeDebounceMillis must be >= 0." }
-        if (transientKeys.isNotEmpty()) {
-            persistLatest()
+        val initial = loadInitial()
+        diskHydratedKeys.addAll(initial.state.keys)
+        _state = MutableStateFlow(initial.state)
+        state = _state.asStateFlow()
+        if (initial.scrubbedDisk) {
+            dirty = true
+            schedulePersist()
         }
     }
-
-    override val state: StateFlow<Map<String, JsonElement>> = _state.asStateFlow()
 
     override fun get(key: String): JsonElement? = _state.value[key]
 
@@ -150,6 +159,10 @@ class PersistentSessionStore(
         writeLock.withLock {
             lock.withLock {
                 _state.value = emptyMap()
+                diskHydratedKeys.clear()
+                dirty = false
+                writeScheduled = false
+                scheduledToken += 1L
             }
             backingStore.remove(storageKey)
         }
@@ -159,9 +172,18 @@ class PersistentSessionStore(
         if (keys.isEmpty()) return
         val needsScrub =
             lock.withLock {
-                val before = transient.value
-                transient.value = before + keys
-                keys.any { it !in before && it in _state.value }
+                val before = transientSet
+                transientSet = before + keys
+                val evictedFromDisk = keys.filterTo(mutableSetOf()) { it in diskHydratedKeys }
+                if (evictedFromDisk.isNotEmpty()) {
+                    diskHydratedKeys -= evictedFromDisk
+                    _state.value = _state.value - evictedFromDisk
+                }
+                val scrub = evictedFromDisk.isNotEmpty() || keys.any { it !in before && it in _state.value }
+                if (scrub) {
+                    dirty = true
+                }
+                scrub
             }
         if (needsScrub) {
             // Scrub values an earlier build (or an earlier non-transient write) may have persisted.
@@ -169,10 +191,9 @@ class PersistentSessionStore(
         }
     }
 
-    /** Immediately writes the latest persistable snapshot, cancelling the need for any pending debounced write. */
+    /** Immediately writes the latest persistable snapshot if dirty, cancelling any pending debounced write. */
     fun flush() {
-        writeScheduled.value = false
-        persistLatest()
+        persistLatestIfDirty(clearScheduled = true)
     }
 
     private fun updateAndPersist(
@@ -182,8 +203,13 @@ class PersistentSessionStore(
         val needsWrite =
             lock.withLock {
                 _state.value = transform(_state.value)
-                val transientNow = transient.value
-                changedKeys.any { it !in transientNow }
+                diskHydratedKeys -= changedKeys
+                val transientNow = transientSet
+                val shouldPersist = changedKeys.any { it !in transientNow }
+                if (shouldPersist) {
+                    dirty = true
+                }
+                shouldPersist
             }
         if (needsWrite) {
             schedulePersist()
@@ -193,34 +219,83 @@ class PersistentSessionStore(
     private fun schedulePersist() {
         val scope = writeScope
         if (scope == null) {
-            persistLatest()
+            persistLatestIfDirty()
             return
         }
-        if (!writeScheduled.compareAndSet(expect = false, update = true)) return
+        val token =
+            lock.withLock {
+                if (writeScheduled) return
+                writeScheduled = true
+                scheduledToken += 1L
+                scheduledToken
+            }
         scope.launch {
-            if (writeDebounceMillis > 0L) delay(writeDebounceMillis)
-            if (writeScheduled.compareAndSet(expect = true, update = false)) {
-                persistLatest()
+            runCatching {
+                if (writeDebounceMillis > 0L) delay(writeDebounceMillis)
+                val shouldWrite =
+                    lock.withLock {
+                        if (writeScheduled && scheduledToken == token) {
+                            writeScheduled = false
+                            dirty
+                        } else {
+                            false
+                        }
+                    }
+                if (shouldWrite) {
+                    persistLatestIfDirty()
+                }
+            }.onFailure { error ->
+                if (error is CancellationException) {
+                    lock.withLock {
+                        if (scheduledToken == token) {
+                            writeScheduled = false
+                        }
+                    }
+                    throw error
+                }
+                // persistLatestIfDirty() already restored dirty = true; keep writeScope healthy.
             }
         }
     }
 
-    private fun persistLatest() {
+    private fun persistLatestIfDirty(clearScheduled: Boolean = false) {
         writeLock.withLock {
-            val transientNow = transient.value
-            val snapshot = _state.value
-            val persistable = if (transientNow.isEmpty()) snapshot else snapshot - transientNow
-            backingStore.putString(storageKey, json.encodeToString(persistable))
+            val persistable =
+                lock.withLock {
+                    if (clearScheduled) {
+                        writeScheduled = false
+                        scheduledToken += 1L
+                    }
+                    if (!dirty) return
+                    dirty = false
+                    val snapshot = _state.value
+                    val transientNow = transientSet
+                    if (transientNow.isEmpty()) snapshot else snapshot - transientNow
+                }
+            runCatching {
+                backingStore.putString(storageKey, json.encodeToString(persistable))
+            }.onFailure { error ->
+                lock.withLock {
+                    dirty = true
+                }
+                throw error
+            }
         }
     }
 
-    private fun loadInitial(): Map<String, JsonElement> {
-        val raw = backingStore.getString(storageKey) ?: return emptyMap()
+    private fun loadInitial(): InitialLoad {
+        val raw = backingStore.getString(storageKey) ?: return InitialLoad(emptyMap(), scrubbedDisk = false)
         val decoded =
             runCatching { json.decodeFromString<Map<String, JsonElement>>(raw) }.getOrElse { emptyMap() }
-        val transientNow = transient.value
-        return if (transientNow.isEmpty()) decoded else decoded - transientNow
+        val transientNow = transientSet
+        val filtered = if (transientNow.isEmpty()) decoded else decoded - transientNow
+        return InitialLoad(state = filtered, scrubbedDisk = filtered.size != decoded.size)
     }
+
+    private class InitialLoad(
+        val state: Map<String, JsonElement>,
+        val scrubbedDisk: Boolean,
+    )
 
     companion object {
         const val DEFAULT_STORAGE_KEY: String = "abeta_session_state"

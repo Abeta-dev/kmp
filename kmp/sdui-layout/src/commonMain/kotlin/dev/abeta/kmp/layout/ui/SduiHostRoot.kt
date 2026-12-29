@@ -65,6 +65,13 @@ internal data class HostedNetworkOptions(
 )
 
 /**
+ * Strips auth/header/pin configuration when [resolvedBaseUrl] is `null` (`offlinePreview = true`)
+ * so host credentials are never attached to the localhost preview placeholder URL.
+ */
+internal fun HostedNetworkOptions.forResolvedBaseUrl(resolvedBaseUrl: String?): HostedNetworkOptions =
+    if (resolvedBaseUrl != null) this else HostedNetworkOptions()
+
+/**
  * Validates the hosted root base URL: returns the trimmed URL, or `null` for the bundled offline demo
  * screens when [offlinePreview] is explicitly `true`.
  *
@@ -307,6 +314,7 @@ private fun createHostedSduiHolder(
     var controllerRef: LayoutController? = null
     val backStack = ArrayDeque<String>()
     val platformBridges = PlatformBridgeBundle.createPlatformDefault()
+    val effectiveNetworkOptions = networkOptions.forResolvedBaseUrl(resolvedBaseUrl)
     val koinApp =
         koinApplication {
             modules(
@@ -316,9 +324,9 @@ private fun createHostedSduiHolder(
                     logger = logger,
                     platformBridges = platformBridges,
                     customSlotRegistry = customSlotRegistry,
-                    authTokenProvider = networkOptions.authTokenProvider,
-                    defaultHeaders = networkOptions.extraHeaders,
-                    certificatePins = networkOptions.certificatePins,
+                    authTokenProvider = effectiveNetworkOptions.authTokenProvider,
+                    defaultHeaders = effectiveNetworkOptions.extraHeaders,
+                    certificatePins = effectiveNetworkOptions.certificatePins,
                     remoteScreenRepository =
                         if (resolvedBaseUrl == null) {
                             OfflineStarterScreenRepository(platformLabel = platformLabel)
