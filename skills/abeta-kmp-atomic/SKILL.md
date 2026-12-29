@@ -29,7 +29,7 @@ Follow these rules whenever creating or editing design tokens, wire DTOs, or sta
    - Accept immutable wire contracts + `onAction: (ActionRef) -> Unit` + `modifier: Modifier = Modifier`.
    - Trigger tactile feedback purely through `LocalUiHapticFeedback` (`UiHapticKind`) without importing `core.platform.HapticEngine`.
    - Resolve styling via `TokenResolvers`, `LayoutConfigModifier`, and `MotionModifier.kt` + `MotionLoopModifiers.kt` (including `Modifier.pressBounce` & `Modifier.shakeOnError`), honoring `ThemeTokens.motion.reducedMotion`.
-   - Add `compose.uiTest` semantic tests in `UiAtomsComposeTest` / `ExtendedAtomsComposeTest` / `NewAtomsComposeTest` and preview stories in `:storybook` (8 `UI ATOMS` stories covering all **34** atoms, `"All 23 Snippets"`, `MotionAndStoreStory`, `ResponsiveAndBridgesStory`, `AnimationNudgesStory`, `SnippetCrafterStory`).
+   - Add `compose.uiTest` semantic tests in `UiAtomsComposeTest` / `ExtendedAtomsComposeTest` / `NewAtomsComposeTest` and preview stories in `:storybook` (8 `UI ATOMS` stories covering all **37** atoms, `"All 23 Snippets"`, `MotionAndStoreStory`, `ResponsiveAndBridgesStory`, `AnimationNudgesStory`, `SnippetCrafterStory`).
 
 ## Anti-Patterns to Reject
 

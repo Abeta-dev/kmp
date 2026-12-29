@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+> Security fixes from the Dec 28 review. Several defaults change; each breaking change has a migration line.
+
+### Breaking Changes & Migration
+
+- **Hosted SDUI roots need a BFF URL or an explicit offline preview (`kmp/sdui-layout`, `kmp/platforms/apple`)**: `SduiHostedRoot(...)`, `createSduiViewControllerHandle(...)`, legacy `createSduiViewController(...)`, `launchMacOsSduiWindow(...)`, and the `AbetaIosSduiScreenView` / `AbetaIosRootAppView` SwiftUI wrappers now throw `IllegalArgumentException` when `bffBaseUrl` is blank, instead of silently rendering offline demo screens.
+  - *Migration*: pass a real `bffBaseUrl`, or pass `offlinePreview = true` (Swift: `offlinePreview: true`) for previews and demos.
+- **Android secure storage fails loudly without `AbetaAndroidContext` (`kmp/core`)**: on a device or emulator, `createSecureKeyValueStore(...)` (and anything built on it, such as `PlatformBridgeBundle.createPlatformDefault()` and `createSecurePersistentKeyValueStore(...)`) now throws `IllegalStateException` if `AbetaAndroidContext.initialize(context)` has not run. It no longer falls back to a software-key AES file store in the cache directory with the key stored beside the data. Plain-JVM Android host unit tests keep the file fallback.
+  - *Migration*: call `AbetaAndroidContext.initialize(applicationContext)` in `Application.onCreate()` (the reference `AbetaAndroidHostActivity` / `WearCompanionHostActivity` already do).
+- **`BidirectionalLwwSyncEngine.merge(..., stampOriginDeviceId = true)` by default (`kmp/state`)**: incoming envelopes now get `originDeviceId = deviceId` (when `deviceId` is non-blank) before tie-breaking and echo suppression, matching `go-libs` `deltasync`'s new default (go-libs PR #129). The hidden binary-compatibility overload follows the same default.
+  - *Migration*: pass `stampOriginDeviceId = false` only when merging records relayed from a trusted peer that already set `originDeviceId`.
+- **Go BFF JWTs must carry `exp` (`bff/pkg/sdui/server`)**: `JWTAuthMiddleware` rejects tokens without an expiration claim.
+  - *Migration*: mint tokens with `exp` (as `GenerateHS256Token` already does); optionally set `JWT_ISSUER` / `JWT_AUDIENCE` (see below).
+- **ABI changes (source-compatible for Kotlin callers using named/default arguments)**: `PersistentSessionStore` constructor gains `transientKeys`, `writeScope`, `writeDebounceMillis`; `SessionStore` gains a default `markTransient(keys)`; `TextFieldAtom` gains `sensitive`; `OfflineQueueStatus` gains `quarantinedStorageKey`; `createSduiKoinModule` gains `authTokenProvider` and `defaultHeaders`; `SduiHostedRoot` gains `authTokenProvider`, `extraHeaders`, `certificatePins`, `offlinePreview`. BCV baselines (`kmp/{state,sdui-contracts,sdui-layout,network}/api/jvm/*.api`) are updated.
+
+### Security
+
+- **Sensitive SDUI form values are never persisted (`kmp/state`, `kmp/sdui-contracts`, `kmp/sdui-layout`, `bff/pkg/sdui/atoms`)**:
+  - `LayoutController` registers password fields (`keyboard_type: "password"`), every `OtpInputAtom`, and text fields with the new `TextFieldAtom.sensitive` wire flag (Go: `atoms.TextFieldAtom.Sensitive`, JSON `sensitive`, omitted when false) through `SessionStore.markTransient`. Their values stay in memory for action dispatch but are never written to the disk session store (and are scrubbed from it if an older build wrote them).
+  - `SduiLayoutViewModel.saveStateTo` / `snapshotState` (via `LayoutController.currentFormValuesSnapshot`) exclude the same fields from Android `SavedState`, and sensitive values restored from an older build's `SavedState` are dropped.
+  - `PersistentSessionStore` adds `transientKeys`, `markTransient`, `flush()`, and optional `writeScope` / `writeDebounceMillis` (default `250` ms) that coalesce per-keystroke writes off the caller's thread. `createSduiKoinModule` wires it on an I/O-dispatcher scope and flushes on Koin close.
+- **Hosted roots accept auth, headers, and certificate pins (`kmp/sdui-layout`, `kmp/platforms/apple`)**: `SduiHostedRoot` / `launchMacOsSduiWindow` take `authTokenProvider`, `extraHeaders`, and `certificatePins`; iOS `createSduiViewControllerHandle` and the SwiftUI wrappers take `accessTokenProvider` / `refreshTokenProvider` closures (Swift cannot implement Kotlin `suspend` functions), `extraHeaders`, and `certificatePins`. They are passed to `createSduiKoinModule(authTokenProvider = ..., defaultHeaders = ..., certificatePins = ...)` and on to `HttpClientFactory` / `NetworkConfig` (same-origin bearer auth with 401 refresh, same-origin static headers, SPKI pinning). The SwiftPM mirror `Abeta-dev/kmp-spm` picks up the wrapper changes at the next release, together with the matching `AbetaSduiKit` binary.
+- **Go BFF JWT claim checks and loud insecure defaults (`bff/`)**: added `server.JWTOptions{Issuer, Audience, Leeway}` and `server.JWTAuthMiddlewareWithOptions`; the router verifies `iss` / `aud` when the new `JWT_ISSUER` / `JWT_AUDIENCE` env vars (`bff/.env.example`) are set. The BFF logs a startup warning while `AUTH_REQUIRED` or `RATE_LIMIT_ENABLED` is false, or when auth is on without issuer/audience checks. Both stay opt-in for local development.
+- **Offline mutation queue never silently drops writes (`kmp/state`)**: when the persisted `OfflineMutationQueue` blob cannot be fully decoded, the raw blob is copied to `<storageKey>.corrupt.<epochMillis>` (`OfflineMutationQueue.QUARANTINE_KEY_SUFFIX`), entries that still decode are kept, and `OfflineQueueStatus.quarantinedStorageKey` surfaces the problem.
+- **Host-covering HMAC request signing (`kmp/network`)**: added `HmacCanonicalRequest`, `HmacRequestSigner.signCanonicalRequest`, and `HmacRequestSigner.verifyCanonicalRequest` implementing `HMACAUTH-SHA256-HOST-V1` (`HmacRequestSigner.CANONICAL_REQUEST_VERSION`), byte-compatible with `go-libs` `hmacauth.SignCanonicalRequest` (host, canonical query, signed headers framed as `name:count`, timestamp, nonce, body hash). Verification enforces a replay window (`DEFAULT_MAX_CLOCK_SKEW_SECONDS = 300`). The legacy path-only `signRequest` / `verifyRequest` remain available but are deprecated.
+- **Release workflows pin actions to commit SHAs (`.github/workflows/release.yml`, `.github/workflows/snapshot-publish.yml`)**: `actions/checkout`, `actions/setup-go`, `actions/setup-java`, `gradle/actions/setup-gradle`, `actions/upload-artifact`, and `actions/download-artifact` are pinned to the SHAs their major tags resolved to in this repository's Dec 28 runs, with `# vN` comments for Dependabot.
+
+### Docs
+
+- Corrected the stale UI atom count (**34** → **37**, matching the `Ui*.kt` atoms the freshness gate counts) across `AGENTS.md`, `CLAUDE.md`, `skills/`, `agents/`, `.github/agents/`, `wiki/`, and `docs/`; refreshed CodeGraph to **1,498** symbols in `llms.txt`, `llms-full.txt`, and `PRODUCT.md`; documented the new hosted-root, secure-storage, HMAC, and BFF JWT options in `README.md`, `SECURITY.md`, `docs/`, `skills/`, `wiki/`, and `kmp/platforms/`.
+
+---
+
 ## [0.13.0] / [bff/v0.11.4] - 2026-12-28
 
 > KMP Kit **`v0.13.0`** (12 publishable modules + BOM + Version Catalog = 14 Maven Central artifacts, 4 Apple SwiftPM products) paired with Go BFF **`bff@v0.11.4`** (upgraded to `go-libs@v0.24.0`, `APP_VERSION=0.13.0`).
