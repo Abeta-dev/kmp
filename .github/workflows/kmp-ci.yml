@@ -128,7 +128,7 @@ jobs:
           chmod +x ./scripts/verify_spm_package.sh
           TMP_SPM_DIR="$(mktemp -d)"
           trap 'rm -rf "$TMP_SPM_DIR"' EXIT
-          CI_TAG="v0.13.0-ci"
+          CI_TAG="v0.14.0-ci"
           SYNTHETIC_SHA="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
           sed \
             -e "s|<TAG>|${CI_TAG}|g" \
