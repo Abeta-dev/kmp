@@ -135,8 +135,8 @@ object BidirectionalLwwSyncEngine {
      * conflict resolution so a peer with a far-future clock cannot win conflicts or poison
      * [BidirectionalLwwMergeResult.nextCursorMs]. Pass `maxClockSkewMs <= 0L` to disable clamping.
      *
-     * When [stampOriginDeviceId] is `true` (the default, matching `go-libs` `deltasync`) and [deviceId]
-     * is non-blank, valid incoming envelopes have their [SyncEntityEnvelope.originDeviceId] stamped to
+     * When [stampOriginDeviceId] is `true` (the default; open go-libs PR #129 proposes the same default
+     * for `deltasync`) and [deviceId] is non-blank, valid incoming envelopes have their [SyncEntityEnvelope.originDeviceId] stamped to
      * [deviceId] prior to conflict resolution so peers cannot spoof another device identity to win ties
      * or bypass echo suppression. Pass `false` only when relaying records from a trusted peer that
      * already set [SyncEntityEnvelope.originDeviceId].
