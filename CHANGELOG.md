@@ -8,7 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-> Security fixes from the Dec 28 review. Several defaults change; each breaking change has a migration line.
+---
+
+## [0.14.0] / [bff/v0.12.0] - 2026-12-29
+
+> KMP Kit **`v0.14.0`** (12 publishable modules + BOM + Version Catalog = 14 Maven Central artifacts, 4 Apple SwiftPM products) paired with Go BFF **`bff@v0.12.0`** (`APP_VERSION=0.14.0`). Security fixes from the Dec 28 review. Several defaults change; each breaking change has a migration line.
 
 ### Breaking Changes & Migration
 
