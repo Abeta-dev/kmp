@@ -56,6 +56,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = listOf(incomingNewer, incomingStale, incomingBrandNew),
                 deviceId = "dev-b",
                 sinceCursorMs = 1_500L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
 
         assertEquals(incomingNewer, result.merged["item-1"])
@@ -112,6 +114,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = listOf(incomingTombstone, incomingLiveAttempt),
                 deviceId = "dev-sync",
                 sinceCursorMs = 0L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
 
         assertTrue(result.merged.getValue("e-1").deleted)
@@ -160,6 +164,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = listOf(incomingHighDevice, incomingLowDevice),
                 deviceId = "dev-peer",
                 sinceCursorMs = 0L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
 
         assertEquals(incomingHighDevice, result.merged["k-1"])
@@ -208,6 +214,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = listOf(existing, disallowed, blankSyncId, negativeTs),
                 deviceId = "dev-2",
                 sinceCursorMs = 1_500L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
                 allowedEntityTypes = setOf("note", "task"),
             )
 
@@ -273,6 +281,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = emptyList(),
                 deviceId = "dev-self",
                 sinceCursorMs = 1_000L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
 
         assertEquals(listOf("z-early", "a-id", "b-id"), result.outgoing.map { it.syncId })
@@ -296,6 +306,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = emptyList(),
                 deviceId = "",
                 sinceCursorMs = 1_000L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
 
         assertEquals(listOf(record), result.outgoing)
@@ -403,6 +415,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = listOf(peerBRecord),
                 deviceId = "peer-b",
                 sinceCursorMs = 0L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
         val mergeOnB =
             BidirectionalLwwSyncEngine.merge(
@@ -410,6 +424,8 @@ class BidirectionalLwwSyncEngineTest {
                 incoming = listOf(peerARecord),
                 deviceId = "peer-a",
                 sinceCursorMs = 0L,
+                // Trusted-relay semantics: keep the per-record origins these LWW cases exercise.
+                stampOriginDeviceId = false,
             )
 
         assertEquals(peerBRecord, mergeOnA.merged["shared-1"])

@@ -11,7 +11,7 @@
 ```mermaid
 flowchart TB
     subgraph L3["Layer 3 — Orchestration, Wearable & Application"]
-        storybook["storybook\n(20 Stories incl. 8 UI Atom Stories / 34 Atoms, All 23 Snippets & Live 7-in-1 Super-App Demos: Desktop, WasmJS, macOS Cocoa & AbetaStorybookKit)"]
+        storybook["storybook\n(20 Stories incl. 8 UI Atom Stories / 37 Atoms, All 23 Snippets & Live 7-in-1 Super-App Demos: Desktop, WasmJS, macOS Cocoa & AbetaStorybookKit)"]
         sampleApp["sample-app\n(Compose Desktop, 7-in-1 Super-App Showcase + Core Screens & --headless / --verticals / --bff-url)"]
         layout["sdui-layout\n(LayoutController + SSE deltas, PlatformBridgeBundle, AdaptiveScreenContainers, 23 Snippets incl. ComposedBlock 36 NodeKinds, custom_slot & graph_canvas, Koin, Android BitmapFactory, AbetaSduiKit, macOS Cocoa)"]
         watchCompanion["watch-companion\n(Headless WatchCompanionController, WatchScreenMapper, Android/Wear .aar & AbetaWatchKit)"]
@@ -23,7 +23,7 @@ flowchart TB
     end
 
     subgraph L1["Layer 1 — Pure Design System & Wire Contracts"]
-        uiAtoms["ui-atoms\n(34 Stateless Compose Atoms incl. UiMediaPager, ISO 18004 UiQrCode, UiUndoToast, UiInlineExpandableCard & UiStreamingText, MotionModifier + 7 MotionLoopEffects, pressBounce, shakeOnError, UiHapticFeedback, UiCelebrationOverlay)"]
+        uiAtoms["ui-atoms\n(37 Stateless Compose Atoms incl. UiMediaPager, ISO 18004 UiQrCode, UiUndoToast, UiInlineExpandableCard & UiStreamingText, MotionModifier + 7 MotionLoopEffects, pressBounce, shakeOnError, UiHapticFeedback, UiCelebrationOverlay)"]
         sduiContracts["sdui-contracts\n(Pure @Serializable SDUI v1 DTOs: 29 Wire Atoms, 23 Snippets incl. ComposedBlock 36 NodeKinds, custom_slot & graph_canvas, 6 SnippetDeltaOps, MotionSpec, AdaptiveContracts, OsPermissionKind, SduiJson)"]
         designTokens["design-tokens\n(All Design Tokens, ResponsiveTokens & DesignTheme)"]
     end
@@ -149,7 +149,7 @@ All **12 publishable KMP library modules** (plus `bom` and `dependencies` = **13
 
 **Purpose**:
 - `action-engine` decouples action validation, decoding, and execution using the Open/Closed Principle (**18 built-in `ActionTypes`**, `ActionPayloadDecoder`, `ActionDecoderRegistry`, `BuiltInActionDecoders`, `ActionHandler`, `ActionRegistry`, `BuiltInActionHandlers`, `ActionDispatcher`, depth & dispatch-budget guarded `DefaultActionDispatcher`, `ActionValidator`). For `call_api` actions, `action-engine` defines the narrow `ApiCallExecutor` port (`fun interface`) without importing Ktor or `network`.
-- `network` implements `HttpTransport` / `KtorHttpTransport` (`HttpClientFactory`, `NetworkConfig` w/ `appVersion` -> `X-Client-App-Version`, `NetworkPorts`) using Ktor `3.6.3` with HTTP/2 ALPN, Brotli (`br`) decompression, conditional `If-None-Match`/`304`, `X-Cache-Epoch` protocol (`CacheEpochs`, `CacheEpochHeader`, `CacheEpochTracker` wired into `KtorHttpTransport` across `2xx`/`304`/non-`2xx` & multi-value/comma-folded responses; note Kotlin multiplatform interop constrains epochs to signed 64-bit `[0, Long.MAX_VALUE]` vs Go `cacheepoch` `uint64`, failing closed on values above `Long.MAX_VALUE`), `SseTransport`/`KtorSseTransport` (`Last-Event-ID` reconnect), `CsrfTokenProvider` + single `403` retry, bearer token auth & refresh (`AuthTokenProvider`), validated `sha256/` SPKI/certificate pinning via `CertificatePinMatcher` across JVM/OkHttp and Apple Darwin `NSURLSession` on iOS, macOS, and watchOS, plus pure-Kotlin `HmacRequestSigner` (`sha256Hex`, `hmacSha256Hex`, `signRequest`, `verifyRequest`, `constantTimeEquals`) and `RouteFailoverResolver`.
+- `network` implements `HttpTransport` / `KtorHttpTransport` (`HttpClientFactory`, `NetworkConfig` w/ `appVersion` -> `X-Client-App-Version`, `NetworkPorts`) using Ktor `3.6.3` with HTTP/2 ALPN, Brotli (`br`) decompression, conditional `If-None-Match`/`304`, `X-Cache-Epoch` protocol (`CacheEpochs`, `CacheEpochHeader`, `CacheEpochTracker` wired into `KtorHttpTransport` across `2xx`/`304`/non-`2xx` & multi-value/comma-folded responses; note Kotlin multiplatform interop constrains epochs to signed 64-bit `[0, Long.MAX_VALUE]` vs Go `cacheepoch` `uint64`, failing closed on values above `Long.MAX_VALUE`), `SseTransport`/`KtorSseTransport` (`Last-Event-ID` reconnect), `CsrfTokenProvider` + single `403` retry, bearer token auth & refresh (`AuthTokenProvider`), validated `sha256/` SPKI/certificate pinning via `CertificatePinMatcher` across JVM/OkHttp and Apple Darwin `NSURLSession` on iOS, macOS, and watchOS, plus pure-Kotlin `HmacRequestSigner` (`sha256Hex`, `hmacSha256Hex`, host-covering `HMACAUTH-SHA256-HOST-V1` `signCanonicalRequest`/`verifyCanonicalRequest` w/ replay window, deprecated path-only `signRequest`/`verifyRequest`, `constantTimeEquals`) and `RouteFailoverResolver`.
 
 ### Layer 3 — SDUI Orchestration, Wearable Companion & Composition
 
@@ -157,7 +157,7 @@ All **12 publishable KMP library modules** (plus `bom` and `dependencies` = **13
 | :--- | :--- | :--- |
 | `sdui-layout` | `dev.abeta.kmp.layout` | `core`, `state`, `analytics`, `design-tokens`, `sdui-contracts`, `ui-atoms`, `action-engine`, `network` (Room-free by default; opt-in `database` via `DatabaseKeyValueStore`) |
 | `watch-companion` | `dev.abeta.kmp.watch` | `core`, `state`, `analytics`, `sdui-contracts`, `action-engine`, `network` (headless — zero Compose UI; opt-in `database` via `DatabaseKeyValueStore`) |
-| `storybook` | `dev.abeta.kmp.storybook` | Standalone interactive Compose Multiplatform explorer (**21 stories across 5 categories**: `LIVE_DEMOS`, `FOUNDATIONS`, `ATOMS` — 8 stories covering all **34** atoms, `SNIPPETS` — `"All 23 Snippets"`, `PLAYGROUND`, featuring **Live 7-in-1 Super-App Demos**, `MotionAndStoreStory`, `ResponsiveAndBridgesStory` w/ `Voice & Desktop OS Bridges`, `DiscoveryAndSearchStory`, `AnimationNudgesStory`, `SnippetCrafterStory`, `EndToEndJourneysStory`, `LiveBffStory`), Desktop JVM, WasmJS, macOS `launchStorybookMacOsWindow`, `StorybookViewController` + `AbetaStorybookKit.xcframework` |
+| `storybook` | `dev.abeta.kmp.storybook` | Standalone interactive Compose Multiplatform explorer (**21 stories across 5 categories**: `LIVE_DEMOS`, `FOUNDATIONS`, `ATOMS` — 8 stories covering all **37** atoms, `SNIPPETS` — `"All 23 Snippets"`, `PLAYGROUND`, featuring **Live 7-in-1 Super-App Demos**, `MotionAndStoreStory`, `ResponsiveAndBridgesStory` w/ `Voice & Desktop OS Bridges`, `DiscoveryAndSearchStory`, `AnimationNudgesStory`, `SnippetCrafterStory`, `EndToEndJourneysStory`, `LiveBffStory`), Desktop JVM, WasmJS, macOS `launchStorybookMacOsWindow`, `StorybookViewController` + `AbetaStorybookKit.xcframework` |
 | `sample-app` | `dev.abeta.kmp.sample` | Host composition root (**7-in-1 Super-App Showcase Launcher** across **Abeta Fresh**, **Abeta Bites**, **Abeta Pulse**, **Abeta Mart**, **Abeta Spark**, **Abeta Trade**, **Abeta Pay** plus core reference screens & `watch-status`, `--headless` / `--verticals` / `--bff-url`) |
 
 **Purpose**:

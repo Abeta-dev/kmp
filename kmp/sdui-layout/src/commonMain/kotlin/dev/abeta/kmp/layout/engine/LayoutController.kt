@@ -80,6 +80,7 @@ class LayoutController(
     private val trackedNodeImpressions = BoundedImpressionSet()
     private val pendingDeepLinkParams = MutableStateFlow<Map<String, String>>(emptyMap())
     private val pendingRestoredFormValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val sensitiveFields = SensitiveFieldRegistry(sessionStore)
 
     private val currentGeneration: Long
         get() = loadTracker.currentGeneration
@@ -285,7 +286,7 @@ class LayoutController(
         }
     }
 
-    /** Updates a form field value in [SessionStore] and clears any prior validation error for [fieldId]. */
+    /** Updates a form field value in [SessionStore] (sensitive fields stay in memory only) and clears its error. */
     fun onFormFieldChanged(
         fieldId: String,
         value: String,
@@ -299,24 +300,22 @@ class LayoutController(
         }
     }
 
-    /** Returns a snapshot of active or pending restored form values for persistence. */
+    /** Returns active or pending restored form values for persistence, excluding sensitive fields. */
     fun currentFormValuesSnapshot(): Map<String, String> {
-        val ready = _uiState.value as? LayoutUiState.Ready
-        return ready?.formValues ?: pendingRestoredFormValues.value
+        val values = (_uiState.value as? LayoutUiState.Ready)?.formValues ?: pendingRestoredFormValues.value
+        return sensitiveFields.withoutSensitive(values)
     }
 
-    /**
-     * Restores persisted form field values into [SessionStore] and active UI state (or queues
-     * them for the next loaded page), supporting Android process-death recovery.
-     */
+    /** Restores persisted form values into [SessionStore] and UI state, queueing until discovery if not ready. */
     fun restoreFormValues(values: Map<String, String>) {
         if (values.isEmpty()) return
-        values.forEach { (fieldId, value) ->
-            sessionStore.put(fieldId, JsonPrimitive(value))
+        if (_uiState.value !is LayoutUiState.Ready) {
+            pendingRestoredFormValues.update { it + values }
+            return
         }
-        pendingRestoredFormValues.update { it + values }
-        updateReady { current ->
-            current.copy(formValues = current.formValues + values)
+        val safeValues = sensitiveFields.restoreIntoSession(values)
+        if (safeValues.isNotEmpty()) {
+            updateReady { it.copy(formValues = it.formValues + safeValues) }
         }
     }
 
@@ -383,6 +382,7 @@ class LayoutController(
             current.copy(page = patched)
         }
         val targetPage = updatedPage ?: return
+        sensitiveFields.registerAfterPatch(patch.op, targetPage.snippets)
         val mayChangeCatalog =
             targetPage.floatingCart != null &&
                 patch.op != SnippetDeltaOp.APPEND_TEXT &&
@@ -483,9 +483,8 @@ class LayoutController(
         if (generation != currentGeneration) return
         loadTracker.updateActiveScreenId(generation = generation, screenId = page.pageId)
         val deepLinkParams = pendingDeepLinkParams.getAndUpdate { emptyMap() }
-        val restoredValues = pendingRestoredFormValues.getAndUpdate { emptyMap() }
-        val initialFormValues =
-            restoredValues + LayoutFormSeeder.extractInitialFormValues(page, sessionStore) + deepLinkParams
+        val restored = pendingRestoredFormValues.getAndUpdate { emptyMap() }
+        val initialFormValues = sensitiveFields.seedPage(page.snippets, restored) + deepLinkParams
         val cartCatalog =
             if (page.floatingCart == null) {
                 PrecomputedEmptyProductCatalog
@@ -634,7 +633,7 @@ class LayoutController(
     ) {
         val initialSheetValues =
             if (outcome.snippets.isNotEmpty()) {
-                LayoutFormSeeder.extractInitialFormValuesFromSnippets(outcome.snippets, sessionStore)
+                sensitiveFields.registerAndSeed(outcome.snippets)
             } else {
                 emptyMap()
             }
@@ -649,7 +648,7 @@ class LayoutController(
             val fetchedSnippets =
                 fetchRemoteOverlaySnippets(screenRepository, remoteSheetId, logger, TAG) ?: return
             if (generation != currentGeneration) return
-            val seeded = LayoutFormSeeder.extractInitialFormValuesFromSnippets(fetchedSnippets, sessionStore)
+            val seeded = sensitiveFields.registerAndSeed(fetchedSnippets)
             updateReadyIfGeneration(generation) { current ->
                 val active = current.activeOverlay
                 if (active != null && active.dialogId == outcome.dialogId) {
@@ -681,6 +680,7 @@ class LayoutController(
             current.copy(page = nextPage)
         }
         val targetPage = updatedPage ?: return
+        sensitiveFields.register(targetPage.snippets)
         if (targetPage.floatingCart != null) {
             val catalog = withContext(defaultDispatcher) { extractPrecomputedProductCatalog(targetPage) }
             updateReadyIfGeneration(generation) { current ->

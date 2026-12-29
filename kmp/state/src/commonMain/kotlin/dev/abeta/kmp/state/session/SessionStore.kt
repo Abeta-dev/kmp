@@ -5,10 +5,14 @@ import dev.abeta.kmp.core.identity.UuidGenerator
 import dev.abeta.kmp.core.storage.KeyValueStore
 import dev.abeta.kmp.core.time.Clock
 import dev.abeta.kmp.core.time.SystemClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -39,6 +43,17 @@ interface SessionStore {
 
     /** Clears all entries from this session store. */
     fun clear()
+
+    /**
+     * Marks [keys] as transient: their values stay readable in [state] for the current process but
+     * are never written to durable storage (and are scrubbed from it if an older build wrote them).
+     *
+     * Used for sensitive SDUI form fields such as passwords, OTP codes, or fields the server flags
+     * `sensitive`. In-memory stores have nothing to persist, so the default implementation is a no-op.
+     */
+    fun markTransient(keys: Collection<String>) {
+        // In-memory stores never persist entries.
+    }
 }
 
 /**
@@ -81,16 +96,45 @@ class InMemorySessionStore(
 
 /**
  * Durable [SessionStore] hydrating initial state from a [KeyValueStore] and persisting mutations as JSON.
+ *
+ * Keys registered via [transientKeys] or [markTransient] are kept in memory only and are never written
+ * to [backingStore]. When [writeScope] is supplied, disk writes are coalesced: mutations update [state]
+ * immediately and the latest snapshot is written on [writeScope] after [writeDebounceMillis], so rapid
+ * changes (e.g. per-keystroke form updates) cost one write instead of one per change and never block the
+ * caller's thread on disk I/O. Call [flush] to force a pending write (e.g. when the app is backgrounded).
+ * Without [writeScope], every mutation is written synchronously (legacy behavior).
  */
+@Suppress("LongParameterList")
 class PersistentSessionStore(
     private val backingStore: KeyValueStore,
     private val storageKey: String = DEFAULT_STORAGE_KEY,
     private val json: Json = DefaultSessionJson,
+    transientKeys: Set<String> = emptySet(),
+    private val writeScope: CoroutineScope? = null,
+    private val writeDebounceMillis: Long = DEFAULT_WRITE_DEBOUNCE_MILLIS,
 ) : SessionStore {
     private val lock = createStateLock()
-    private val _state = MutableStateFlow(loadInitial())
+    private val writeLock = createStateLock()
+    private var transientSet: Set<String> = transientKeys.toSet()
+    private val diskHydratedKeys = mutableSetOf<String>()
+    private var dirty: Boolean = false
+    private var writeScheduled: Boolean = false
+    private var scheduledToken: Long = 0L
+    private val _state: MutableStateFlow<Map<String, JsonElement>>
 
-    override val state: StateFlow<Map<String, JsonElement>> = _state.asStateFlow()
+    override val state: StateFlow<Map<String, JsonElement>>
+
+    init {
+        require(writeDebounceMillis >= 0L) { "writeDebounceMillis must be >= 0." }
+        val initial = loadInitial()
+        diskHydratedKeys.addAll(initial.state.keys)
+        _state = MutableStateFlow(initial.state)
+        state = _state.asStateFlow()
+        if (initial.scrubbedDisk) {
+            dirty = true
+            schedulePersist()
+        }
+    }
 
     override fun get(key: String): JsonElement? = _state.value[key]
 
@@ -98,41 +142,166 @@ class PersistentSessionStore(
         key: String,
         value: JsonElement,
     ) {
-        updateAndPersist { current -> current + (key to value) }
+        updateAndPersist(changedKeys = setOf(key)) { current -> current + (key to value) }
     }
 
     override fun putAll(entries: Map<String, JsonElement>) {
         if (entries.isEmpty()) return
-        updateAndPersist { current -> current + entries }
+        updateAndPersist(changedKeys = entries.keys) { current -> current + entries }
     }
 
     override fun remove(keys: Collection<String>) {
         if (keys.isEmpty()) return
-        updateAndPersist { current -> current - keys.toSet() }
+        updateAndPersist(changedKeys = keys) { current -> current - keys.toSet() }
     }
 
     override fun clear() {
-        lock.withLock {
-            _state.value = emptyMap()
+        writeLock.withLock {
+            lock.withLock {
+                _state.value = emptyMap()
+                diskHydratedKeys.clear()
+                dirty = false
+                writeScheduled = false
+                scheduledToken += 1L
+            }
             backingStore.remove(storageKey)
         }
     }
 
-    private fun updateAndPersist(transform: (Map<String, JsonElement>) -> Map<String, JsonElement>) {
-        lock.withLock {
-            val next = transform(_state.value)
-            _state.value = next
-            backingStore.putString(storageKey, json.encodeToString(next))
+    override fun markTransient(keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        val needsScrub =
+            lock.withLock {
+                val before = transientSet
+                transientSet = before + keys
+                val evictedFromDisk = keys.filterTo(mutableSetOf()) { it in diskHydratedKeys }
+                if (evictedFromDisk.isNotEmpty()) {
+                    diskHydratedKeys -= evictedFromDisk
+                    _state.value = _state.value - evictedFromDisk
+                }
+                val scrub = evictedFromDisk.isNotEmpty() || keys.any { it !in before && it in _state.value }
+                if (scrub) {
+                    dirty = true
+                }
+                scrub
+            }
+        if (needsScrub) {
+            // Scrub values an earlier build (or an earlier non-transient write) may have persisted.
+            schedulePersist()
         }
     }
 
-    private fun loadInitial(): Map<String, JsonElement> {
-        val raw = backingStore.getString(storageKey) ?: return emptyMap()
-        return runCatching { json.decodeFromString<Map<String, JsonElement>>(raw) }.getOrElse { emptyMap() }
+    /** Immediately writes the latest persistable snapshot if dirty, cancelling any pending debounced write. */
+    fun flush() {
+        persistLatestIfDirty(clearScheduled = true)
     }
+
+    private fun updateAndPersist(
+        changedKeys: Collection<String>,
+        transform: (Map<String, JsonElement>) -> Map<String, JsonElement>,
+    ) {
+        val needsWrite =
+            lock.withLock {
+                _state.value = transform(_state.value)
+                diskHydratedKeys -= changedKeys
+                val transientNow = transientSet
+                val shouldPersist = changedKeys.any { it !in transientNow }
+                if (shouldPersist) {
+                    dirty = true
+                }
+                shouldPersist
+            }
+        if (needsWrite) {
+            schedulePersist()
+        }
+    }
+
+    private fun schedulePersist() {
+        val scope = writeScope
+        if (scope == null) {
+            persistLatestIfDirty()
+            return
+        }
+        val token =
+            lock.withLock {
+                if (writeScheduled) return
+                writeScheduled = true
+                scheduledToken += 1L
+                scheduledToken
+            }
+        scope.launch {
+            runCatching {
+                if (writeDebounceMillis > 0L) delay(writeDebounceMillis)
+                val shouldWrite =
+                    lock.withLock {
+                        if (writeScheduled && scheduledToken == token) {
+                            writeScheduled = false
+                            dirty
+                        } else {
+                            false
+                        }
+                    }
+                if (shouldWrite) {
+                    persistLatestIfDirty()
+                }
+            }.onFailure { error ->
+                if (error is CancellationException) {
+                    lock.withLock {
+                        if (scheduledToken == token) {
+                            writeScheduled = false
+                        }
+                    }
+                    throw error
+                }
+                // persistLatestIfDirty() already restored dirty = true; keep writeScope healthy.
+            }
+        }
+    }
+
+    private fun persistLatestIfDirty(clearScheduled: Boolean = false) {
+        writeLock.withLock {
+            val persistable =
+                lock.withLock {
+                    if (clearScheduled) {
+                        writeScheduled = false
+                        scheduledToken += 1L
+                    }
+                    if (!dirty) return
+                    dirty = false
+                    val snapshot = _state.value
+                    val transientNow = transientSet
+                    if (transientNow.isEmpty()) snapshot else snapshot - transientNow
+                }
+            runCatching {
+                backingStore.putString(storageKey, json.encodeToString(persistable))
+            }.onFailure { error ->
+                lock.withLock {
+                    dirty = true
+                }
+                throw error
+            }
+        }
+    }
+
+    private fun loadInitial(): InitialLoad {
+        val raw = backingStore.getString(storageKey) ?: return InitialLoad(emptyMap(), scrubbedDisk = false)
+        val decoded =
+            runCatching { json.decodeFromString<Map<String, JsonElement>>(raw) }.getOrElse { emptyMap() }
+        val transientNow = transientSet
+        val filtered = if (transientNow.isEmpty()) decoded else decoded - transientNow
+        return InitialLoad(state = filtered, scrubbedDisk = filtered.size != decoded.size)
+    }
+
+    private class InitialLoad(
+        val state: Map<String, JsonElement>,
+        val scrubbedDisk: Boolean,
+    )
 
     companion object {
         const val DEFAULT_STORAGE_KEY: String = "abeta_session_state"
+
+        /** Default coalescing window for [PersistentSessionStore] writes when a `writeScope` is supplied. */
+        const val DEFAULT_WRITE_DEBOUNCE_MILLIS: Long = 250L
     }
 }
 

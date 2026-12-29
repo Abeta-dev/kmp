@@ -47,14 +47,19 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import org.koin.dsl.koinApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SduiKoinModuleTest {
     @Test
@@ -226,6 +231,63 @@ class SduiKoinModuleTest {
             } finally {
                 app.close()
             }
+        }
+
+    @Test
+    fun sessionWriteScopeIsolatesParentAndSkipsDiskWriteOnCleanClose() =
+        runTest {
+            var putCalls = 0
+            var failWrites = false
+            val delegate = InMemoryKeyValueStore()
+            val kv =
+                object : KeyValueStore by delegate {
+                    override fun putString(
+                        key: String,
+                        value: String,
+                    ) {
+                        putCalls++
+                        if (failWrites) throw IllegalStateException("simulated disk error")
+                        delegate.putString(key, value)
+                    }
+                }
+            val parentJob = Job()
+            val parentScope = CoroutineScope(coroutineContext + parentJob)
+            val mockEngine = createVersionGatedMockEngine(onScreenFetch = {}, onMutate = {})
+
+            val cleanApp =
+                koinApplication {
+                    modules(
+                        createSduiKoinModule(
+                            baseUrl = "https://bff.abeta.dev",
+                            scope = parentScope,
+                            httpEngine = mockEngine,
+                            keyValueStore = kv,
+                            platformBridges = PlatformBridgeBundle.createTestDefault(),
+                        ),
+                    )
+                }
+            cleanApp.koin.get<SessionStore>()
+            cleanApp.close()
+            assertEquals(0, putCalls, "clean close must not perform disk I/O")
+
+            failWrites = true
+            val failingApp =
+                koinApplication {
+                    modules(
+                        createSduiKoinModule(
+                            baseUrl = "https://bff.abeta.dev",
+                            scope = parentScope,
+                            httpEngine = mockEngine,
+                            keyValueStore = kv,
+                            platformBridges = PlatformBridgeBundle.createTestDefault(),
+                        ),
+                    )
+                }
+            failingApp.koin.get<SessionStore>().put("draft", JsonPrimitive("hello"))
+            failingApp.close()
+
+            assertTrue(parentScope.isActive, "session persistence failure must not cancel host scope")
+            parentJob.cancel()
         }
 
     private fun createVersionGatedMockEngine(

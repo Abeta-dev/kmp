@@ -36,6 +36,7 @@ import dev.abeta.kmp.layout.platform.rememberUiHapticCallback
 import dev.abeta.kmp.layout.repository.ScreenRepository
 import dev.abeta.kmp.layout.snippet.CustomSlotRegistry
 import dev.abeta.kmp.layout.snippet.SnippetRegistry
+import dev.abeta.kmp.network.ports.AuthTokenProvider
 import dev.abeta.kmp.tokens.DesignTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,8 +52,53 @@ private const val HTTP_OK = 200
 private const val MAX_BACK_STACK_DEPTH = 64
 
 /**
+ * Networking options forwarded from hosted SDUI roots to `createSduiKoinModule`.
+ *
+ * @property authTokenProvider Bearer token source attached to same-origin BFF requests (with 401 refresh).
+ * @property extraHeaders Static headers attached to every same-origin BFF request (e.g. tenant or API keys).
+ * @property certificatePins Hostname pattern to `sha256/...` SPKI pins enforced by the platform HTTP engine.
+ */
+internal data class HostedNetworkOptions(
+    val authTokenProvider: AuthTokenProvider? = null,
+    val extraHeaders: Map<String, String> = emptyMap(),
+    val certificatePins: Map<String, List<String>> = emptyMap(),
+)
+
+/**
+ * Strips auth/header/pin configuration when [resolvedBaseUrl] is `null` (`offlinePreview = true`)
+ * so host credentials are never attached to the localhost preview placeholder URL.
+ */
+internal fun HostedNetworkOptions.forResolvedBaseUrl(resolvedBaseUrl: String?): HostedNetworkOptions =
+    if (resolvedBaseUrl != null) this else HostedNetworkOptions()
+
+/**
+ * Validates the hosted root base URL: returns the trimmed URL, or `null` for the bundled offline demo
+ * screens when [offlinePreview] is explicitly `true`.
+ *
+ * @throws IllegalArgumentException when [bffBaseUrl] is blank and [offlinePreview] is `false`.
+ */
+internal fun resolveHostedBaseUrl(
+    bffBaseUrl: String?,
+    offlinePreview: Boolean,
+): String? {
+    val resolved = bffBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
+    require(resolved != null || offlinePreview) {
+        "SduiHostedRoot requires a non-blank bffBaseUrl. Pass offlinePreview = true to render the bundled " +
+            "offline demo screens instead of a live Go SDUI BFF."
+    }
+    return resolved
+}
+
+/**
  * Reusable self-contained Koin-backed SDUI host composable shared across iOS, iPadOS, macOS,
- * Desktop, and Web entrypoints, with automatic offline preview fallback when [bffBaseUrl] is blank.
+ * Desktop, and Web entrypoints.
+ *
+ * [bffBaseUrl] is required unless [offlinePreview] is `true`, in which case a blank URL renders the
+ * bundled offline demo screens (a blank URL no longer silently switches to demo content).
+ * [authTokenProvider], [extraHeaders], and [certificatePins] configure the shared BFF HTTP client
+ * (bearer auth with refresh, same-origin static headers, and SPKI certificate pinning).
+ *
+ * @throws IllegalArgumentException when [bffBaseUrl] is blank and [offlinePreview] is `false`.
  */
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName", "LongParameterList")
@@ -63,18 +109,27 @@ fun SduiHostedRoot(
     platformLabel: String = "KMP",
     isWatch: Boolean = false,
     customSlotRegistry: CustomSlotRegistry = CustomSlotRegistry.Empty,
+    authTokenProvider: AuthTokenProvider? = null,
+    extraHeaders: Map<String, String> = emptyMap(),
+    certificatePins: Map<String, List<String>> = emptyMap(),
+    offlinePreview: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val effectiveLogger = logger ?: remember { KermitAppLogger() }
-    val resolvedBaseUrl = bffBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
+    val resolvedBaseUrl = resolveHostedBaseUrl(bffBaseUrl, offlinePreview)
+    val networkOptions =
+        remember(authTokenProvider, extraHeaders, certificatePins) {
+            HostedNetworkOptions(authTokenProvider, extraHeaders, certificatePins)
+        }
     val holder =
-        remember(resolvedBaseUrl, effectiveLogger, platformLabel, customSlotRegistry) {
+        remember(resolvedBaseUrl, effectiveLogger, platformLabel, customSlotRegistry, networkOptions) {
             createHostedSduiHolder(
                 resolvedBaseUrl = resolvedBaseUrl,
                 coroutineScope = coroutineScope,
                 logger = effectiveLogger,
                 platformLabel = platformLabel,
                 customSlotRegistry = customSlotRegistry,
+                networkOptions = networkOptions,
             )
         }
 
@@ -108,17 +163,20 @@ internal fun SduiHandleHostedRoot(
     platformLabel: String,
     initialDarkTheme: Boolean = false,
     onCloseReady: (() -> Unit) -> Unit = {},
+    networkOptions: HostedNetworkOptions = HostedNetworkOptions(),
+    offlinePreview: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val resolvedBaseUrl = bffBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
+    val resolvedBaseUrl = resolveHostedBaseUrl(bffBaseUrl, offlinePreview)
     val holder =
-        remember(resolvedBaseUrl, logger, platformLabel) {
+        remember(resolvedBaseUrl, logger, platformLabel, networkOptions) {
             createHostedSduiHolder(
                 resolvedBaseUrl = resolvedBaseUrl,
                 coroutineScope = coroutineScope,
                 logger = logger,
                 platformLabel = platformLabel,
                 customSlotRegistry = CustomSlotRegistry.Empty,
+                networkOptions = networkOptions,
             )
         }
 
@@ -244,16 +302,19 @@ fun SduiHostedRoot(
     }
 }
 
+@Suppress("LongParameterList")
 private fun createHostedSduiHolder(
     resolvedBaseUrl: String?,
     coroutineScope: CoroutineScope,
     logger: AppLogger,
     platformLabel: String,
     customSlotRegistry: CustomSlotRegistry,
+    networkOptions: HostedNetworkOptions,
 ): HostedSduiHolder {
     var controllerRef: LayoutController? = null
     val backStack = ArrayDeque<String>()
     val platformBridges = PlatformBridgeBundle.createPlatformDefault()
+    val effectiveNetworkOptions = networkOptions.forResolvedBaseUrl(resolvedBaseUrl)
     val koinApp =
         koinApplication {
             modules(
@@ -263,6 +324,9 @@ private fun createHostedSduiHolder(
                     logger = logger,
                     platformBridges = platformBridges,
                     customSlotRegistry = customSlotRegistry,
+                    authTokenProvider = effectiveNetworkOptions.authTokenProvider,
+                    defaultHeaders = effectiveNetworkOptions.extraHeaders,
+                    certificatePins = effectiveNetworkOptions.certificatePins,
                     remoteScreenRepository =
                         if (resolvedBaseUrl == null) {
                             OfflineStarterScreenRepository(platformLabel = platformLabel)
@@ -367,7 +431,7 @@ private class OfflineStarterScreenRepository(
                 CardSnippetData.serializer(),
                 CardSnippetData(
                     title = TextAtom(text = "Ready for BFF streaming"),
-                    description = TextAtom(text = "Pass bffBaseUrl to connect to a live Go SDUI BFF instance."),
+                    description = TextAtom(text = "Offline preview mode. Pass bffBaseUrl to connect to a live BFF."),
                 ),
             ) as JsonObject
         return AppResult.Success(

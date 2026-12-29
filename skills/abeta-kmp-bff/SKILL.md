@@ -26,7 +26,7 @@ bff/
 - `internal/handler`: Gin engine with `pkg/sdui/server` + `ginmw` middlewares:
   - `server.CompressionMiddleware()`: Pooled `br` (`github.com/andybalholm/brotli`) + `gzip`, `Vary: Accept-Encoding`, weakens strong `ETag`s, bypasses SSE (`COMPRESSION_ENABLED=true`).
   - `server.ETagMiddleware()`: Defaults to `Cache-Control: private, no-cache`, honors `page.ETag` and `X-App-Version`/`X-Page-Version`/`X-Client-App-Version`, returns `304 Not Modified` on `If-None-Match` (`ETAG_ENABLED=true`).
-  - Fail-closed `server.CORSMiddleware` (`CORS_ALLOWED_ORIGINS` empty by default), optional `ginmw.GlobalRateLimit()` (`RATE_LIMIT_ENABLED=true`), and per-router `server.JWTAuthMiddleware` (`AUTH_REQUIRED=true` + 32+ char `JWT_SECRET`).
+  - Fail-closed `server.CORSMiddleware` (`CORS_ALLOWED_ORIGINS` empty by default), optional `ginmw.GlobalRateLimit()` (`RATE_LIMIT_ENABLED=true`), and per-router `server.JWTAuthMiddleware` (`AUTH_REQUIRED=true` + 32+ char `JWT_SECRET`, required `exp`, optional `JWT_ISSUER`/`JWT_AUDIENCE` `iss`/`aud` checks, loud startup warnings while auth/rate limiting are off).
   - Routes (`router.go`, documented in `openapi.go`):
     - `GET /healthz`, `GET /readyz`, `GET /metrics`, `GET /openapi.json`, `GET /docs`
     - `GET /api/v1/screens`, `GET /api/v1/manifest`, `GET /api/v1/screens/manifest`, `GET /api/v1/screens/:screenId`, `GET /api/v1/streams/:streamId` (SSE w/ `Last-Event-ID` & `204` catch-up), `POST /api/v1/actions/execute`, `POST /api/v1/orders/express`, `POST /api/v1/pay/transfer`, `GET /api/v1/catalog/tokens`, `POST /api/v1/analytics/events`, `GET /api/v1/analytics/summary`

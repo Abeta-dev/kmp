@@ -7,8 +7,21 @@ package dev.abeta.kmp.network.auth
  *
  * Uses zero platform crypto APIs so request signatures execute identically across Android, JVM,
  * iOS, macOS, watchOS, and WasmJS.
+ *
+ * The default scheme is [signCanonicalRequest] / [verifyCanonicalRequest]
+ * ([CANONICAL_REQUEST_VERSION] = `HMACAUTH-SHA256-HOST-V1`), byte-compatible with `go-libs` `hmacauth`:
+ * it binds the host, canonical query, chosen headers, timestamp, nonce, and body, and verification
+ * enforces a timestamp replay window. The legacy path-only [signRequest] / [verifyRequest] remain for
+ * existing servers but are deprecated.
  */
+@Suppress("TooManyFunctions")
 object HmacRequestSigner {
+    /** Version line prefixing the host-covering canonical payload (matches `go-libs` `hmacauth`). */
+    const val CANONICAL_REQUEST_VERSION: String = "HMACAUTH-SHA256-HOST-V1"
+
+    /** Default replay window: maximum allowed |now - timestamp| in seconds (matches `hmacauth.DefaultMaxClockSkew`). */
+    const val DEFAULT_MAX_CLOCK_SKEW_SECONDS: Long = 300L
+
     private const val BLOCK_SIZE_BYTES = 64
     private const val DIGEST_SIZE_BYTES = 32
     private const val BYTE_MASK = 0xFF
@@ -123,12 +136,81 @@ object HmacRequestSigner {
     }
 
     /**
-     * Signs an HTTP request using the canonical newline-delimited payload:
+     * Signs [request] with the host-covering [CANONICAL_REQUEST_VERSION] scheme and returns the lowercase
+     * hex HMAC-SHA256 signature. Send it with the request's timestamp and nonce headers (go-libs defaults:
+     * `X-Signature`, `X-Timestamp`, `X-Nonce`), and sign every header listed in
+     * [HmacCanonicalRequest.signedHeaders] with the values actually sent.
+     *
+     * @throws IllegalArgumentException when [secret] is empty, the host is empty or malformed, a signed
+     * header name is not a valid token, or any field contains CR, LF, or NUL.
+     */
+    fun signCanonicalRequest(
+        secret: String,
+        request: HmacCanonicalRequest,
+    ): String {
+        require(secret.isNotEmpty()) { "HMAC secret must not be empty." }
+        val canonical =
+            requireNotNull(HmacCanonicalizer.canonicalPayload(request, CANONICAL_REQUEST_VERSION, ::sha256Hex)) {
+                "Request has an empty/malformed host, an invalid signed header name, or CR/LF/NUL in a field."
+            }
+        return hmacSha256Hex(secret.encodeToByteArray(), canonical.encodeToByteArray())
+    }
+
+    /**
+     * Verifies [providedSignatureHex] for [request] under the [CANONICAL_REQUEST_VERSION] scheme in constant
+     * time, and rejects requests whose [HmacCanonicalRequest.timestamp] (Unix epoch seconds) is more than
+     * [maxClockSkewSeconds] away from [nowEpochSeconds]. Servers must additionally reject reused nonces
+     * inside the window (as `go-libs` `hmacauth.NonceStore` does) to fully prevent replay.
+     *
+     * Empty secrets, malformed signatures or timestamps, and invalid canonical fields return `false`.
+     */
+    fun verifyCanonicalRequest(
+        secret: String,
+        request: HmacCanonicalRequest,
+        providedSignatureHex: String,
+        nowEpochSeconds: Long,
+        maxClockSkewSeconds: Long = DEFAULT_MAX_CLOCK_SKEW_SECONDS,
+    ): Boolean {
+        require(maxClockSkewSeconds > 0L) { "maxClockSkewSeconds must be positive." }
+        val normalized = providedSignatureHex.trim().lowercase()
+        val canonical =
+            if (secret.isEmpty() || !isHexDigest(normalized) ||
+                !isWithinClockSkew(request.timestamp, nowEpochSeconds, maxClockSkewSeconds)
+            ) {
+                null
+            } else {
+                HmacCanonicalizer.canonicalPayload(request, CANONICAL_REQUEST_VERSION, ::sha256Hex)
+            }
+        return canonical != null &&
+            constantTimeEquals(hmacSha256Hex(secret.encodeToByteArray(), canonical.encodeToByteArray()), normalized)
+    }
+
+    private fun isHexDigest(value: String): Boolean =
+        value.length == DIGEST_SIZE_BYTES * 2 && value.all { it in '0'..'9' || it in 'a'..'f' }
+
+    private fun isWithinClockSkew(
+        timestamp: String,
+        nowEpochSeconds: Long,
+        maxClockSkewSeconds: Long,
+    ): Boolean {
+        val signedAt = timestamp.toLongOrNull() ?: return false
+        val delta = if (nowEpochSeconds >= signedAt) nowEpochSeconds - signedAt else signedAt - nowEpochSeconds
+        return delta in 0L..maxClockSkewSeconds
+    }
+
+    /**
+     * Signs an HTTP request using the legacy path-only canonical payload:
      * `METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256_HEX(body)`.
      *
-     * Rejects CR/LF line breaks in [method], [path], [timestamp], or [nonce] to prevent
-     * canonical delimiter smuggling across request components.
+     * This scheme does not bind the host, query, or headers and has no replay window; prefer
+     * [signCanonicalRequest]. Rejects CR/LF line breaks in [method], [path], [timestamp], or [nonce]
+     * to prevent canonical delimiter smuggling across request components.
      */
+    @Deprecated(
+        message =
+            "Legacy path-only scheme without host, query, header, or replay-window coverage. " +
+                "Use signCanonicalRequest (HMACAUTH-SHA256-HOST-V1).",
+    )
     @Suppress("LongParameterList")
     fun signRequest(
         secret: String,
@@ -162,8 +244,13 @@ object HmacRequestSigner {
      * using [constantTimeEquals].
      *
      * Empty secrets, blank signatures, malformed non-64-character hex inputs, and CR/LF line breaks
-     * in request components always return `false`.
+     * in request components always return `false`. Legacy path-only scheme; prefer [verifyCanonicalRequest].
      */
+    @Deprecated(
+        message =
+            "Legacy path-only scheme without host, query, header, or replay-window coverage. " +
+                "Use verifyCanonicalRequest (HMACAUTH-SHA256-HOST-V1).",
+    )
     @Suppress("LongParameterList")
     fun verifyRequest(
         secret: String,
@@ -189,6 +276,7 @@ object HmacRequestSigner {
         return if (!isValidInput) {
             false
         } else {
+            @Suppress("DEPRECATION")
             val expected =
                 signRequest(
                     secret = secret,

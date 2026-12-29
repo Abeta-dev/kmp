@@ -41,7 +41,7 @@ Before reviewing or writing findings, follow the repository's 6-step grounding w
    - Keep production files cohesive (`<= 750` LOC) and adhere to OCP (`ActionDecoderRegistry`, `ActionRegistry`, `SnippetRegistry`).
 5. **Accessibility, Native Craft & `/impeccable`**:
    - For any Compose/SwiftUI or web portal change, verify WCAG AA contrast across light/dark theme presets, minimum `48.dp` touch targets (`ThemeTokens.sizing.minTouchTarget`), TalkBack/VoiceOver semantics (`Role`, `contentDescription`, `stateDescription`, `LiveRegionMode.Polite` for live/toast/streaming surfaces), `remember`ed modifiers/shapes, and `ThemeTokens.motion.reducedMotion`.
-   - Verify every public `Ui*` Compose atom (**34** atoms) has Storybook coverage in `kmp/storybook` and web surfaces pass `impeccable doctor --json` and `impeccable detect --json --changed` (`0` findings).
+   - Verify every public `Ui*` Compose atom (**37** atoms) has Storybook coverage in `kmp/storybook` and web surfaces pass `impeccable doctor --json` and `impeccable detect --json --changed` (`0` findings).
 6. **Hygiene & Freshness**:
    - Zero legacy brand terms and zero machine-specific absolute paths (`./scripts/check_brand_hygiene.sh`).
    - Synchronized docs, `llms*.txt`, CodeGraph (`./scripts/generate_codegraph.py --check`), and version/count freshness (`./scripts/check_docs_and_llms_freshness.py`).

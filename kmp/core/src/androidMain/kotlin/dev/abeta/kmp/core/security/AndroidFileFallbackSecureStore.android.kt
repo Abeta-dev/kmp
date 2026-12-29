@@ -29,8 +29,9 @@ private const val FALLBACK_HEX_LOW_MASK = 0x0F
 private const val FALLBACK_HEX_CHARS = "0123456789abcdef"
 
 /**
- * Restricted file-backed AES-256-GCM [SecureKeyValueStore] fallback used when running Android
- * host unit tests without an initialized Android [android.content.Context].
+ * Restricted file-backed AES-256-GCM [SecureKeyValueStore] fallback used only when running Android
+ * host unit tests on a plain JVM without an initialized Android [android.content.Context]. It is never
+ * selected on a real Android runtime: [createSecureKeyValueStore] throws there instead.
  */
 @Suppress("TooManyFunctions")
 internal class AndroidFileFallbackSecureStore(

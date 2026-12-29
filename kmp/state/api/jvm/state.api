@@ -269,6 +269,7 @@ public final class dev/abeta/kmp/state/session/InMemorySessionStore : dev/abeta/
 	public fun clear ()V
 	public fun get (Ljava/lang/String;)Lkotlinx/serialization/json/JsonElement;
 	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun markTransient (Ljava/util/Collection;)V
 	public fun put (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;)V
 	public fun putAll (Ljava/util/Map;)V
 	public fun remove (Ljava/util/Collection;)V
@@ -277,11 +278,14 @@ public final class dev/abeta/kmp/state/session/InMemorySessionStore : dev/abeta/
 public final class dev/abeta/kmp/state/session/PersistentSessionStore : dev/abeta/kmp/state/session/SessionStore {
 	public static final field Companion Ldev/abeta/kmp/state/session/PersistentSessionStore$Companion;
 	public static final field DEFAULT_STORAGE_KEY Ljava/lang/String;
-	public fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ljava/lang/String;Lkotlinx/serialization/json/Json;)V
-	public synthetic fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ljava/lang/String;Lkotlinx/serialization/json/Json;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public static final field DEFAULT_WRITE_DEBOUNCE_MILLIS J
+	public fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ljava/lang/String;Lkotlinx/serialization/json/Json;Ljava/util/Set;Lkotlinx/coroutines/CoroutineScope;J)V
+	public synthetic fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ljava/lang/String;Lkotlinx/serialization/json/Json;Ljava/util/Set;Lkotlinx/coroutines/CoroutineScope;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun clear ()V
+	public final fun flush ()V
 	public fun get (Ljava/lang/String;)Lkotlinx/serialization/json/JsonElement;
 	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun markTransient (Ljava/util/Collection;)V
 	public fun put (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;)V
 	public fun putAll (Ljava/util/Map;)V
 	public fun remove (Ljava/util/Collection;)V
@@ -354,9 +358,14 @@ public abstract interface class dev/abeta/kmp/state/session/SessionStore {
 	public abstract fun clear ()V
 	public abstract fun get (Ljava/lang/String;)Lkotlinx/serialization/json/JsonElement;
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun markTransient (Ljava/util/Collection;)V
 	public abstract fun put (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;)V
 	public abstract fun putAll (Ljava/util/Map;)V
 	public abstract fun remove (Ljava/util/Collection;)V
+}
+
+public final class dev/abeta/kmp/state/session/SessionStore$DefaultImpls {
+	public static fun markTransient (Ldev/abeta/kmp/state/session/SessionStore;Ljava/util/Collection;)V
 }
 
 public final class dev/abeta/kmp/state/storage/DataStoreKeyValueStore : dev/abeta/kmp/core/storage/ObservableKeyValueStore {
@@ -518,6 +527,7 @@ public final class dev/abeta/kmp/state/sync/OfflineMutationQueue {
 	public static final field DEFAULT_MAX_QUEUE_SIZE I
 	public static final field DEFAULT_MAX_RETRIES I
 	public static final field DEFAULT_STORAGE_KEY Ljava/lang/String;
+	public static final field QUARANTINE_KEY_SUFFIX Ljava/lang/String;
 	public fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/core/identity/UuidGenerator;IILjava/lang/String;Lkotlinx/serialization/json/Json;Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public synthetic fun <init> (Ldev/abeta/kmp/core/storage/KeyValueStore;Ldev/abeta/kmp/core/time/Clock;Ldev/abeta/kmp/core/identity/UuidGenerator;IILjava/lang/String;Lkotlinx/serialization/json/Json;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -533,18 +543,20 @@ public final class dev/abeta/kmp/state/sync/OfflineMutationQueue$Companion {
 }
 
 public final class dev/abeta/kmp/state/sync/OfflineQueueStatus {
-	public fun <init> (IZLjava/lang/Long;I)V
-	public synthetic fun <init> (IZLjava/lang/Long;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (IZLjava/lang/Long;ILjava/lang/String;)V
+	public synthetic fun <init> (IZLjava/lang/Long;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()Z
 	public final fun component3 ()Ljava/lang/Long;
 	public final fun component4 ()I
-	public final fun copy (IZLjava/lang/Long;I)Ldev/abeta/kmp/state/sync/OfflineQueueStatus;
-	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/OfflineQueueStatus;IZLjava/lang/Long;IILjava/lang/Object;)Ldev/abeta/kmp/state/sync/OfflineQueueStatus;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (IZLjava/lang/Long;ILjava/lang/String;)Ldev/abeta/kmp/state/sync/OfflineQueueStatus;
+	public static synthetic fun copy$default (Ldev/abeta/kmp/state/sync/OfflineQueueStatus;IZLjava/lang/Long;ILjava/lang/String;ILjava/lang/Object;)Ldev/abeta/kmp/state/sync/OfflineQueueStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDroppedDeadLetters ()I
 	public final fun getLastFlushedEpochMillis ()Ljava/lang/Long;
 	public final fun getPendingCount ()I
+	public final fun getQuarantinedStorageKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun isFlushing ()Z
 	public fun toString ()Ljava/lang/String;

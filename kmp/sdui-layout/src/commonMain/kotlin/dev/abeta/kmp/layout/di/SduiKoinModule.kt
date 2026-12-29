@@ -14,6 +14,7 @@ import dev.abeta.kmp.analytics.LoggerAnalyticsTracker
 import dev.abeta.kmp.atoms.atoms.UiImageRenderer
 import dev.abeta.kmp.contracts.SduiJson
 import dev.abeta.kmp.core.coroutines.DefaultDispatcherProvider
+import dev.abeta.kmp.core.coroutines.ioDispatcher
 import dev.abeta.kmp.core.identity.RandomUuidGenerator
 import dev.abeta.kmp.core.identity.UuidGenerator
 import dev.abeta.kmp.core.logging.AppLogger
@@ -57,6 +58,7 @@ import dev.abeta.kmp.network.client.HttpClientFactory
 import dev.abeta.kmp.network.client.HttpTransport
 import dev.abeta.kmp.network.client.KtorHttpTransport
 import dev.abeta.kmp.network.config.NetworkConfig
+import dev.abeta.kmp.network.ports.AuthTokenProvider
 import dev.abeta.kmp.network.ports.CsrfTokenProvider
 import dev.abeta.kmp.network.sse.KtorSseTransport
 import dev.abeta.kmp.network.sse.SseTransport
@@ -71,9 +73,14 @@ import dev.abeta.kmp.state.storage.createPersistentKeyValueStore
 import dev.abeta.kmp.state.sync.OfflineMutationQueue
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -81,6 +88,9 @@ import org.koin.dsl.onClose
 /**
  * Creates a self-contained Koin [Module] wiring Layer 0–3 SDUI components cleanly via
  * constructor injection without global singletons.
+ *
+ * [authTokenProvider] attaches bearer tokens (with single-flight 401 refresh) and [defaultHeaders]
+ * attaches static headers to same-origin BFF requests; [certificatePins] enables SPKI pinning.
  */
 @Suppress("LongParameterList")
 fun createSduiKoinModule(
@@ -106,6 +116,8 @@ fun createSduiKoinModule(
     manifestPath: String? = null,
     useDiskCacheStore: Boolean = true,
     customSlotRegistry: CustomSlotRegistry = CustomSlotRegistry.Empty,
+    authTokenProvider: AuthTokenProvider? = null,
+    defaultHeaders: Map<String, String> = emptyMap(),
 ): Module =
     module {
         registerFoundationBindings(
@@ -130,6 +142,8 @@ fun createSduiKoinModule(
             csrfTokenProvider = csrfTokenProvider,
             appVersion = appVersion,
             manifestPath = manifestPath,
+            authTokenProvider = authTokenProvider,
+            defaultHeaders = defaultHeaders,
         )
         registerOrchestrationBindings(
             navigationListener = navigationListener,
@@ -190,7 +204,7 @@ private fun Module.registerFoundationBindings(
                 createPersistentKeyValueStore()
             }
     }
-    single<SessionStore> { PersistentSessionStore(backingStore = get()) }
+    registerSessionStoreBinding(logger = logger)
     single<PreferenceStore> { DefaultPreferenceStore(store = get()) }
     single<FeatureFlagProvider> { PersistentFeatureFlagStore(backingStore = get()) }
     single { OfflineMutationQueue(backingStore = get(), clock = get(), uuidGenerator = get()) }
@@ -222,6 +236,40 @@ private fun Module.registerFoundationBindings(
     }
 }
 
+private fun Module.registerSessionStoreBinding(logger: AppLogger) {
+    val sessionWriteScopes = MutableStateFlow<Map<SessionStore, CoroutineScope>>(emptyMap())
+    single<SessionStore> {
+        val parentScope = get<CoroutineScope>()
+        val appLogger = get<AppLogger>()
+        val exceptionHandler =
+            CoroutineExceptionHandler { _, throwable ->
+                appLogger.warn("PersistentSessionStore", "Failed to persist session state: ${throwable.message}")
+            }
+        val writeScope =
+            CoroutineScope(
+                SupervisorJob(parentScope.coroutineContext[Job]) + ioDispatcher + exceptionHandler,
+            )
+        // Coalesce per-keystroke session writes off the caller's thread; sensitive form fields are
+        // registered as transient by LayoutController and never reach disk.
+        PersistentSessionStore(
+            backingStore = get(),
+            writeScope = writeScope,
+        ).also { store ->
+            sessionWriteScopes.update { it + (store to writeScope) }
+        }
+    } onClose { store ->
+        if (store != null) {
+            sessionWriteScopes.getAndUpdate { it - store }[store]?.cancel()
+            if (store is PersistentSessionStore) {
+                // flush() is a no-op when nothing is dirty, avoiding Main-thread disk I/O on clean closes.
+                runCatching { store.flush() }.onFailure { throwable ->
+                    logger.warn("PersistentSessionStore", "Failed to flush session on close: ${throwable.message}")
+                }
+            }
+        }
+    }
+}
+
 @Suppress("LongParameterList")
 private fun Module.registerNetworkAndRepositoryBindings(
     baseUrl: String,
@@ -235,6 +283,8 @@ private fun Module.registerNetworkAndRepositoryBindings(
     csrfTokenProvider: CsrfTokenProvider?,
     appVersion: String?,
     manifestPath: String?,
+    authTokenProvider: AuthTokenProvider?,
+    defaultHeaders: Map<String, String>,
 ) {
     single<HttpClient> {
         HttpClientFactory.create(
@@ -243,7 +293,9 @@ private fun Module.registerNetworkAndRepositoryBindings(
                     baseUrl = baseUrl,
                     isDebug = isDebug,
                     certificatePins = certificatePins,
+                    defaultHeaders = defaultHeaders,
                 ),
+            authTokenProvider = authTokenProvider,
             json = SduiJson,
             engine = httpEngine,
         )

@@ -122,6 +122,10 @@ data class ImageAtom(
 
 /**
  * Pure wire contract for a text input UI atom.
+ *
+ * [sensitive] marks values the client must never persist (disk session store or Android `SavedState`),
+ * such as card numbers or national IDs. Fields with [KeyboardKind.PASSWORD] are always treated as
+ * sensitive, as are all [OtpInputAtom] codes.
  */
 @Serializable
 data class TextFieldAtom(
@@ -157,6 +161,7 @@ data class TextFieldAtom(
     @SerialName("on_submit")
     val onSubmit: ActionRef? = null,
     val layout: LayoutConfig? = null,
+    val sensitive: Boolean = false,
 )
 
 /**

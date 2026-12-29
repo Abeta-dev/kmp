@@ -132,6 +132,9 @@ type TextFieldAtom struct {
 	Required     bool   `json:"required,omitempty"`
 	Regex        string `json:"regex,omitempty"`
 	KeyboardType string `json:"keyboard_type,omitempty"`
+	// Sensitive tells clients never to persist this field's value (disk session store or
+	// Android SavedState). Password keyboards and OTP inputs are always treated as sensitive.
+	Sensitive bool `json:"sensitive,omitempty"`
 }
 
 // DividerAtom describes a horizontal visual separator.

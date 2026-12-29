@@ -64,8 +64,13 @@ struct MyIosApp: App {
         WindowGroup {
             AbetaIosRootAppView(
                 initialScreenId: "store-home",
-                bffBaseUrl: "https://bff.example.com"
+                bffBaseUrl: "https://bff.example.com",
+                // Optional: bearer token (e.g. read from Keychain), static headers, SPKI pins.
+                accessTokenProvider: { TokenStore.shared.accessToken },
+                extraHeaders: ["X-Tenant-Id": "acme"],
+                certificatePins: ["bff.example.com": ["sha256/..."]]
             )
+            // Offline demo screens: AbetaIosRootAppView(initialScreenId: "home", offlinePreview: true)
         }
     }
 }

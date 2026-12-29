@@ -2,6 +2,7 @@ package dev.abeta.kmp.layout.engine
 
 import dev.abeta.kmp.contracts.AccordionSnippetData
 import dev.abeta.kmp.contracts.CarouselSnippetData
+import dev.abeta.kmp.contracts.CustomSlotSnippetData
 import dev.abeta.kmp.contracts.GridSnippetData
 import dev.abeta.kmp.contracts.PageResponse
 import dev.abeta.kmp.contracts.ProductCardSnippetData
@@ -129,6 +130,10 @@ private fun extractChildEnvelopes(
 
         SnippetTypes.ACCORDION -> {
             decodeOrNull(json, AccordionSnippetData.serializer(), envelope)?.snippets.orEmpty()
+        }
+
+        SnippetTypes.CUSTOM_SLOT -> {
+            listOfNotNull(decodeOrNull(json, CustomSlotSnippetData.serializer(), envelope)?.fallback)
         }
 
         else -> {

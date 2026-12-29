@@ -81,8 +81,12 @@ dependencies {
 ```kotlin
 SduiHostedRoot(
     screenId = "store-home",
-    bffBaseUrl = "https://bff.example.com", // omit/null for instant offline preview
+    bffBaseUrl = "https://bff.example.com", // required unless offlinePreview = true (blank URLs throw)
+    authTokenProvider = myAuthTokenProvider, // optional same-origin bearer auth with 401 refresh
+    extraHeaders = mapOf("X-Tenant-Id" to tenantId), // optional same-origin static headers
+    certificatePins = mapOf("bff.example.com" to listOf("sha256/...")), // optional SPKI pinning
 )
+// Offline demo screens: SduiHostedRoot(screenId = "home", offlinePreview = true)
 ```
 
 ### Option B — Full DI Control (`createSduiKoinModule`)
