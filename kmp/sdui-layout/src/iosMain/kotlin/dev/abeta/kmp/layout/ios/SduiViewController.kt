@@ -5,8 +5,10 @@ package dev.abeta.kmp.layout.ios
 import androidx.compose.ui.window.ComposeUIViewController
 import dev.abeta.kmp.core.logging.AppLogger
 import dev.abeta.kmp.core.logging.KermitAppLogger
+import dev.abeta.kmp.layout.ui.HostedNetworkOptions
 import dev.abeta.kmp.layout.ui.SduiHandleHostedRoot
 import dev.abeta.kmp.layout.ui.SduiHostedRoot
+import dev.abeta.kmp.network.ports.AuthTokenProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
@@ -34,14 +36,53 @@ class SduiViewControllerHandle internal constructor(
 }
 
 /**
+ * Swift-friendly [AuthTokenProvider] adapter: Swift cannot implement Kotlin `suspend` functions, so
+ * hosts pass plain closures returning the current (or refreshed) bearer token, e.g. read from Keychain.
+ */
+private class ClosureAuthTokenProvider(
+    private val accessTokenSource: () -> String?,
+    private val refreshTokenSource: (() -> String?)?,
+) : AuthTokenProvider {
+    override suspend fun accessToken(): String? = accessTokenSource()
+
+    override suspend fun refreshToken(): String? = refreshTokenSource?.invoke()
+}
+
+private fun hostedNetworkOptions(
+    accessTokenProvider: (() -> String?)?,
+    refreshTokenProvider: (() -> String?)?,
+    extraHeaders: Map<String, String>,
+    certificatePins: Map<String, List<String>>,
+): HostedNetworkOptions =
+    HostedNetworkOptions(
+        authTokenProvider = accessTokenProvider?.let { ClosureAuthTokenProvider(it, refreshTokenProvider) },
+        extraHeaders = extraHeaders,
+        certificatePins = certificatePins,
+    )
+
+/**
  * Creates a reusable [SduiViewControllerHandle] backed by reactive navigation & deep-link flows
  * so SwiftUI `UIViewControllerRepresentable` wrappers can update routes without tearing down the
  * underlying Compose Metal surface or Koin container.
+ *
+ * [bffBaseUrl] is required unless [offlinePreview] is `true` (bundled offline demo screens).
+ * [accessTokenProvider] / [refreshTokenProvider] supply bearer tokens for same-origin BFF requests,
+ * [extraHeaders] adds static same-origin headers, and [certificatePins] maps hostnames to
+ * `sha256/...` SPKI pins enforced by the Darwin `NSURLSession` engine.
+ *
+ * @throws IllegalArgumentException when the view is composed with a blank [bffBaseUrl] and
+ * [offlinePreview] is `false`.
  */
+@Suppress("LongParameterList")
 fun createSduiViewControllerHandle(
     bffBaseUrl: String? = null,
     initialScreenId: String = "home",
     initialDarkTheme: Boolean = false,
+    offlinePreview: Boolean = false,
+    accessTokenProvider: (() -> String?)? = null,
+    refreshTokenProvider: (() -> String?)? = null,
+    extraHeaders: Map<String, String> = emptyMap(),
+    certificatePins: Map<String, List<String>> = emptyMap(),
 ): SduiViewControllerHandle {
     val sanitizedInitial = initialScreenId.trim().ifEmpty { "home" }
     val screenFlow = MutableStateFlow(sanitizedInitial)
@@ -49,6 +90,8 @@ fun createSduiViewControllerHandle(
     val closeRef = MutableStateFlow<(() -> Unit)?>(null)
     val closed = MutableStateFlow(false)
     val logger = KermitAppLogger()
+    val networkOptions =
+        hostedNetworkOptions(accessTokenProvider, refreshTokenProvider, extraHeaders, certificatePins)
 
     val controller =
         ComposeUIViewController {
@@ -66,6 +109,8 @@ fun createSduiViewControllerHandle(
                         closeRef.value = closeFn
                     }
                 },
+                networkOptions = networkOptions,
+                offlinePreview = offlinePreview,
             )
         }
 
@@ -92,6 +137,9 @@ fun createSduiViewControllerHandle(
 /**
  * Swift-friendly 2-parameter overload creating a self-contained iOS / iPadOS [UIViewController]
  * hosting [dev.abeta.kmp.layout.ui.SduiScreen] with a default [KermitAppLogger].
+ *
+ * [bffBaseUrl] must be non-blank; use [createSduiViewControllerHandle] with `offlinePreview = true`
+ * for the bundled offline demo screens.
  */
 fun createSduiViewController(
     screenId: String,
@@ -106,6 +154,9 @@ fun createSduiViewController(
 /**
  * Creates a self-contained iOS / iPadOS [UIViewController] hosting [dev.abeta.kmp.layout.ui.SduiScreen]
  * themed with [dev.abeta.kmp.tokens.DesignTheme] and wired via an isolated Koin application.
+ *
+ * [bffBaseUrl] must be non-blank; use [createSduiViewControllerHandle] with `offlinePreview = true`
+ * (or auth headers / pins) for previews and authenticated BFFs.
  */
 fun createSduiViewController(
     screenId: String = "home",

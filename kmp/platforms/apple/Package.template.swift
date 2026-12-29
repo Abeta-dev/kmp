@@ -25,7 +25,7 @@
 // Swift Usage:
 //   // iOS / iPadOS SwiftUI target:
 //   import AbetaSduiSwiftUI
-//   AbetaIosRootAppView(initialScreenId: "store-home", bffBaseUrl: nil)
+//   AbetaIosRootAppView(initialScreenId: "store-home", bffBaseUrl: nil, offlinePreview: true)
 //
 //   // watchOS SwiftUI target:
 //   import AbetaWatchSwiftUI

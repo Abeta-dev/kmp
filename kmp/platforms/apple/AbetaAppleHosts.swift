@@ -14,19 +14,35 @@ struct AbetaIosSduiScreenView: UIViewControllerRepresentable {
     let initialDarkTheme: Bool
     let deepLinkUri: String?
     private let deepLinkEventId: UInt64
+    // `bffBaseUrl` is required unless `offlinePreview` is true (bundled demo screens).
+    let offlinePreview: Bool
+    let accessTokenProvider: (() -> String?)?
+    let refreshTokenProvider: (() -> String?)?
+    let extraHeaders: [String: String]
+    let certificatePins: [String: [String]]
 
     init(
         screenId: String = "store-home",
         bffBaseUrl: String? = nil,
         initialDarkTheme: Bool = false,
         deepLinkUri: String? = nil,
-        deepLinkEventId: UInt64 = 0
+        deepLinkEventId: UInt64 = 0,
+        offlinePreview: Bool = false,
+        accessTokenProvider: (() -> String?)? = nil,
+        refreshTokenProvider: (() -> String?)? = nil,
+        extraHeaders: [String: String] = [:],
+        certificatePins: [String: [String]] = [:]
     ) {
         self.screenId = screenId
         self.bffBaseUrl = bffBaseUrl
         self.initialDarkTheme = initialDarkTheme
         self.deepLinkUri = deepLinkUri
         self.deepLinkEventId = deepLinkEventId
+        self.offlinePreview = offlinePreview
+        self.accessTokenProvider = accessTokenProvider
+        self.refreshTokenProvider = refreshTokenProvider
+        self.extraHeaders = extraHeaders
+        self.certificatePins = certificatePins
     }
 
     final class Coordinator {
@@ -44,7 +60,12 @@ struct AbetaIosSduiScreenView: UIViewControllerRepresentable {
         let handle = SduiViewControllerKt.createSduiViewControllerHandle(
             bffBaseUrl: bffBaseUrl,
             initialScreenId: screenId,
-            initialDarkTheme: initialDarkTheme
+            initialDarkTheme: initialDarkTheme,
+            offlinePreview: offlinePreview,
+            accessTokenProvider: accessTokenProvider,
+            refreshTokenProvider: refreshTokenProvider,
+            extraHeaders: extraHeaders,
+            certificatePins: certificatePins
         )
         context.coordinator.handle = handle
         context.coordinator.lastScreenId = screenId
@@ -93,15 +114,18 @@ struct AbetaIosRootAppView: View {
     @State private var deepLinkEventId: UInt64 = 0
     private let bffBaseUrl: String?
     private let initialDarkTheme: Bool
+    private let offlinePreview: Bool
 
     init(
         initialScreenId: String = "store-home",
         bffBaseUrl: String? = nil,
-        initialDarkTheme: Bool = false
+        initialDarkTheme: Bool = false,
+        offlinePreview: Bool = false
     ) {
         _activeScreenId = State(initialValue: initialScreenId)
         self.bffBaseUrl = bffBaseUrl
         self.initialDarkTheme = initialDarkTheme
+        self.offlinePreview = offlinePreview
     }
 
     var body: some View {
@@ -110,7 +134,8 @@ struct AbetaIosRootAppView: View {
             bffBaseUrl: bffBaseUrl,
             initialDarkTheme: initialDarkTheme,
             deepLinkUri: activeDeepLinkUri,
-            deepLinkEventId: deepLinkEventId
+            deepLinkEventId: deepLinkEventId,
+            offlinePreview: offlinePreview
         )
         .ignoresSafeArea(.container, edges: .all)
         .onOpenURL { url in
